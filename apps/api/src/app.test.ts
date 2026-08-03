@@ -57,6 +57,12 @@ describe("aplicación de reportes", () => {
           limiteMensualDolares: 100,
         }),
         actualizarLimites: async () => ({ actualizado: true }),
+        actualizarConfiguracionGeneral: async () => ({ actualizado: true }),
+        validarGoogle: async () => ({
+          valido: true,
+          mensaje: "Conexión válida",
+        }),
+        validarSmtp: async () => ({ valido: true, mensaje: "Conexión válida" }),
       },
       servicioAutenticacion,
       servicioUsuarios: {
@@ -118,6 +124,11 @@ describe("aplicación de reportes", () => {
       exito: true,
       datos: [{ id: universoId, nombre: "Ventas" }],
     });
+
+    const respuestaConSlash = await app.request("/api/universos/", {
+      headers: { Cookie: "sesion=token" },
+    });
+    expect(respuestaConSlash.status).toBe(301);
   });
 
   test("setup devuelve solo indicadores públicos", async () => {
@@ -147,6 +158,12 @@ describe("aplicación de reportes", () => {
           limiteMensualDolares: 100,
         }),
         actualizarLimites: async () => ({ actualizado: true }),
+        actualizarConfiguracionGeneral: async () => ({ actualizado: true }),
+        validarGoogle: async () => ({
+          valido: true,
+          mensaje: "Conexión válida",
+        }),
+        validarSmtp: async () => ({ valido: true, mensaje: "Conexión válida" }),
       },
       servicioAutenticacion,
       servicioUsuarios: {

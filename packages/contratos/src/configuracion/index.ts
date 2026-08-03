@@ -85,3 +85,31 @@ export const esquemaConfiguracionAdministrativa = z.object({
 export type ConfiguracionAdministrativa = z.infer<
   typeof esquemaConfiguracionAdministrativa
 >;
+
+export const esquemaActualizarConfiguracionGeneral = z.object({
+  proyectoId: z.string().trim().min(1).max(128),
+  dataset: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/, "Formato de dataset no válido"),
+  bucket: z.string().trim().min(3).max(222),
+  googleJson: z.optional(esquemaCredencialGoogle),
+  smtpHost: z.string().trim().min(1).max(255),
+  smtpPuerto: z.number().int().min(1).max(65535),
+  smtpTls: z.boolean(),
+  smtpUsuario: z.string().trim().min(1).max(255),
+  smtpContrasena: z.string().min(1).max(1024).optional(),
+  smtpRemitente: z.string().trim().email(),
+});
+export type ActualizarConfiguracionGeneral = z.infer<
+  typeof esquemaActualizarConfiguracionGeneral
+>;
+
+export const esquemaResultadoValidacionConfiguracion = z.object({
+  valido: z.boolean(),
+  mensaje: z.string(),
+  detalles: z.unknown().optional(),
+});
+export type ResultadoValidacionConfiguracion = z.infer<
+  typeof esquemaResultadoValidacionConfiguracion
+>;

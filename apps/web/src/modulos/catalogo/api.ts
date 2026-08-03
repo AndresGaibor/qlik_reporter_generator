@@ -1,14 +1,19 @@
 import { clienteApi } from "@/compartido/api/cliente";
 import type {
   TablaAdministrable,
+  TablaOrigen,
   TablaPublicada,
 } from "@reportes/contratos/catalogo";
 export const listarCatalogoVisible = () =>
-  clienteApi.get<TablaPublicada[]>("/catalogo/");
+  clienteApi.get<TablaPublicada[]>("/catalogo");
 export const listarCatalogoAdmin = () =>
-  clienteApi.get<TablaAdministrable[]>("/admin/catalogo/");
-export const sincronizarCatalogo = () =>
-  clienteApi.post<{ tablas: number }>("/admin/catalogo/sincronizar");
+  clienteApi.get<TablaAdministrable[]>("/admin/catalogo");
+export const listarCatalogoOrigenes = () =>
+  clienteApi.get<TablaOrigen[]>("/admin/catalogo/origenes");
+export const sincronizarCatalogo = (identificadores: string[]) =>
+  clienteApi.post<{ tablas: number }>("/admin/catalogo/sincronizar", {
+    identificadores,
+  });
 export const publicarTabla = (
   id: string,
   entrada: { alias: string; campoFecha: string },

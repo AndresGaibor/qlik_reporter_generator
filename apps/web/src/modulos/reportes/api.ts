@@ -16,10 +16,10 @@ export interface ReporteResumen {
   actualizadoEn: string;
 }
 export const listarReportes = () =>
-  clienteApi.get<ReporteResumen[]>("/reportes/");
+  clienteApi.get<ReporteResumen[]>("/reportes");
 export const obtenerReporte = (id: string) =>
   clienteApi.get<ReporteResumen>(`/reportes/${id}`);
 export const crearReporte = (entrada: GuardarReporteEntrada) =>
-  clienteApi.post<{ id: string }>("/reportes/", entrada);
+  clienteApi.post<{ id: string }>("/reportes", entrada);
 export const actualizarReporte = (id: string, entrada: GuardarReporteEntrada) =>
   clienteApi.patch<{ id: string }>(`/reportes/${id}`, entrada);

@@ -10,10 +10,12 @@ await asegurarEsquemaTablas();
 
 const app = await crearAplicacion({ configuracion });
 const puerto = configuracion.PORT;
+const tiempoInactividadSegundos = 120;
 
 const servidor = Bun.serve({
   fetch: app.fetch,
   port: puerto,
+  idleTimeout: tiempoInactividadSegundos,
 });
 
 console.log(`\n🚀 API en http://localhost:${puerto}\n`);

@@ -32,6 +32,12 @@ describe("configuración administrativa", () => {
           actualizaciones.push(entrada);
           return { actualizado: true };
         },
+        actualizarConfiguracionGeneral: async (entrada) => {
+          actualizaciones.push(entrada);
+          return { actualizado: true };
+        },
+        validarGoogle: async () => ({ valido: true, mensaje: "Google válido" }),
+        validarSmtp: async () => ({ valido: true, mensaje: "SMTP válido" }),
       },
       async () => sesionAdmin,
     );
@@ -49,6 +55,30 @@ describe("configuración administrativa", () => {
         })
       ).status,
     ).toBe(200);
-    expect(actualizaciones).toHaveLength(1);
+    expect(
+      (
+        await rutas.request("/general", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            proyectoId: "p",
+            dataset: "d",
+            bucket: "bucket-reportes",
+            smtpHost: "smtp.example.com",
+            smtpPuerto: 587,
+            smtpTls: true,
+            smtpUsuario: "mailer",
+            smtpRemitente: "reportes@example.com",
+          }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await rutas.request("/validar-google", { method: "POST" })).status,
+    ).toBe(200);
+    expect(
+      (await rutas.request("/validar-smtp", { method: "POST" })).status,
+    ).toBe(200);
+    expect(actualizaciones).toHaveLength(2);
   });
 });

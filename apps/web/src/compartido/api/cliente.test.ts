@@ -33,6 +33,24 @@ describe("ClienteApi", () => {
     expect(url).toContain("activo=true");
   });
 
+  it("normaliza la barra final antes de llamar a fetch", async () => {
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ exito: true, datos: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    ) as unknown as typeof fetch;
+
+    const cliente = new ClienteApi("/api");
+    await cliente.get("/reportes/");
+
+    const url = String(
+      (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0]?.[0],
+    );
+    expect(new URL(url).pathname).toBe("/api/reportes");
+  });
+
   it("convierte el contrato de error en ErrorClienteApi", async () => {
     globalThis.fetch = vi.fn(
       async () =>

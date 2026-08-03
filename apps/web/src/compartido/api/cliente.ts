@@ -112,7 +112,9 @@ export class ClienteApi {
   ): Promise<T> {
     const { parametros = {}, ...opcionesFetch } = configuracion;
     const origen = globalThis.location?.origin ?? "http://localhost";
-    const url = new URL(`${this.baseUrl}${ruta}`, origen);
+    const rutaNormalizada =
+      ruta.length > 1 && ruta.endsWith("/") ? ruta.slice(0, -1) : ruta;
+    const url = new URL(`${this.baseUrl}${rutaNormalizada}`, origen);
     for (const [clave, valor] of Object.entries(parametros)) {
       if (valor !== undefined) url.searchParams.set(clave, String(valor));
     }

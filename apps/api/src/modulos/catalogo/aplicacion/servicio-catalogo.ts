@@ -2,6 +2,7 @@ import type {
   TablaAdministrable,
   TablaPublicada,
 } from "@reportes/contratos/catalogo";
+import type { TablaOrigen } from "@reportes/contratos/catalogo";
 
 export interface ColumnaMetadata {
   nombre: string;
@@ -19,7 +20,8 @@ export interface TablaMetadata {
   columnas: ColumnaMetadata[];
 }
 export interface PuertoMetadataBigQuery {
-  listarMetadatos(): Promise<TablaMetadata[]>;
+  listarTablas(): Promise<TablaOrigen[]>;
+  obtenerMetadatos(identificadores: string[]): Promise<TablaMetadata[]>;
 }
 export interface RepositorioCatalogo {
   sincronizar(
@@ -42,8 +44,11 @@ export class ServicioCatalogo {
     private readonly bigquery: PuertoMetadataBigQuery,
     private readonly repositorio: RepositorioCatalogo,
   ) {}
-  async sincronizar() {
-    const tablas = await this.bigquery.listarMetadatos();
+  async listarTablasOrigen() {
+    return this.bigquery.listarTablas();
+  }
+  async sincronizar(identificadores: string[]) {
+    const tablas = await this.bigquery.obtenerMetadatos(identificadores);
     await this.repositorio.sincronizar(
       tablas.map((tabla) => ({
         ...tabla,

@@ -2,6 +2,7 @@ import type { SesionPublica } from "@reportes/contratos/autenticacion-local";
 import { type Context, Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import { cors } from "hono/cors";
+import { trimTrailingSlash } from "hono/trailing-slash";
 import { ServicioAutenticacionLocal } from "./modulos/autenticacion-local/aplicacion/servicio-autenticacion";
 import {
   type ServicioAutenticacionHttp,
@@ -127,6 +128,7 @@ export async function crearAplicacion(
       { precioPorTbMicros: 6_250_000n },
     );
   const app = new Hono();
+  app.use(trimTrailingSlash());
   app.use(
     "*",
     cors({

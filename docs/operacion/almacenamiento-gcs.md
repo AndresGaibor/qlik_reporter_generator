@@ -9,3 +9,11 @@ El worker escribe exclusivamente bajo `reportes/{ejecucionId}/` en el bucket con
 - PostgreSQL almacena únicamente nombre, objeto, bytes, filas y expiración; nunca almacena contenido CSV.
 
 La cuenta de servicio necesita BigQuery Job User, lectura sobre el dataset y permisos para crear/eliminar tablas temporales, además de Object Admin y capacidad de firmar URLs en el bucket privado.
+
+## Sincronización del catálogo BigQuery
+
+La sincronización administrativa primero lista únicamente los nombres de las
+tablas del dataset. El administrador selecciona las tablas que quiere importar
+y solo esas tablas reciben una lectura de metadata de columnas. La operación no
+usa `createQueryJob`, no lee filas y no procesa bytes de consulta facturables;
+su coste operativo corresponde a llamadas de metadata y cuotas de la API.

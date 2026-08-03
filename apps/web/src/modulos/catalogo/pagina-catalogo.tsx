@@ -16,18 +16,31 @@ import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { listarCatalogoAdmin, publicarTabla, sincronizarCatalogo } from "./api";
+import {
+  listarCatalogoAdmin,
+  listarCatalogoOrigenes,
+  publicarTabla,
+  sincronizarCatalogo,
+} from "./api";
+
+const MAX_TABLAS_SINCRONIZACION = 100;
 
 export function PaginaCatalogo() {
   const consultas = useQueryClient();
   const avisos = useNotificaciones();
   const [busqueda, setBusqueda] = useState("");
+  const [busquedaOrigen, setBusquedaOrigen] = useState("");
+  const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
   const [estado, setEstado] = useState<"todas" | "publicadas" | "pendientes">(
     "todas",
   );
   const lista = useQuery({
     queryKey: ["catalogo-admin"],
     queryFn: listarCatalogoAdmin,
+  });
+  const origenes = useQuery({
+    queryKey: ["catalogo-origenes"],
+    queryFn: listarCatalogoOrigenes,
   });
   const refrescar = () =>
     consultas.invalidateQueries({ queryKey: ["catalogo-admin"] });
@@ -37,7 +50,8 @@ export function PaginaCatalogo() {
       avisos.mostrarExito(
         `${resultado.tablas} tabla${resultado.tablas === 1 ? "" : "s"} sincronizada${resultado.tablas === 1 ? "" : "s"}.`,
       );
-      await refrescar();
+      setSeleccionadas([]);
+      await Promise.all([refrescar(), origenes.refetch()]);
     },
     onError: (error: Error) => avisos.mostrarError(error.message),
   });
@@ -59,8 +73,41 @@ export function PaginaCatalogo() {
   });
 
   const tablas = lista.data ?? [];
+  const tablasOrigen = origenes.data ?? [];
   const publicadas = tablas.filter((tabla) => tabla.publicada).length;
   const pendientes = tablas.length - publicadas;
+  const origenesFiltrados = useMemo(() => {
+    const termino = busquedaOrigen.trim().toLowerCase();
+    if (!termino) return tablasOrigen;
+    return tablasOrigen.filter(
+      (origen) =>
+        origen.tabla.toLowerCase().includes(termino) ||
+        origen.identificador.toLowerCase().includes(termino),
+    );
+  }, [tablasOrigen, busquedaOrigen]);
+  const limiteAlcanzado = seleccionadas.length >= MAX_TABLAS_SINCRONIZACION;
+  const seleccionarVisibles = () => {
+    setSeleccionadas((actuales) =>
+      [
+        ...new Set([
+          ...actuales,
+          ...origenesFiltrados.map((origen) => origen.identificador),
+        ]),
+      ].slice(0, MAX_TABLAS_SINCRONIZACION),
+    );
+  };
+  const alternarOrigen = (identificador: string, seleccionado: boolean) => {
+    setSeleccionadas((actuales) => {
+      if (!seleccionado)
+        return actuales.filter((actual) => actual !== identificador);
+      if (
+        actuales.includes(identificador) ||
+        actuales.length >= MAX_TABLAS_SINCRONIZACION
+      )
+        return actuales;
+      return [...actuales, identificador];
+    });
+  };
   const filtradas = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
     return tablas.filter((tabla) => {
@@ -84,16 +131,154 @@ export function PaginaCatalogo() {
         actions={
           <Button
             className="gap-2"
-            onClick={() => sincronizar.mutate()}
-            disabled={sincronizar.isPending}
+            onClick={() => sincronizar.mutate(seleccionadas)}
+            disabled={sincronizar.isPending || seleccionadas.length === 0}
           >
             <Icon name="cloud" size="sm" />
             {sincronizar.isPending
-              ? "Consultando BigQuery…"
-              : "Sincronizar catálogo"}
+              ? "Consultando tablas…"
+              : `Sincronizar seleccionadas (${seleccionadas.length})`}
           </Button>
         }
       />
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <CardTitle>Tablas disponibles en BigQuery</CardTitle>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-500">
+                Busca y selecciona únicamente las tablas que necesitas. Las
+                columnas se consultan solo de las elegidas, con un máximo de 100
+                por sincronización.
+              </p>
+            </div>
+            {tablasOrigen.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={origenesFiltrados.length === 0 || limiteAlcanzado}
+                  onClick={seleccionarVisibles}
+                >
+                  Seleccionar visibles
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={seleccionadas.length === 0}
+                  onClick={() => setSeleccionadas([])}
+                >
+                  Limpiar selección
+                </Button>
+              </div>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {origenes.isLoading ? (
+            <EstadoCarga compacto mensaje="Cargando nombres de tablas…" />
+          ) : origenes.isError ? (
+            <EstadoError
+              mensaje={(origenes.error as Error).message}
+              onReintentar={() => origenes.refetch()}
+            />
+          ) : tablasOrigen.length === 0 ? (
+            <EstadoVacio
+              compacto
+              icono="db"
+              titulo="No hay tablas disponibles en el dataset"
+              descripcion="Revisa el dataset configurado y los permisos de la cuenta de servicio. Cuando BigQuery devuelva tablas, aparecerán aquí sin consultar sus filas."
+            />
+          ) : (
+            <>
+              <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <Campo
+                  etiqueta="Buscar tablas en BigQuery"
+                  value={busquedaOrigen}
+                  onChange={(evento) => setBusquedaOrigen(evento.target.value)}
+                  placeholder="Buscar en BigQuery"
+                  ayuda="Filtra por nombre de tabla o identificador completo."
+                />
+                <div className="rounded-xl border border-line-200 bg-app px-4 py-3 text-sm sm:min-w-44">
+                  <p className="font-semibold text-ink-900">
+                    {seleccionadas.length} tabla
+                    {seleccionadas.length === 1
+                      ? " seleccionada"
+                      : "s seleccionadas"}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-500">
+                    Máximo {MAX_TABLAS_SINCRONIZACION}
+                  </p>
+                </div>
+              </div>
+
+              {origenesFiltrados.length === 0 ? (
+                <EstadoVacio
+                  compacto
+                  icono="search"
+                  titulo="No encontramos tablas"
+                  descripcion="Prueba otro término o limpia la búsqueda para ver todo el dataset."
+                  accion={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setBusquedaOrigen("")}
+                    >
+                      Limpiar búsqueda
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="grid max-h-80 gap-2 overflow-y-auto rounded-xl border border-line-200 p-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {origenesFiltrados.map((origen) => {
+                    const marcada = seleccionadas.includes(
+                      origen.identificador,
+                    );
+                    const deshabilitada = !marcada && limiteAlcanzado;
+                    return (
+                      <label
+                        key={origen.identificador}
+                        className={`flex items-start gap-3 rounded-lg border px-3 py-3 transition ${deshabilitada ? "cursor-not-allowed border-line-200 bg-app opacity-55" : marcada ? "cursor-pointer border-brand-300 bg-brand-50" : "cursor-pointer border-transparent hover:border-line-200 hover:bg-app"}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={marcada}
+                          disabled={deshabilitada}
+                          onChange={(evento) =>
+                            alternarOrigen(
+                              origen.identificador,
+                              evento.target.checked,
+                            )
+                          }
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-brand-600)]"
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-ink-900">
+                            {origen.tabla}
+                          </span>
+                          <span className="mt-1 block break-all font-mono text-xs leading-5 text-ink-500">
+                            {origen.identificador}
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+
+              {limiteAlcanzado && (
+                <output className="mt-3 block text-sm font-medium text-amber-700">
+                  Alcanzaste el máximo de {MAX_TABLAS_SINCRONIZACION} tablas.
+                  Sincroniza esta selección antes de elegir otras.
+                </output>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       {lista.isLoading ? (
         <EstadoCarga mensaje="Cargando el catálogo…" />
@@ -110,13 +295,13 @@ export function PaginaCatalogo() {
           accion={
             <Button
               className="gap-2"
-              onClick={() => sincronizar.mutate()}
-              disabled={sincronizar.isPending}
+              onClick={() => sincronizar.mutate(seleccionadas)}
+              disabled={sincronizar.isPending || seleccionadas.length === 0}
             >
               <Icon name="cloud" size="sm" />
               {sincronizar.isPending
                 ? "Sincronizando…"
-                : "Sincronizar catálogo"}
+                : "Sincronizar seleccionadas"}
             </Button>
           }
         />

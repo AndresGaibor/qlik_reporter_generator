@@ -16,6 +16,7 @@ test("catálogo devuelve los permisos directos actuales del usuario", async () =
   const tablaId = crypto.randomUUID();
   const rutas = crearRutasCatalogo(
     {
+      listarTablasOrigen: async () => [],
       sincronizar: async () => ({ tablas: 0 }),
       publicar: async () => {
         throw new Error("No usado");
@@ -39,4 +40,38 @@ test("catálogo devuelve los permisos directos actuales del usuario", async () =
     exito: true,
     datos: { tablaIds: [tablaId] },
   });
+});
+
+test("admin lista orígenes y sincroniza solo las tablas seleccionadas", async () => {
+  let identificadores: string[] = [];
+  const rutas = crearRutasCatalogo(
+    {
+      listarTablasOrigen: async () => [
+        { identificador: "p.d.ventas", tabla: "ventas" },
+      ],
+      sincronizar: async (seleccionados) => {
+        identificadores = seleccionados;
+        return { tablas: seleccionados.length };
+      },
+      publicar: async () => {
+        throw new Error("No usado");
+      },
+      listarPublicadas: async () => [],
+      listarAdministrables: async () => [],
+      asignarUsuario: async () => undefined,
+      listarAsignadas: async () => [],
+    },
+    async () => sesionAdmin,
+    true,
+  );
+
+  expect((await rutas.request("/origenes")).status).toBe(200);
+  const respuesta = await rutas.request("/sincronizar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ identificadores: ["p.d.ventas"] }),
+  });
+
+  expect(respuesta.status).toBe(200);
+  expect(identificadores).toEqual(["p.d.ventas"]);
 });

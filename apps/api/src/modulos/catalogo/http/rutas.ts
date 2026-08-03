@@ -3,11 +3,13 @@ import {
   type TablaAdministrable,
   type TablaPublicada,
   esquemaPublicarTabla,
+  esquemaSincronizarCatalogo,
 } from "@reportes/contratos/catalogo";
 import { type Context, Hono } from "hono";
 import { responderExito } from "../../../nucleo/http/respuestas";
 export interface ServicioCatalogoHttp {
-  sincronizar(): Promise<{ tablas: number }>;
+  listarTablasOrigen(): Promise<{ identificador: string; tabla: string }[]>;
+  sincronizar(identificadores: string[]): Promise<{ tablas: number }>;
   publicar(
     id: string,
     entrada: { alias: string; campoFecha: string },
@@ -51,8 +53,16 @@ export function crearRutasCatalogo(
     );
   });
   if (soloAdmin) {
+    rutas.get("/origenes", async (c) =>
+      responderExito(c, await servicio.listarTablasOrigen()),
+    );
     rutas.post("/sincronizar", async (c) =>
-      responderExito(c, await servicio.sincronizar()),
+      responderExito(
+        c,
+        await servicio.sincronizar(
+          esquemaSincronizarCatalogo.parse(await c.req.json()).identificadores,
+        ),
+      ),
     );
     rutas.get("/permisos/:usuarioId", async (c) =>
       responderExito(c, {

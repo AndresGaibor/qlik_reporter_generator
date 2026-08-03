@@ -67,10 +67,14 @@ function montar(elemento: React.ReactNode) {
 
 test("catálogo vacío explica cómo comenzar y ofrece sincronización", () => {
   datosPorConsulta.set("catalogo-admin", []);
+  datosPorConsulta.set("catalogo-origenes", [
+    { identificador: "p.d.ventas", tabla: "ventas" },
+  ]);
   const vista = montar(<PaginaCatalogo />);
   expect(vista.querySelector("[data-estado-vacio]")).not.toBeNull();
-  expect(vista.textContent).toContain("Sincronizar catálogo");
+  expect(vista.textContent).toContain("Sincronizar seleccionadas");
   expect(vista.textContent).toContain("Google Cloud");
+  expect(vista.textContent).toContain("p.d.ventas");
 });
 
 test("universos explican la dependencia cuando no hay tablas publicadas", () => {
@@ -114,4 +118,60 @@ test("configuración explica alcance y seguridad sin secretos", () => {
   expect(vista.textContent).toContain("Credenciales protegidas");
   expect(vista.textContent).toContain("No se muestran contraseñas");
   expect(vista.textContent).toContain("Presupuesto máximo");
+});
+
+test("configuración permite entrar en edición con controles explicados", () => {
+  datosPorConsulta.set("configuracion-admin", {
+    proyectoId: "proyecto-reportes",
+    dataset: "reportes_operativos",
+    bucket: "reportes-privados",
+    smtpHost: "smtp.example.test",
+    smtpPuerto: 587,
+    smtpTls: true,
+    smtpUsuario: "reportes@example.test",
+    smtpRemitente: "reportes@example.test",
+    limiteEjecucionDolares: 10,
+    limiteMensualDolares: 100,
+  });
+  const vista = montar(<PaginaConfiguracion />);
+  const editar = [...vista.querySelectorAll("button")].find((boton) =>
+    boton.textContent?.includes("Editar configuración"),
+  );
+  act(() => editar?.click());
+  expect(vista.querySelector('textarea[name="googleJson"]')).not.toBeNull();
+  expect(vista.textContent).toContain("Cargar archivo .json");
+  expect(
+    vista
+      .querySelector<HTMLInputElement>('input[name="smtpContrasena"]')
+      ?.getAttribute("placeholder"),
+  ).toBe("Dejar en blanco para no modificar");
+});
+
+test("catálogo orienta cuando BigQuery no devuelve tablas", () => {
+  datosPorConsulta.set("catalogo-admin", []);
+  datosPorConsulta.set("catalogo-origenes", []);
+  const vista = montar(<PaginaCatalogo />);
+  expect(vista.textContent).toContain(
+    "No hay tablas disponibles en el dataset",
+  );
+  expect(vista.textContent).toContain("Revisa el dataset configurado");
+});
+
+test("catálogo permite buscar y seleccionar tablas visibles", () => {
+  datosPorConsulta.set("catalogo-admin", []);
+  datosPorConsulta.set("catalogo-origenes", [
+    { identificador: "p.d.ventas", tabla: "ventas" },
+    { identificador: "p.d.clientes", tabla: "clientes" },
+  ]);
+  const vista = montar(<PaginaCatalogo />);
+  const seleccionar = [...vista.querySelectorAll("button")].find((boton) =>
+    boton.textContent?.includes("Seleccionar visibles"),
+  );
+  act(() => seleccionar?.click());
+  expect(vista.textContent).toContain("2 tablas seleccionadas");
+  expect(
+    vista.querySelector<HTMLInputElement>(
+      'input[placeholder="Buscar en BigQuery"]',
+    ),
+  ).not.toBeNull();
 });

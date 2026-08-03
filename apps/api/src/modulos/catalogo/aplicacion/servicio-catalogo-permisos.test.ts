@@ -14,7 +14,7 @@ describe("catálogo administrativo y permisos", () => {
       },
     ];
     const servicio = new ServicioCatalogo(
-      { listarMetadatos: async () => [] },
+      { listarTablas: async () => [], obtenerMetadatos: async () => [] },
       {
         sincronizar: async () => undefined,
         obtener: async () => null,
@@ -31,7 +31,7 @@ describe("catálogo administrativo y permisos", () => {
   test("reemplaza los permisos directos de tablas del usuario", async () => {
     const recibidos: Array<{ usuarioId: string; tablaIds: string[] }> = [];
     const servicio = new ServicioCatalogo(
-      { listarMetadatos: async () => [] },
+      { listarTablas: async () => [], obtenerMetadatos: async () => [] },
       {
         sincronizar: async () => undefined,
         obtener: async () => null,
@@ -67,7 +67,7 @@ describe("catálogo administrativo y permisos", () => {
 
   test("rechaza asignar una tabla no publicada", async () => {
     const servicio = new ServicioCatalogo(
-      { listarMetadatos: async () => [] },
+      { listarTablas: async () => [], obtenerMetadatos: async () => [] },
       {
         sincronizar: async () => undefined,
         obtener: async () => null,
@@ -88,7 +88,7 @@ describe("catálogo administrativo y permisos", () => {
 
   test("lista los permisos directos actuales", async () => {
     const servicio = new ServicioCatalogo(
-      { listarMetadatos: async () => [] },
+      { listarTablas: async () => [], obtenerMetadatos: async () => [] },
       {
         sincronizar: async () => undefined,
         obtener: async () => null,

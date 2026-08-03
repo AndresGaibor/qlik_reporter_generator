@@ -45,4 +45,9 @@ export class RepositorioConfiguracionPostgres
       .update(configuracion)
       .set({ limiteEjecucionMicros, limiteMensualMicros });
   }
+  async actualizarGeneral(valor: Record<string, unknown>) {
+    await this.db
+      .update(configuracion)
+      .set(valor as typeof configuracion.$inferInsert);
+  }
 }

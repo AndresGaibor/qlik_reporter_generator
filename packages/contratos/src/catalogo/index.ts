@@ -29,3 +29,13 @@ export const esquemaTablaAdministrable = z.object({
   columnas: z.array(esquemaColumnaCatalogo),
 });
 export type TablaAdministrable = z.infer<typeof esquemaTablaAdministrable>;
+
+export const esquemaTablaOrigen = z.object({
+  identificador: z.string(),
+  tabla: z.string(),
+});
+export type TablaOrigen = z.infer<typeof esquemaTablaOrigen>;
+export const esquemaSincronizarCatalogo = z.object({
+  identificadores: z.array(z.string().trim().min(1)).min(1).max(100),
+});
+export type SincronizarCatalogo = z.infer<typeof esquemaSincronizarCatalogo>;

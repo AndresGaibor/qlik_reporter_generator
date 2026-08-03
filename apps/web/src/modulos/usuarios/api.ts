@@ -5,8 +5,8 @@ import type {
   UsuarioResumen,
 } from "@reportes/contratos/usuarios";
 export const listarUsuarios = () =>
-  clienteApi.get<UsuarioResumen[]>("/admin/usuarios/");
+  clienteApi.get<UsuarioResumen[]>("/admin/usuarios");
 export const crearUsuario = (entrada: CrearUsuarioEntrada) =>
-  clienteApi.post<UsuarioResumen>("/admin/usuarios/", entrada);
+  clienteApi.post<UsuarioResumen>("/admin/usuarios", entrada);
 export const editarUsuario = (id: string, entrada: EditarUsuarioEntrada) =>
   clienteApi.patch<UsuarioResumen>(`/admin/usuarios/${id}`, entrada);

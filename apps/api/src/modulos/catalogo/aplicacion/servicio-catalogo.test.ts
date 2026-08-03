@@ -6,7 +6,8 @@ describe("ServicioCatalogo", () => {
     const guardadas: unknown[] = [];
     const servicio = new ServicioCatalogo(
       {
-        listarMetadatos: async () => [
+        listarTablas: async () => [],
+        obtenerMetadatos: async () => [
           {
             identificador: "proyecto.ventas.diarias",
             proyectoId: "proyecto",
@@ -37,14 +38,16 @@ describe("ServicioCatalogo", () => {
         listarAsignadas: async () => [],
       },
     );
-    expect(await servicio.sincronizar()).toEqual({ tablas: 1 });
+    expect(await servicio.sincronizar(["proyecto.ventas.diarias"])).toEqual({
+      tablas: 1,
+    });
     expect(guardadas).toHaveLength(1);
     expect(JSON.stringify(guardadas)).toContain('"publicada":false');
   });
 
   test("rechaza publicar con un campo de fecha inexistente", async () => {
     const servicio = new ServicioCatalogo(
-      { listarMetadatos: async () => [] },
+      { listarTablas: async () => [], obtenerMetadatos: async () => [] },
       {
         sincronizar: async () => undefined,
         obtener: async () => ({

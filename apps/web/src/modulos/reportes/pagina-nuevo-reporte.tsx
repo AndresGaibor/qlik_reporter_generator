@@ -92,8 +92,21 @@ export function PaginaNuevoReporte() {
         ),
       ]
     : [];
-  const fuentesDisponibles =
-    (catalogo.data?.length ?? 0) + (universos.data?.length ?? 0);
+  const fuentesDisponibles = useMemo(() => {
+    const tablasEnUniversos = new Set(
+      (universos.data ?? []).flatMap((universo) =>
+        universo.tablas.map((tabla) => tabla.tablaId),
+      ),
+    );
+    return {
+      tablas: (catalogo.data ?? []).filter(
+        (tabla) => !tablasEnUniversos.has(tabla.id),
+      ),
+      universos: universos.data ?? [],
+    };
+  }, [catalogo.data, universos.data]);
+  const totalFuentes =
+    fuentesDisponibles.tablas.length + fuentesDisponibles.universos.length;
 
   const crear = useMutation({
     mutationFn: crearReporte,
@@ -130,21 +143,20 @@ export function PaginaNuevoReporte() {
       return siguientes;
     });
 
-  const cambiarTipo = (tipo: "tabla" | "universo") => {
+  const seleccionarFuente = (valor: string) => {
+    if (!valor) {
+      setOrigenId("");
+      setColumnas([]);
+      limpiarError("columnas");
+      return;
+    }
+    const [tipo, id] = valor.split(":", 2) as ["tabla" | "universo", string];
     setTipoOrigen(tipo);
-    setOrigenId("");
-    setGranularidad("diaria");
-    setColumnas([]);
-    limpiarError("origenId");
-    limpiarError("columnas");
-  };
-
-  const seleccionarOrigen = (id: string) => {
     setOrigenId(id);
     setColumnas([]);
     limpiarError("origenId");
     limpiarError("columnas");
-    if (tipoOrigen === "universo") {
+    if (tipo === "universo") {
       const seleccionado = universos.data?.find(
         (universo) => universo.id === id,
       );
@@ -199,7 +211,7 @@ export function PaginaNuevoReporte() {
         }
       />
 
-      {fuentesDisponibles === 0 ? (
+      {totalFuentes === 0 ? (
         <EstadoVacio
           icono="db"
           titulo="No tienes fuentes disponibles"
@@ -250,36 +262,30 @@ export function PaginaNuevoReporte() {
                 />
                 <Selector
                   etiqueta="Tipo de fuente"
-                  value={tipoOrigen}
-                  onChange={(evento) =>
-                    cambiarTipo(evento.target.value as "tabla" | "universo")
-                  }
-                  ayuda="Una tabla es una fuente directa; un universo agrupa varias granularidades."
-                >
-                  <option value="tabla">Tabla publicada</option>
-                  <option value="universo">Universo autorizado</option>
-                </Selector>
-                <Selector
-                  etiqueta={tipoOrigen === "tabla" ? "Tabla" : "Universo"}
-                  value={origenId}
-                  onChange={(evento) => seleccionarOrigen(evento.target.value)}
-                  ayuda="Solo aparecen fuentes autorizadas para tu cuenta."
+                  value={origenId ? `${tipoOrigen}:${origenId}` : ""}
+                  onChange={(evento) => seleccionarFuente(evento.target.value)}
+                  ayuda="Las tablas dentro de universos aparecen solo como universo."
                   error={errores.origenId}
                   required
                 >
                   <option value="">Selecciona una fuente…</option>
-                  {(tipoOrigen === "tabla"
-                    ? catalogo.data
-                    : universos.data
-                  )?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {tipoOrigen === "tabla" && "alias" in item
-                        ? item.alias
-                        : "nombre" in item
-                          ? item.nombre
-                          : item.id}
-                    </option>
-                  ))}
+                  <optgroup label="Tablas publicadas">
+                    {fuentesDisponibles.tablas.map((tabla) => (
+                      <option key={tabla.id} value={`tabla:${tabla.id}`}>
+                        {tabla.alias}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Universos">
+                    {fuentesDisponibles.universos.map((universo) => (
+                      <option
+                        key={universo.id}
+                        value={`universo:${universo.id}`}
+                      >
+                        {universo.nombre}
+                      </option>
+                    ))}
+                  </optgroup>
                 </Selector>
                 {tipoOrigen === "universo" && origenId && (
                   <Selector

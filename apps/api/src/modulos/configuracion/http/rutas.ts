@@ -1,11 +1,13 @@
 import type { SesionPublica } from "@reportes/contratos/autenticacion-local";
 import type {
+  ActualizarConfiguracionGeneral,
   ActualizarLimitesConfiguracion,
   ConfiguracionAdministrativa,
   ConfiguracionInicialEntrada,
   EstadoConfiguracion,
 } from "@reportes/contratos/configuracion";
 import {
+  esquemaActualizarConfiguracionGeneral,
   esquemaActualizarLimitesConfiguracion,
   esquemaConfiguracionInicialEntrada,
 } from "@reportes/contratos/configuracion";
@@ -37,6 +39,22 @@ export function crearRutasConfiguracion(servicio: ServicioConfiguracionHttp) {
 export interface ServicioConfiguracionAdminHttp {
   obtenerConfiguracionAdministrativa(): Promise<ConfiguracionAdministrativa>;
   actualizarLimites(entrada: ActualizarLimitesConfiguracion): Promise<unknown>;
+  actualizarConfiguracionGeneral(
+    entrada: ActualizarConfiguracionGeneral,
+  ): Promise<unknown>;
+  validarGoogle(credencialesOpcionales?: {
+    proyectoId?: string;
+    dataset?: string;
+    googleJson?: string;
+  }): Promise<unknown>;
+  validarSmtp(configOpcional?: {
+    smtpHost?: string;
+    smtpPuerto?: number;
+    smtpTls?: boolean;
+    smtpUsuario?: string;
+    smtpContrasena?: string;
+    smtpRemitente?: string;
+  }): Promise<unknown>;
 }
 
 export function crearRutasConfiguracionAdmin(
@@ -69,5 +87,31 @@ export function crearRutasConfiguracionAdmin(
       ),
     ),
   );
+  rutas.patch("/general", async (c) =>
+    responderExito(
+      c,
+      await servicio.actualizarConfiguracionGeneral(
+        esquemaActualizarConfiguracionGeneral.parse(await c.req.json()),
+      ),
+    ),
+  );
+  rutas.post("/validar-google", async (c) => {
+    let entrada = {};
+    try {
+      entrada = await c.req.json();
+    } catch {
+      // Body es opcional
+    }
+    return responderExito(c, await servicio.validarGoogle(entrada));
+  });
+  rutas.post("/validar-smtp", async (c) => {
+    let entrada = {};
+    try {
+      entrada = await c.req.json();
+    } catch {
+      // Body es opcional
+    }
+    return responderExito(c, await servicio.validarSmtp(entrada));
+  });
   return rutas;
 }

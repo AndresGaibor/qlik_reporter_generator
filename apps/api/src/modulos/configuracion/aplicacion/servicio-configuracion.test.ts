@@ -33,11 +33,15 @@ describe("ServicioConfiguracion", () => {
         },
         obtenerAdministrativa: async () => null,
         actualizarLimites: async () => undefined,
+        actualizarGeneral: async () => undefined,
         eliminar: async () => {
           guardado = null;
         },
       },
-      { cifrar: (valor) => ({ cifrado: `c:${valor}`, iv: "iv", tag: "tag" }) },
+      {
+        cifrar: (valor) => ({ cifrado: `c:${valor}`, iv: "iv", tag: "tag" }),
+        descifrar: (valor) => valor.replace(/^c:/, ""),
+      },
       { crearAdministrador: async () => undefined },
     );
     const estado = await servicio.guardarConfiguracionInicial(entrada);
@@ -59,9 +63,13 @@ describe("ServicioConfiguracion", () => {
         guardar: async () => undefined,
         obtenerAdministrativa: async () => null,
         actualizarLimites: async () => undefined,
+        actualizarGeneral: async () => undefined,
         eliminar: async () => undefined,
       },
-      { cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }) },
+      {
+        cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }),
+        descifrar: (valor) => valor,
+      },
       { crearAdministrador: async () => undefined },
     );
     await expect(servicio.guardarConfiguracionInicial(entrada)).rejects.toThrow(
@@ -79,12 +87,16 @@ describe("ServicioConfiguracion", () => {
         },
         obtenerAdministrativa: async () => null,
         actualizarLimites: async () => undefined,
+        actualizarGeneral: async () => undefined,
         eliminar: async () => {
           guardado = null;
           eliminaciones += 1;
         },
       },
-      { cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }) },
+      {
+        cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }),
+        descifrar: (valor) => valor,
+      },
       {
         crearAdministrador: async () => {
           throw new Error("No se pudo crear el administrador");
@@ -121,8 +133,12 @@ describe("ServicioConfiguracion", () => {
         actualizarLimites: async (ejecucion, mensual) => {
           actualizaciones.push([ejecucion, mensual]);
         },
+        actualizarGeneral: async () => undefined,
       },
-      { cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }) },
+      {
+        cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }),
+        descifrar: (valor) => valor,
+      },
       { crearAdministrador: async () => undefined },
     );
 

@@ -10,11 +10,12 @@ const fallo = (mensaje) => ({ exito: false, error: { mensaje } });
 const ids = {
   reporte: "11111111-1111-4111-8111-111111111111",
   tabla: "22222222-2222-4222-8222-222222222222",
-  tablaPendiente: "33333333-3333-4333-8333-333333333333",
-  universo: "44444444-4444-4444-8444-444444444444",
-  ejecucion: "55555555-5555-4555-8555-555555555555",
-  usuario: "66666666-6666-4666-8666-666666666666",
-  admin: "77777777-7777-4777-8777-777777777777",
+  tablaDirecta: "33333333-3333-4333-8333-333333333333",
+  tablaPendiente: "44444444-4444-4444-8444-444444444444",
+  universo: "55555555-5555-4555-8555-555555555555",
+  ejecucion: "66666666-6666-4666-8666-666666666666",
+  usuario: "77777777-7777-4777-8777-777777777777",
+  admin: "88888888-8888-4888-8888-888888888888",
 };
 
 const columnas = [
@@ -52,6 +53,14 @@ const tablaPublicada = {
   id: ids.tabla,
   identificador: "proyecto.dataset.ventas_diarias",
   alias: "Ventas diarias",
+  campoFecha: "fecha",
+  publicada: true,
+  columnas,
+};
+const tablaDirecta = {
+  id: ids.tablaDirecta,
+  identificador: "proyecto.dataset.clientes_actuales",
+  alias: "Clientes actuales",
   campoFecha: "fecha",
   publicada: true,
   columnas,
@@ -187,11 +196,32 @@ async function responderApi(route, escenario, faltantes) {
   if (path === "/ejecuciones" && metodo === "GET")
     return route.fulfill({ json: ok([ejecucion]) });
   if (path === "/catalogo" && metodo === "GET")
-    return route.fulfill({ json: ok([tablaPublicada]) });
+    return route.fulfill({ json: ok([tablaPublicada, tablaDirecta]) });
   if (path === "/universos" && metodo === "GET")
     return route.fulfill({ json: ok([universoVisible]) });
   if (path === "/admin/catalogo" && metodo === "GET")
-    return route.fulfill({ json: ok([tablaPublicada, tablaPendiente]) });
+    return route.fulfill({
+      json: ok([tablaPublicada, tablaDirecta, tablaPendiente]),
+    });
+  if (path === "/admin/catalogo/origenes" && metodo === "GET")
+    return route.fulfill({
+      json: ok([
+        {
+          identificador: tablaPublicada.identificador,
+          tabla: "ventas_diarias",
+        },
+        {
+          identificador: tablaDirecta.identificador,
+          tabla: "clientes_actuales",
+        },
+        {
+          identificador: tablaPendiente.identificador,
+          tabla: "inventario_actual",
+        },
+      ]),
+    });
+  if (path === "/admin/catalogo/sincronizar" && metodo === "POST")
+    return route.fulfill({ json: ok({ tablas: 1 }) });
   if (path === "/admin/universos" && metodo === "GET")
     return route.fulfill({ json: ok([universo]) });
   if (path === "/admin/usuarios" && metodo === "GET")
@@ -202,6 +232,14 @@ async function responderApi(route, escenario, faltantes) {
     return route.fulfill({ json: ok({ universoIds: [ids.universo] }) });
   if (path === "/admin/configuracion" && metodo === "GET")
     return route.fulfill({ json: ok(configuracion) });
+  if (
+    (path === "/admin/configuracion/validar-google" ||
+      path === "/admin/configuracion/validar-smtp") &&
+    metodo === "POST"
+  )
+    return route.fulfill({
+      json: ok({ valido: true, mensaje: "Conexión validada correctamente." }),
+    });
 
   faltantes.push(`${metodo} ${path}`);
   return route.fulfill({
@@ -221,7 +259,7 @@ const rutas = [
     nombre: "nuevo-reporte",
     ruta: "/reportes/nuevo",
     interactuar: async (page) =>
-      page.locator("select").nth(1).selectOption(ids.tabla),
+      page.locator("select").first().selectOption(`tabla:${ids.tablaDirecta}`),
   },
   {
     nombre: "detalle-reporte",
@@ -233,6 +271,16 @@ const rutas = [
   },
   { nombre: "descargas", ruta: "/descargas" },
   { nombre: "catalogo", ruta: "/catalogo" },
+  {
+    nombre: "catalogo-seleccion",
+    ruta: "/catalogo",
+    interactuar: async (page) => {
+      await page.getByRole("checkbox").first().check();
+      await page
+        .getByRole("button", { name: "Sincronizar seleccionadas (1)" })
+        .waitFor();
+    },
+  },
   { nombre: "universos", ruta: "/universos" },
   {
     nombre: "usuarios",
@@ -243,6 +291,24 @@ const rutas = [
     },
   },
   { nombre: "configuracion", ruta: "/configuracion" },
+  {
+    nombre: "configuracion-edicion",
+    ruta: "/configuracion",
+    interactuar: async (page) => {
+      await page.getByRole("button", { name: "Editar configuración" }).click();
+      await page.getByLabel("Proyecto ID").waitFor();
+    },
+  },
+  {
+    nombre: "configuracion-prueba",
+    ruta: "/configuracion",
+    interactuar: async (page) => {
+      await page
+        .getByRole("button", { name: "Probar ambas conexiones" })
+        .click();
+      await page.getByText("Conexión validada correctamente.").last().waitFor();
+    },
+  },
 ];
 const viewports = [
   { nombre: "desktop", width: 1445, height: 900 },
@@ -251,6 +317,29 @@ const viewports = [
 
 function normalizarNombre(nombre) {
   return nombre.replace(/[^a-z0-9-]+/gi, "-").toLowerCase();
+}
+
+async function navegarConReintentos(page, url) {
+  let ultimoError;
+  for (let intento = 1; intento <= 3; intento += 1) {
+    try {
+      await page.goto(url, {
+        waitUntil: "domcontentloaded",
+        timeout: 15_000,
+      });
+      return;
+    } catch (error) {
+      ultimoError = error;
+      if (
+        intento === 3 ||
+        !(error instanceof Error) ||
+        !/ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/.test(error.message)
+      )
+        throw error;
+      await page.waitForTimeout(500 * intento);
+    }
+  }
+  throw ultimoError;
 }
 
 async function auditarPagina(browser, ruta, viewport) {
@@ -277,10 +366,7 @@ async function auditarPagina(browser, ruta, viewport) {
 
   const archivo = `${normalizarNombre(`${ruta.nombre}-${viewport.nombre}`)}.png`;
   try {
-    await page.goto(`${baseUrl}${ruta.ruta}`, {
-      waitUntil: "domcontentloaded",
-      timeout: 15_000,
-    });
+    await navegarConReintentos(page, `${baseUrl}${ruta.ruta}`);
     await page
       .locator("h1")
       .first()
