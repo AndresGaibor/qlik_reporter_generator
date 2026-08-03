@@ -5,12 +5,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./comun": "./src/comun/index.ts",
-    "./automatizaciones": "./src/automatizaciones/index.ts",
-    "./qlik": "./src/qlik/index.ts",
-    "./autenticacion": "./src/autenticacion/index.ts",
-    "./flujos": "./src/flujos/index.ts",
-    "./admin": "./src/admin/index.ts",
-    "./destinos": "./src/destinos/index.ts"
+    "./autenticacion-local": "./src/autenticacion-local/index.ts",
+    "./configuracion": "./src/configuracion/index.ts",
+    "./usuarios": "./src/usuarios/index.ts",
+    "./catalogo": "./src/catalogo/index.ts",
+    "./universos": "./src/universos/index.ts",
+    "./reportes": "./src/reportes/index.ts",
+    "./ejecuciones": "./src/ejecuciones/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

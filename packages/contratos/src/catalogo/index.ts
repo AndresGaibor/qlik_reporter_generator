@@ -1,0 +1,6 @@
+import { z } from "zod";
+export const esquemaColumnaCatalogo = z.object({ nombre: z.string(), tipo: z.string(), modo: z.string(), descripcion: z.string().nullable(), ordinal: z.number().int().nonnegative() });
+export const esquemaTablaPublicada = z.object({ id: z.string().uuid(), identificador: z.string(), alias: z.string(), campoFecha: z.string(), columnas: z.array(esquemaColumnaCatalogo) });
+export type ColumnaCatalogo = z.infer<typeof esquemaColumnaCatalogo>;
+export type TablaPublicada = z.infer<typeof esquemaTablaPublicada>;
+export const esquemaPublicarTabla = z.object({ alias: z.string().trim().min(1).max(120), campoFecha: z.string().trim().min(1) });
