@@ -70,7 +70,7 @@ export function BadgeEstado({ estado, etiqueta }: BadgeEstadoProps) {
     <span
       data-badge-estado
       data-tono={visual.tono}
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ring-1 ring-inset ${visual.clase}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${visual.clase}`}
     >
       {etiqueta ?? visual.etiqueta}
     </span>

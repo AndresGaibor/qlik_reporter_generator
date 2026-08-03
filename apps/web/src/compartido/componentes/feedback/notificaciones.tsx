@@ -74,7 +74,7 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="assertive"
-        className="fixed inset-x-4 top-4 z-50 flex flex-col items-end gap-2 sm:left-auto"
+        className="fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:bottom-auto sm:left-auto sm:top-4"
       >
         {avisos.map((aviso) => (
           <div

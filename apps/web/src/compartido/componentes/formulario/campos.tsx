@@ -104,17 +104,20 @@ export function AreaTexto({
 
 export function Selector({
   etiqueta,
+  ayuda,
+  error,
   children,
   className = "",
   id,
   name,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & {
-  etiqueta: string;
-  children: ReactNode;
-}) {
+}: SelectHTMLAttributes<HTMLSelectElement> &
+  MetaCampo & {
+    children: ReactNode;
+  }) {
   const idGenerado = useId();
   const selectId = id ?? name ?? idGenerado;
+  const descripcionId = `${selectId}-descripcion`;
   return (
     <label
       htmlFor={selectId}
@@ -124,11 +127,14 @@ export function Selector({
       <select
         id={selectId}
         name={name}
-        className={`${claseBase} ${className}`.trim()}
+        className={`${claseBase} ${error ? claseError : ""} ${className}`.trim()}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={ayuda || error ? descripcionId : undefined}
         {...props}
       >
         {children}
       </select>
+      <DescripcionCampo ayuda={ayuda} error={error} id={descripcionId} />
     </label>
   );
 }
