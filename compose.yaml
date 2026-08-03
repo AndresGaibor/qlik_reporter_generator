@@ -1,15 +1,23 @@
+x-backend-environment: &backend-environment
+  NODE_ENV: production
+  DATABASE_URL: ${DATABASE_URL:-postgresql://reportes_app:cambiar_en_produccion@postgres:5432/reportes_bigquery}
+  CIFRADO_CLAVE_PRINCIPAL: ${CIFRADO_CLAVE_PRINCIPAL:?CIFRADO_CLAVE_PRINCIPAL es obligatoria}
+  FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3847}
+  WORKER_INTERVALO_MS: ${WORKER_INTERVALO_MS:-2000}
+  GOOGLE_SIGNED_URL_MINUTOS: ${GOOGLE_SIGNED_URL_MINUTOS:-15}
+
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: qlik_automatizaciones
-      POSTGRES_USER: ${POSTGRES_USER:-qlik_app}
+      POSTGRES_DB: ${POSTGRES_DB:-reportes_bigquery}
+      POSTGRES_USER: ${POSTGRES_USER:-reportes_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cambiar_en_produccion}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qlik_app} -d qlik_automatizaciones"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-reportes_app} -d ${POSTGRES_DB:-reportes_bigquery}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -21,19 +29,31 @@ services:
       target: api
     restart: unless-stopped
     environment:
-      NODE_ENV: production
+      <<: *backend-environment
       PORT: ${PORT_API:-7823}
-      DATABASE_URL: ${DATABASE_URL:-postgres://qlik_app:cambiar_en_produccion@postgres:5432/qlik_automatizaciones}
     ports:
       - "${HOST_IP:-127.0.0.1}:${PORT_API:-7823}:${PORT_API:-7823}"
     depends_on:
       postgres:
         condition: service_healthy
 
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    restart: unless-stopped
+    environment:
+      <<: *backend-environment
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     build:
       context: .
       dockerfile: Dockerfile
+      target: web
     restart: unless-stopped
     environment:
       PORT_API: ${PORT_API:-7823}

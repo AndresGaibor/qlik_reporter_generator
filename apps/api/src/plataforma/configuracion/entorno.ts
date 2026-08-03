@@ -1,7 +1,12 @@
 import { z } from "zod";
-const opcional = z.preprocess((v) => typeof v === "string" && v.trim() === "" ? undefined : v, z.string().optional());
+const opcional = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+  z.string().optional(),
+);
 const esquema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   FRONTEND_URL: z.string().url().default("http://localhost:5173"),
   DATABASE_URL: z.string().min(1),
@@ -11,4 +16,8 @@ const esquema = z.object({
   LOG_LEVEL: opcional,
 });
 export type ConfiguracionAplicacion = z.infer<typeof esquema>;
-export function cargarConfiguracion(valores: Record<string, string | undefined> = process.env): ConfiguracionAplicacion { return esquema.parse(valores); }
+export function cargarConfiguracion(
+  valores: Record<string, string | undefined> = process.env,
+): ConfiguracionAplicacion {
+  return esquema.parse(valores);
+}

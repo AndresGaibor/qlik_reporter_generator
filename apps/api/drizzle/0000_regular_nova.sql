@@ -1,3 +1,7 @@
+-- Migración deliberadamente destructiva: reemplaza el modelo Qlik anterior.
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public;
+--> statement-breakpoint
 CREATE TABLE "archivos_ejecucion" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"ejecucion_id" uuid NOT NULL,

@@ -8,7 +8,8 @@ const googleJson = JSON.stringify({
   type: "service_account",
   project_id: "proyecto-demo",
   client_email: "reportes@proyecto-demo.iam.gserviceaccount.com",
-  private_key: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n",
+  private_key:
+    "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n",
 });
 
 describe("configuración inicial", () => {

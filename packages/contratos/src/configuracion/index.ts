@@ -12,19 +12,28 @@ const esquemaCredencialGoogle = z
         typeof json.client_email !== "string" ||
         typeof json.private_key !== "string"
       ) {
-        contexto.addIssue({ code: "custom", message: "La credencial debe ser una cuenta de servicio válida" });
+        contexto.addIssue({
+          code: "custom",
+          message: "La credencial debe ser una cuenta de servicio válida",
+        });
         return z.NEVER;
       }
       return valor;
     } catch {
-      contexto.addIssue({ code: "custom", message: "googleJson debe contener JSON válido" });
+      contexto.addIssue({
+        code: "custom",
+        message: "googleJson debe contener JSON válido",
+      });
       return z.NEVER;
     }
   });
 
 export const esquemaConfiguracionInicialEntrada = z.object({
   proyectoId: z.string().trim().min(1).max(128),
-  dataset: z.string().trim().regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/),
+  dataset: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/),
   bucket: z.string().trim().min(3).max(222),
   googleJson: esquemaCredencialGoogle,
   smtpHost: z.string().trim().min(1).max(255),
@@ -37,7 +46,9 @@ export const esquemaConfiguracionInicialEntrada = z.object({
   adminCorreo: z.string().trim().email(),
   adminContrasena: z.string().min(12).max(256),
 });
-export type ConfiguracionInicialEntrada = z.infer<typeof esquemaConfiguracionInicialEntrada>;
+export type ConfiguracionInicialEntrada = z.infer<
+  typeof esquemaConfiguracionInicialEntrada
+>;
 
 export const esquemaEstadoConfiguracion = z.object({
   configurada: z.boolean(),

@@ -1,4 +1,8 @@
-import { esquemaConfiguracionInicialEntrada, type ConfiguracionInicialEntrada, type EstadoConfiguracion } from "@reportes/contratos/configuracion";
+import {
+  type ConfiguracionInicialEntrada,
+  type EstadoConfiguracion,
+  esquemaConfiguracionInicialEntrada,
+} from "@reportes/contratos/configuracion";
 
 export interface RepositorioConfiguracion {
   obtener(): Promise<Record<string, unknown> | null>;
@@ -8,7 +12,11 @@ export interface CifradorConfiguracion {
   cifrar(valor: string): { cifrado: string; iv: string; tag: string };
 }
 export interface InicializadorAdministrador {
-  crearAdministrador(entrada: { nombre: string; correo: string; contrasena: string }): Promise<void>;
+  crearAdministrador(entrada: {
+    nombre: string;
+    correo: string;
+    contrasena: string;
+  }): Promise<void>;
 }
 
 export class ServicioConfiguracion {
@@ -27,9 +35,12 @@ export class ServicioConfiguracion {
     };
   }
 
-  async guardarConfiguracionInicial(datos: ConfiguracionInicialEntrada): Promise<EstadoConfiguracion> {
+  async guardarConfiguracionInicial(
+    datos: ConfiguracionInicialEntrada,
+  ): Promise<EstadoConfiguracion> {
     const entrada = esquemaConfiguracionInicialEntrada.parse(datos);
-    if (await this.repositorio.obtener()) throw new Error("La plataforma ya fue configurada");
+    if (await this.repositorio.obtener())
+      throw new Error("La plataforma ya fue configurada");
     const google = this.cifrador.cifrar(entrada.googleJson);
     const smtp = this.cifrador.cifrar(entrada.smtpContrasena);
     await this.repositorio.guardar({
@@ -48,7 +59,15 @@ export class ServicioConfiguracion {
       smtpContrasenaTag: smtp.tag,
       smtpRemitente: entrada.smtpRemitente,
     });
-    await this.administradores.crearAdministrador({ nombre: entrada.adminNombre, correo: entrada.adminCorreo, contrasena: entrada.adminContrasena });
-    return { configurada: true, smtpConfigurado: true, googleConfigurado: true };
+    await this.administradores.crearAdministrador({
+      nombre: entrada.adminNombre,
+      correo: entrada.adminCorreo,
+      contrasena: entrada.adminContrasena,
+    });
+    return {
+      configurada: true,
+      smtpConfigurado: true,
+      googleConfigurado: true,
+    };
   }
 }

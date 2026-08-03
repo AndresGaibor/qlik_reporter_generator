@@ -29,6 +29,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:7823/api/salud || exit 1
 CMD ["node", "dist/node.js"]
 
+FROM api AS worker
+HEALTHCHECK NONE
+CMD ["node", "dist/worker.js"]
+
 FROM nginx:alpine AS web
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build-web /app/apps/web/dist /usr/share/nginx/html

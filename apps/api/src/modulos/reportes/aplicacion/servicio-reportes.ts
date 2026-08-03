@@ -1,36 +1,80 @@
-import { esquemaGuardarReporte, type GuardarReporteEntrada } from "@reportes/contratos/reportes";
+import {
+  type GuardarReporteEntrada,
+  esquemaGuardarReporte,
+} from "@reportes/contratos/reportes";
 export interface RepositorioReportes {
-  crear(propietarioId: string, entrada: GuardarReporteEntrada): Promise<{ id: string }>;
-  actualizar(id: string, entrada: GuardarReporteEntrada): Promise<{ id: string } | null>;
+  crear(
+    propietarioId: string,
+    entrada: GuardarReporteEntrada,
+  ): Promise<{ id: string }>;
+  actualizar(
+    id: string,
+    entrada: GuardarReporteEntrada,
+  ): Promise<{ id: string } | null>;
   listar(propietarioId: string): Promise<unknown[]>;
   obtener(id: string): Promise<{ id: string; propietarioId: string } | null>;
 }
 export interface CatalogoVisible {
-  resolverOrigenVisible(usuarioId: string, origen: GuardarReporteEntrada["origen"]): Promise<{ tipo: "tabla" | "universo"; id: string; campoFecha: string; columnas: string[] } | null>;
+  resolverOrigenVisible(
+    usuarioId: string,
+    origen: GuardarReporteEntrada["origen"],
+  ): Promise<{
+    tipo: "tabla" | "universo";
+    id: string;
+    campoFecha: string;
+    columnas: string[];
+  } | null>;
 }
 export class ServicioReportes {
-  constructor(private readonly repositorio: RepositorioReportes, private readonly catalogo: CatalogoVisible) {}
+  constructor(
+    private readonly repositorio: RepositorioReportes,
+    private readonly catalogo: CatalogoVisible,
+  ) {}
   private async validar(usuarioId: string, entrada: GuardarReporteEntrada) {
     const datos = esquemaGuardarReporte.parse(entrada);
-    const origen = await this.catalogo.resolverOrigenVisible(usuarioId, datos.origen);
-    if (!origen) throw new Error("El usuario no tiene permiso para usar el origen");
-    const faltantes = datos.columnas.filter((columna) => !origen.columnas.includes(columna));
-    if (faltantes.length) throw new Error(`Columnas no autorizadas: ${faltantes.join(", ")}`);
-    if (!origen.columnas.includes(origen.campoFecha)) throw new Error("El origen no tiene un campo de fecha válido");
+    const origen = await this.catalogo.resolverOrigenVisible(
+      usuarioId,
+      datos.origen,
+    );
+    if (!origen)
+      throw new Error("El usuario no tiene permiso para usar el origen");
+    const faltantes = datos.columnas.filter(
+      (columna) => !origen.columnas.includes(columna),
+    );
+    if (faltantes.length)
+      throw new Error(`Columnas no autorizadas: ${faltantes.join(", ")}`);
+    if (!origen.columnas.includes(origen.campoFecha))
+      throw new Error("El origen no tiene un campo de fecha válido");
     return datos;
   }
-  async crear(usuarioId: string, entrada: GuardarReporteEntrada) { return this.repositorio.crear(usuarioId, await this.validar(usuarioId, entrada)); }
-  async actualizar(usuarioId: string, id: string, entrada: GuardarReporteEntrada) {
+  async crear(usuarioId: string, entrada: GuardarReporteEntrada) {
+    return this.repositorio.crear(
+      usuarioId,
+      await this.validar(usuarioId, entrada),
+    );
+  }
+  async actualizar(
+    usuarioId: string,
+    id: string,
+    entrada: GuardarReporteEntrada,
+  ) {
     const actual = await this.repositorio.obtener(id);
-    if (!actual || actual.propietarioId !== usuarioId) throw new Error("Reporte no encontrado");
-    const resultado = await this.repositorio.actualizar(id, await this.validar(usuarioId, entrada));
+    if (!actual || actual.propietarioId !== usuarioId)
+      throw new Error("Reporte no encontrado");
+    const resultado = await this.repositorio.actualizar(
+      id,
+      await this.validar(usuarioId, entrada),
+    );
     if (!resultado) throw new Error("Reporte no encontrado");
     return resultado;
   }
-  listar(usuarioId: string) { return this.repositorio.listar(usuarioId); }
+  listar(usuarioId: string) {
+    return this.repositorio.listar(usuarioId);
+  }
   async obtener(usuarioId: string, id: string) {
     const reporte = await this.repositorio.obtener(id);
-    if (!reporte || reporte.propietarioId !== usuarioId) throw new Error("Reporte no encontrado");
+    if (!reporte || reporte.propietarioId !== usuarioId)
+      throw new Error("Reporte no encontrado");
     return reporte;
   }
 }

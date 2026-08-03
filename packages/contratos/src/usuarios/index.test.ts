@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  esquemaCrearUsuario,
-  esquemaUsuarioResumen,
-} from "./index";
+import { esquemaCrearUsuario, esquemaUsuarioResumen } from "./index";
 
 describe("contratos de usuarios", () => {
   test("acepta roles locales y límite diario opcional", () => {
@@ -32,6 +29,7 @@ describe("contratos de usuarios", () => {
       contrasenaHash: "secreto",
     });
     expect(resultado.success).toBe(true);
-    if (resultado.success) expect("contrasenaHash" in resultado.data).toBe(false);
+    if (resultado.success)
+      expect("contrasenaHash" in resultado.data).toBe(false);
   });
 });
