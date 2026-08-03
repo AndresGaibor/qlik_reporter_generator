@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json --pretty false && tsc --noEmit -p tsconfig.node.json --pretty false"
+    "typecheck": "tsc --noEmit -p tsconfig.json --pretty false && tsc --noEmit -p tsconfig.node.json --pretty false",
+    "audit:ui": "node scripts/auditar-ui.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
@@ -31,6 +32,7 @@
     "@vitest/ui": "^4.1.10",
     "autoprefixer": "^10.5.4",
     "jsdom": "^29.1.1",
+    "playwright": "1.62.1",
     "postcss": "^8.5.21",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.5.0",

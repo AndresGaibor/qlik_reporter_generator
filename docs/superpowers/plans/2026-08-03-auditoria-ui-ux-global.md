@@ -1,6 +1,6 @@
 # Auditoría UI/UX global Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Unificar todas las pantallas de la plataforma con patrones accesibles, responsive y comprensibles.
 
@@ -28,10 +28,10 @@
 - Modify: `apps/web/src/compartido/componentes/feedback/notificaciones.tsx`
 - Test: `apps/web/src/compartido/componentes/ui/sistema-visual.test.tsx`
 
-- [ ] Escribir pruebas rojas de semántica, acciones y estados.
-- [ ] Implementar componentes y estilos compartidos.
-- [ ] Ejecutar pruebas focalizadas, typecheck y Biome.
-- [ ] Commit `feat: unificar sistema visual de la aplicación`.
+- [x] Escribir pruebas rojas de semántica, acciones y estados.
+- [x] Implementar componentes y estilos compartidos.
+- [x] Ejecutar pruebas focalizadas, typecheck y Biome.
+- [x] Commit `feat: unificar sistema visual de la aplicación`.
 
 ### Task 2: Shell y autenticación
 
@@ -41,10 +41,10 @@
 - Test: `apps/web/src/app/layout-principal.test.tsx`
 - Test: `apps/web/src/modulos/autenticacion/paginas.test.tsx`
 
-- [ ] Escribir pruebas rojas de menú móvil, foco y ayudas.
-- [ ] Mejorar estados de sesión, navegación móvil y formularios públicos.
-- [ ] Ejecutar pruebas focalizadas y auditoría visual pública.
-- [ ] Commit `feat: mejorar navegación y acceso`.
+- [x] Escribir pruebas rojas de menú móvil, foco y ayudas.
+- [x] Mejorar estados de sesión, navegación móvil y formularios públicos.
+- [x] Ejecutar pruebas focalizadas y auditoría visual pública.
+- [x] Commit `feat: mejorar navegación y acceso`.
 
 ### Task 3: Reportes, ejecución y descargas
 
@@ -57,10 +57,10 @@
 - Modify: `apps/web/src/modulos/ejecuciones/componentes/descarga-ejecucion.tsx`
 - Test: `apps/web/src/modulos/reportes/experiencia-reportes.test.tsx`
 
-- [ ] Escribir pruebas rojas de estados vacíos, progreso y lenguaje.
-- [ ] Implementar jerarquía, acciones y estados de ejecución.
-- [ ] Ejecutar pruebas focalizadas y auditoría visual de rutas operativas.
-- [ ] Commit `feat: mejorar experiencia de reportes y descargas`.
+- [x] Escribir pruebas rojas de estados vacíos, progreso y lenguaje.
+- [x] Implementar jerarquía, acciones y estados de ejecución.
+- [x] Ejecutar pruebas focalizadas y auditoría visual de rutas operativas.
+- [x] Commit `feat: mejorar experiencia de reportes y descargas`.
 
 ### Task 4: Administración
 
@@ -71,10 +71,10 @@
 - Modify: `apps/web/src/modulos/setup/pagina-configuracion.tsx`
 - Test: `apps/web/src/modulos/usuarios/experiencia-administracion.test.tsx`
 
-- [ ] Escribir pruebas rojas de dependencias, tablas y vacíos accionables.
-- [ ] Implementar secciones, estados y responsive administrativo.
-- [ ] Ejecutar pruebas focalizadas y auditoría visual de rutas admin.
-- [ ] Commit `feat: mejorar experiencia administrativa`.
+- [x] Escribir pruebas rojas de dependencias, tablas y vacíos accionables.
+- [x] Implementar secciones, estados y responsive administrativo.
+- [x] Ejecutar pruebas focalizadas y auditoría visual de rutas admin.
+- [x] Commit `feat: mejorar experiencia administrativa`.
 
 ### Task 5: Auditoría integral y cierre
 
@@ -82,7 +82,16 @@
 - Create: `apps/web/scripts/auditar-ui.mjs`
 - Modify only defects found by the audit.
 
-- [ ] Auditar todas las rutas con fixtures interceptados.
-- [ ] Corregir overflow, controles sin nombre, foco y contraste detectados.
-- [ ] Ejecutar 108+ pruebas, typecheck, build, Biome y diff check.
-- [ ] Revisar staging y commit `test: añadir auditoría integral de interfaz`.
+- [x] Auditar todas las rutas con fixtures interceptados.
+- [x] Corregir overflow, controles sin nombre, foco y contraste detectados.
+- [x] Ejecutar 108+ pruebas, typecheck, build, Biome y diff check.
+- [x] Revisar staging y commit `test: añadir auditoría integral de interfaz`.
+
+
+## Resultado de ejecución
+
+- 27 de 27 vistas aprobadas por `bun run --cwd apps/web audit:ui`.
+- Rutas públicas, operativas y administrativas verificadas en 1445×900 y 390×844.
+- Menú principal verificado adicionalmente en 1024×768.
+- El gate comprueba overflow horizontal, nombres accesibles, IDs duplicados, H1 visible, errores de página, fixtures faltantes y exposición accidental de valores sensibles.
+- Las capturas y el reporte se generan fuera del repositorio en `/tmp/bq-reportes-ui-audit`.
