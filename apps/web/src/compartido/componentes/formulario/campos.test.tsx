@@ -49,3 +49,21 @@ test("expone el error de campo con semántica accesible", () => {
     "Campo requerido",
   );
 });
+
+test("genera identificadores únicos para campos repetidos con el mismo nombre", () => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  act(() =>
+    root?.render(
+      <>
+        <Campo etiqueta="Alias uno" name="alias" />
+        <Campo etiqueta="Alias dos" name="alias" />
+      </>,
+    ),
+  );
+  const inputs = [...container.querySelectorAll("input")];
+  expect(inputs[0]?.id).not.toBe(inputs[1]?.id);
+  expect(inputs[0]?.labels?.[0]?.textContent).toContain("Alias uno");
+  expect(inputs[1]?.labels?.[0]?.textContent).toContain("Alias dos");
+});

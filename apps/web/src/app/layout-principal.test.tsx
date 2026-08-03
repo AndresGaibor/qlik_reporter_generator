@@ -6,9 +6,17 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({
     to,
     children,
+    onClick,
     ...props
   }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => (
-    <a href={to} {...props}>
+    <a
+      href={to}
+      {...props}
+      onClick={(evento) => {
+        evento.preventDefault();
+        onClick?.(evento);
+      }}
+    >
       {children}
     </a>
   ),
@@ -17,7 +25,11 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
 
-import { EnlaceNavegacion, esRutaActiva } from "./layout-principal";
+import {
+  EnlaceNavegacion,
+  debeRedirigirRutaAdmin,
+  esRutaActiva,
+} from "./layout-principal";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -62,4 +74,10 @@ test("enlace activo anuncia la página y cierra el menú al navegar", () => {
     ),
   );
   expect(onNavegar).toHaveBeenCalledTimes(1);
+});
+
+test("espera la sesión antes de proteger rutas administrativas", () => {
+  expect(debeRedirigirRutaAdmin(undefined, "/catalogo")).toBe(false);
+  expect(debeRedirigirRutaAdmin("admin", "/catalogo")).toBe(false);
+  expect(debeRedirigirRutaAdmin("usuario", "/catalogo")).toBe(true);
 });

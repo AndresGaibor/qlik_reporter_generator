@@ -50,7 +50,7 @@ export function Campo({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & MetaCampo) {
   const idGenerado = useId();
-  const inputId = id ?? name ?? idGenerado;
+  const inputId = id ?? idGenerado;
   const descripcionId = `${inputId}-descripcion`;
   return (
     <label
@@ -81,7 +81,7 @@ export function AreaTexto({
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & MetaCampo) {
   const idGenerado = useId();
-  const inputId = id ?? name ?? idGenerado;
+  const inputId = id ?? idGenerado;
   const descripcionId = `${inputId}-descripcion`;
   return (
     <label
@@ -116,7 +116,7 @@ export function Selector({
     children: ReactNode;
   }) {
   const idGenerado = useId();
-  const selectId = id ?? name ?? idGenerado;
+  const selectId = id ?? idGenerado;
   const descripcionId = `${selectId}-descripcion`;
   return (
     <label

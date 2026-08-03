@@ -11,6 +11,7 @@ import {
 } from "@/compartido/componentes/ui/icon";
 import { cerrarSesion, obtenerSesion } from "@/modulos/autenticacion/api";
 import { obtenerEstadoSetup } from "@/modulos/setup/api";
+import type { Rol } from "@reportes/contratos/autenticacion-local";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -82,6 +83,16 @@ function Enlace({
 
 const rutasPublicas = ["/login", "/recuperar", "/restablecer", "/setup"];
 const rutasAdmin = ["/catalogo", "/universos", "/usuarios", "/configuracion"];
+export function debeRedirigirRutaAdmin(
+  rol: Rol | undefined,
+  pathname: string,
+): boolean {
+  return Boolean(
+    rol &&
+      rol !== "admin" &&
+      rutasAdmin.some((ruta) => pathname.startsWith(ruta)),
+  );
+}
 
 export function LayoutPrincipal() {
   const ubicacion = useLocation();
@@ -121,10 +132,7 @@ export function LayoutPrincipal() {
   }, [sesion.error, publica, navegar, avisos]);
 
   useEffect(() => {
-    if (
-      sesion.data?.usuario.rol !== "admin" &&
-      rutasAdmin.some((ruta) => ubicacion.pathname.startsWith(ruta))
-    )
+    if (debeRedirigirRutaAdmin(sesion.data?.usuario.rol, ubicacion.pathname))
       navegar({ to: "/reportes", replace: true });
   }, [sesion.data, ubicacion.pathname, navegar]);
 
