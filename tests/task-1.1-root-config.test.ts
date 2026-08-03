@@ -25,7 +25,7 @@ describe("Task 1.1: Configurar raíz del monorepo", () => {
     const pkg = JSON.parse(
       readFileSync(resolve(ROOT, "package.json"), "utf-8"),
     );
-    expect(pkg.name).toBe("qlik-automatizaciones");
+    expect(pkg.name).toBe("plataforma-reportes-bigquery");
     expect(pkg.private).toBe(true);
     expect(pkg.workspaces).toEqual(["apps/*", "packages/*"]);
   });
@@ -40,6 +40,9 @@ describe("Task 1.1: Configurar raíz del monorepo", () => {
     expect(pkg.scripts).toHaveProperty("test");
     expect(pkg.scripts).toHaveProperty("lint");
     expect(pkg.scripts).toHaveProperty("lint:fix");
+    expect(pkg.scripts.test).toContain("apps/api");
+    expect(pkg.scripts.test).toContain("apps/web");
+    expect(pkg.scripts.test).not.toBe("bun test");
   });
 
   test("package.json tiene devDependencies correctas", () => {
@@ -72,8 +75,9 @@ describe("Task 1.1: Configurar raíz del monorepo", () => {
   test(".env.example contiene variables de entorno requeridas", () => {
     const env = readFileSync(resolve(ROOT, ".env.example"), "utf-8");
     expect(env).toContain("DATABASE_URL");
-    expect(env).toContain("QLIK_CLIENT_ID");
-    expect(env).toContain("QLIK_CLIENT_SECRET");
+    expect(env).toContain("POSTGRES_DB=reportes_bigquery");
+    expect(env).toContain("GOOGLE_SIGNED_URL_MINUTOS");
+    expect(env.toLowerCase()).not.toContain("qlik");
     expect(env).toContain("CIFRADO_CLAVE_PRINCIPAL");
   });
 
@@ -88,7 +92,7 @@ describe("Task 1.1: Configurar raíz del monorepo", () => {
   test("compose.yaml define servicio postgres", () => {
     const compose = readFileSync(resolve(ROOT, "compose.yaml"), "utf-8");
     expect(compose).toContain("postgres:17-alpine");
-    expect(compose).toContain("qlik_automatizaciones");
+    expect(compose).toContain("reportes_bigquery");
     expect(compose).toContain("postgres_data");
   });
 });

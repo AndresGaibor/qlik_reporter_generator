@@ -1,5 +1,5 @@
 /* =====================================================================
-   index.css · sistema de diseño "Automatizaciones"  (look Qlik Cloud)
+   index.css · sistema visual de la plataforma de reportes
    Tailwind v4 · los tokens VIVEN aquí, no en tailwind.config.js
    ===================================================================== */
 @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Source+Sans+3:opsz,wght@6..21,400;6..21,500;6..21,600&family=IBM+Plex+Mono:wght@400;500&display=swap");
@@ -52,7 +52,7 @@
 
   /* TIPO · tres voces, un rol cada una */
   --font-display: "Space Grotesk", system-ui, sans-serif; /* titulares, wordmark, métricas */
-  --font-sans: "Source Sans 3", system-ui, sans-serif; /* TODO lo demás (histórica Qlik) */
+  --font-sans: "Source Sans 3", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace; /* IDs / hosts / fechas técnicas */
 
   --text-xs: 12px;

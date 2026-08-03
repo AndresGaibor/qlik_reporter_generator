@@ -31,6 +31,11 @@ describe("ServicioConfiguracion", () => {
         guardar: async (valor) => {
           guardado = valor;
         },
+        obtenerAdministrativa: async () => null,
+        actualizarLimites: async () => undefined,
+        eliminar: async () => {
+          guardado = null;
+        },
       },
       { cifrar: (valor) => ({ cifrado: `c:${valor}`, iv: "iv", tag: "tag" }) },
       { crearAdministrador: async () => undefined },
@@ -52,6 +57,9 @@ describe("ServicioConfiguracion", () => {
       {
         obtener: async () => ({ id: "existente" }),
         guardar: async () => undefined,
+        obtenerAdministrativa: async () => null,
+        actualizarLimites: async () => undefined,
+        eliminar: async () => undefined,
       },
       { cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }) },
       { crearAdministrador: async () => undefined },
@@ -59,5 +67,75 @@ describe("ServicioConfiguracion", () => {
     await expect(servicio.guardarConfiguracionInicial(entrada)).rejects.toThrow(
       "ya fue configurada",
     );
+  });
+  test("revierte la configuración si falla el primer administrador", async () => {
+    let guardado: Record<string, unknown> | null = null;
+    let eliminaciones = 0;
+    const servicio = new ServicioConfiguracion(
+      {
+        obtener: async () => guardado,
+        guardar: async (valor) => {
+          guardado = valor;
+        },
+        obtenerAdministrativa: async () => null,
+        actualizarLimites: async () => undefined,
+        eliminar: async () => {
+          guardado = null;
+          eliminaciones += 1;
+        },
+      },
+      { cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }) },
+      {
+        crearAdministrador: async () => {
+          throw new Error("No se pudo crear el administrador");
+        },
+      },
+    );
+
+    await expect(servicio.guardarConfiguracionInicial(entrada)).rejects.toThrow(
+      "No se pudo crear el administrador",
+    );
+    expect(guardado).toBeNull();
+    expect(eliminaciones).toBe(1);
+  });
+
+  test("expone configuración administrativa sin secretos y actualiza límites en micros", async () => {
+    const actualizaciones: Array<[bigint, bigint]> = [];
+    const servicio = new ServicioConfiguracion(
+      {
+        obtener: async () => ({ id: "config" }),
+        guardar: async () => undefined,
+        eliminar: async () => undefined,
+        obtenerAdministrativa: async () => ({
+          proyectoId: "proyecto-demo",
+          dataset: "ventas",
+          bucket: "reportes",
+          smtpHost: "smtp.example.com",
+          smtpPuerto: 587,
+          smtpTls: true,
+          smtpUsuario: "mailer",
+          smtpRemitente: "reportes@example.com",
+          limiteEjecucionMicros: 5_000_000n,
+          limiteMensualMicros: 100_000_000n,
+        }),
+        actualizarLimites: async (ejecucion, mensual) => {
+          actualizaciones.push([ejecucion, mensual]);
+        },
+      },
+      { cifrar: () => ({ cifrado: "x", iv: "i", tag: "t" }) },
+      { crearAdministrador: async () => undefined },
+    );
+
+    const resumen = await servicio.obtenerConfiguracionAdministrativa();
+    expect(resumen).toMatchObject({
+      proyectoId: "proyecto-demo",
+      limiteEjecucionDolares: 5,
+    });
+    expect(JSON.stringify(resumen).toLowerCase()).not.toContain("contrasena");
+    await servicio.actualizarLimites({
+      limiteEjecucionDolares: 2.5,
+      limiteMensualDolares: 30,
+    });
+    expect(actualizaciones).toEqual([[2_500_000n, 30_000_000n]]);
   });
 });

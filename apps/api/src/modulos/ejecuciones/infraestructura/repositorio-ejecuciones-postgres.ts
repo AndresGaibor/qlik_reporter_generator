@@ -1,15 +1,50 @@
-import { and, eq, gte, inArray } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { ConexionDb } from "../../../plataforma/persistencia/conexion";
 import {
   archivosEjecucion,
   configuracion,
   ejecuciones,
+  reportes,
   usuarios,
 } from "../../../plataforma/persistencia/esquema";
 import type { RepositorioEjecuciones } from "../aplicacion/servicio-ejecuciones";
 import { evaluarPresupuesto } from "../dominio/presupuesto";
 import type { ClienteGcs } from "./cliente-gcs";
+export function mapearEjecucionPublica(
+  fila: {
+    id: string;
+    usuarioId: string;
+    reporteId: string;
+    estado: string;
+    bytesEstimados: bigint;
+    costoMicros: bigint;
+    filas: bigint | null;
+    error: string | null;
+    creadaEn: Date;
+  },
+  archivos: Array<{ nombre: string; bytes: bigint; filas: bigint }>,
+) {
+  return {
+    id: fila.id,
+    usuarioId: fila.usuarioId,
+    reporteId: fila.reporteId,
+    estado: fila.estado as
+      | "pendiente"
+      | "procesando"
+      | "completada"
+      | "fallida",
+    bytesEstimados: fila.bytesEstimados.toString(),
+    costoMicros: fila.costoMicros.toString(),
+    filas: fila.filas?.toString() ?? null,
+    archivos: archivos.map((archivo) => ({
+      nombre: archivo.nombre,
+      tamano: Number(archivo.bytes),
+      filas: Number(archivo.filas),
+    })),
+    error: fila.error,
+    creadaEn: fila.creadaEn.toISOString(),
+  };
+}
 const inicioDiaUtc = (ahora: Date) =>
   new Date(
     Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()),
@@ -116,23 +151,68 @@ export class RepositorioEjecucionesPostgres implements RepositorioEjecuciones {
         .where(eq(ejecuciones.id, id))
         .limit(1)
     )[0];
-    return fila
-      ? {
-          id: fila.id,
-          usuarioId: fila.usuarioId,
+    if (!fila) return null;
+    const archivos = await this.db
+      .select({
+        nombre: archivosEjecucion.nombre,
+        bytes: archivosEjecucion.bytes,
+        filas: archivosEjecucion.filas,
+      })
+      .from(archivosEjecucion)
+      .where(eq(archivosEjecucion.ejecucionId, id));
+    return mapearEjecucionPublica(fila, archivos);
+  }
+  async listar(usuarioId?: string) {
+    const base = this.db
+      .select({
+        id: ejecuciones.id,
+        reporteId: ejecuciones.reporteId,
+        reporteNombre: reportes.nombre,
+        usuarioNombre: usuarios.nombre,
+        estado: ejecuciones.estado,
+        bytesEstimados: ejecuciones.bytesEstimados,
+        costoMicros: ejecuciones.costoMicros,
+        filas: ejecuciones.filas,
+        error: ejecuciones.error,
+        creadaEn: ejecuciones.creadaEn,
+      })
+      .from(ejecuciones)
+      .innerJoin(reportes, eq(ejecuciones.reporteId, reportes.id))
+      .innerJoin(usuarios, eq(ejecuciones.usuarioId, usuarios.id));
+    const filas = usuarioId
+      ? await base
+          .where(eq(ejecuciones.usuarioId, usuarioId))
+          .orderBy(desc(ejecuciones.creadaEn))
+      : await base.orderBy(desc(ejecuciones.creadaEn));
+    return Promise.all(
+      filas.map(async (fila) => {
+        const archivos = await this.db
+          .select({
+            nombre: archivosEjecucion.nombre,
+            bytes: archivosEjecucion.bytes,
+            filas: archivosEjecucion.filas,
+          })
+          .from(archivosEjecucion)
+          .where(eq(archivosEjecucion.ejecucionId, fila.id));
+        return {
+          ...fila,
           estado: fila.estado as
             | "pendiente"
             | "procesando"
             | "completada"
             | "fallida",
-          reporteId: fila.reporteId,
           bytesEstimados: fila.bytesEstimados.toString(),
           costoMicros: fila.costoMicros.toString(),
           filas: fila.filas?.toString() ?? null,
-          error: fila.error,
+          archivos: archivos.map((archivo) => ({
+            nombre: archivo.nombre,
+            tamano: Number(archivo.bytes),
+            filas: Number(archivo.filas),
+          })),
           creadaEn: fila.creadaEn.toISOString(),
-        }
-      : null;
+        };
+      }),
+    );
   }
   async crearManifiesto(id: string) {
     const ahora = new Date();

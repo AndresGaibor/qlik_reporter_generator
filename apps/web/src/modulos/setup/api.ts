@@ -1,30 +1,21 @@
 import { clienteApi } from "@/compartido/api/cliente";
+import type {
+  ActualizarLimitesConfiguracion,
+  ConfiguracionAdministrativa,
+  ConfiguracionInicialEntrada,
+  EstadoConfiguracion,
+} from "@reportes/contratos/configuracion";
+export const obtenerEstadoSetup = () =>
+  clienteApi.get<EstadoConfiguracion>("/setup/estado");
+export const guardarSetup = (entrada: ConfiguracionInicialEntrada) =>
+  clienteApi.post<EstadoConfiguracion>("/setup/inicial", entrada);
 
-export interface EstadoSetup {
-  needsSetup: boolean;
-}
-
-export interface EntradaSetup {
-  organizacionNombre: string;
-  qlikTenantHost: string;
-  qlikClientId: string;
-  qlikClientSecret: string;
-  qlikScopes: string[];
-  superadminNombre: string;
-  superadminCorreo: string;
-  frontendUrl?: string;
-}
-
-export interface ResultadoSetup {
-  organizacionId: string;
-  tenantQlikId: string;
-  superadminId: string;
-}
-
-export function obtenerEstadoSetup() {
-  return clienteApi.get<EstadoSetup>("/setup/status");
-}
-
-export function completarSetup(datos: EntradaSetup) {
-  return clienteApi.post<ResultadoSetup>("/setup/complete", datos);
-}
+export const obtenerConfiguracionAdministrativa = () =>
+  clienteApi.get<ConfiguracionAdministrativa>("/admin/configuracion/");
+export const actualizarLimitesConfiguracion = (
+  entrada: ActualizarLimitesConfiguracion,
+) =>
+  clienteApi.patch<ConfiguracionAdministrativa>(
+    "/admin/configuracion/limites",
+    entrada,
+  );

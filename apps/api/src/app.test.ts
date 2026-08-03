@@ -3,8 +3,8 @@ import { crearAplicacion } from "./app";
 
 const configuracion = {
   NODE_ENV: "test" as const,
-  PORT: 3000,
-  FRONTEND_URL: "http://localhost:5173",
+  PORT: 7823,
+  FRONTEND_URL: "http://localhost:3847",
   DATABASE_URL: "postgresql://localhost/reportes",
   CIFRADO_CLAVE_PRINCIPAL: Buffer.alloc(32).toString("base64"),
   WORKER_INTERVALO_MS: 2000,
@@ -44,6 +44,19 @@ describe("aplicación de reportes", () => {
           smtpConfigurado: true,
           googleConfigurado: true,
         }),
+        obtenerConfiguracionAdministrativa: async () => ({
+          proyectoId: "p",
+          dataset: "d",
+          bucket: "b",
+          smtpHost: "smtp.example.com",
+          smtpPuerto: 587,
+          smtpTls: true,
+          smtpUsuario: "mailer",
+          smtpRemitente: "reportes@example.com",
+          limiteEjecucionDolares: 5,
+          limiteMensualDolares: 100,
+        }),
+        actualizarLimites: async () => ({ actualizado: true }),
       },
       servicioAutenticacion,
       servicioUsuarios: {
@@ -57,6 +70,54 @@ describe("aplicación de reportes", () => {
     const respuesta = await app.request("/api/salud");
     expect(respuesta.status).toBe(200);
     expect(await respuesta.text()).not.toContain("qlik");
+  });
+
+  test("expone universos visibles para una sesión autenticada", async () => {
+    const usuarioId = crypto.randomUUID();
+    const universoId = crypto.randomUUID();
+    const app = await crearAplicacion({
+      configuracion,
+      servicioAutenticacion: {
+        ...servicioAutenticacion,
+        obtenerSesion: async () => ({
+          usuario: {
+            id: usuarioId,
+            nombre: "Usuario",
+            correo: "usuario@example.com",
+            rol: "usuario" as const,
+          },
+          expiraEn: new Date(Date.now() + 10_000).toISOString(),
+        }),
+      },
+      servicioUniversos: {
+        listar: async () => [],
+        guardar: async () => ({ id: universoId }),
+        asignarUsuario: async () => undefined,
+        listarAsignados: async () => [],
+        listarVisibles: async (id, esAdmin) => {
+          expect(id).toBe(usuarioId);
+          expect(esAdmin).toBe(false);
+          return [
+            {
+              id: universoId,
+              nombre: "Ventas",
+              descripcion: null,
+              tablas: [],
+            },
+          ];
+        },
+      },
+    });
+
+    const respuesta = await app.request("/api/universos", {
+      headers: { Cookie: "sesion=token" },
+    });
+
+    expect(respuesta.status).toBe(200);
+    expect(await respuesta.json()).toMatchObject({
+      exito: true,
+      datos: [{ id: universoId, nombre: "Ventas" }],
+    });
   });
 
   test("setup devuelve solo indicadores públicos", async () => {
@@ -73,6 +134,19 @@ describe("aplicación de reportes", () => {
           smtpConfigurado: true,
           googleConfigurado: true,
         }),
+        obtenerConfiguracionAdministrativa: async () => ({
+          proyectoId: "p",
+          dataset: "d",
+          bucket: "b",
+          smtpHost: "smtp.example.com",
+          smtpPuerto: 587,
+          smtpTls: true,
+          smtpUsuario: "mailer",
+          smtpRemitente: "reportes@example.com",
+          limiteEjecucionDolares: 5,
+          limiteMensualDolares: 100,
+        }),
+        actualizarLimites: async () => ({ actualizado: true }),
       },
       servicioAutenticacion,
       servicioUsuarios: {

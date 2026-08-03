@@ -1,45 +1,37 @@
-# Puesta en marcha
+# Puesta en marcha local
 
-## Desarrollo local
+## Requisitos
+
+- Bun 1.3 o posterior.
+- PostgreSQL 17 o Docker Compose.
+- OpenSSL para generar la clave principal.
+
+## Preparación
 
 ```bash
-cp .env.example .env
 bun install
-bun --cwd apps/api run db:migrate
-bun run dev:api
+cp .env.example .env
+openssl rand -base64 32
+```
+
+Copia la salida en `CIFRADO_CLAVE_PRINCIPAL`. Para ejecutar PostgreSQL en contenedor:
+
+```bash
+docker compose up -d postgres
+bun run db:migrate
 bun run dev
 ```
 
-API: `http://localhost:3000`
+## Asistente inicial
 
-Frontend: `http://localhost:5173`
+Abre `/setup` y registra proyecto, dataset, bucket, cuenta de servicio, SMTP y primer administrador. Si la creación del administrador falla, la configuración recién guardada se revierte para permitir un nuevo intento.
 
-## Variables críticas
-
-- `QLIK_TENANT_HOST`: host del tenant sin rutas.
-- `QLIK_CLIENT_ID`, `QLIK_CLIENT_SECRET`, `QLIK_REDIRECT_URI`: cliente OAuth Web.
-- `QLIK_OAUTH_SCOPES`: scopes permitidos por el cliente y consentidos por el usuario.
-- `CIFRADO_CLAVE_PRINCIPAL`: 32 bytes codificados en Base64.
-- `DATABASE_URL`: PostgreSQL, fuente de verdad.
-
-## Comandos de calidad
+## Verificación
 
 ```bash
-bun run typecheck
 bun run test
+bun run typecheck
 bun run lint
 bun run build
+bun run db:check
 ```
-
-## PostgreSQL
-
-La migración `0001_arquitectura_modular.sql` incorpora:
-
-- `solicitudes_idempotentes`
-- `eventos_outbox`
-
-La auditoría reutiliza `auditoria_eventos`.
-
-## Cloudflare Worker
-
-`apps/api/src/entradas/worker.ts` expone el handler Hono. El adaptador PostgreSQL actual necesita conectividad compatible con PostgreSQL desde Worker, por ejemplo Hyperdrive, y `nodejs_compat` porque la capa de cifrado y el driver usan APIs de Node. La arquitectura permite sustituir esos adaptadores desde `app.ts` sin tocar dominio ni HTTP.

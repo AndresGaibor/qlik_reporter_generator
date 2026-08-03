@@ -1,7 +1,5 @@
 # Ejecucion y Descargas BigQuery Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Ejecutar reportes con limites de costo, exportar CSV fragmentados a GCS y descargarlos directamente desde el navegador.
 
 **Architecture:** La API hace dry-run, reserva presupuesto y encola. Un worker persistente crea trabajos BigQuery y objetos privados GCS; el cliente recibe manifiestos y URLs firmadas, nunca bytes CSV desde la API.
@@ -14,7 +12,7 @@
 - Maximo 1.000.000 filas de datos y encabezado en cada CSV.
 - URLs firmadas duran 15 minutos; objetos GCS expiran a las 24 horas.
 - No almacenar CSV en PostgreSQL ni pasarlos por la API.
-- Solicitar aprobacion antes de instalar `@google-cloud/storage`, cambiar Docker/Compose o crear migraciones.
+- Solicitar aprobacion antes de cambiar Docker/Compose o crear migraciones.
 
 ---
 
@@ -44,7 +42,7 @@ type EvaluacionCosto = { bytesEstimados: bigint; costoMicros: bigint; permitido:
 
 - [ ] Escribir pruebas de reclamar trabajo una vez, reintentar un trabajo interrumpido y liberar reserva tras fallo.
 - [ ] Implementar reclamacion con `FOR UPDATE SKIP LOCKED`, transiciones de estado validas y logs sin SQL ni secretos.
-- [ ] Materializar resultado temporal, contar filas y exportar partes de maximo 1.000.000 filas con encabezado a `reportes/{ejecucionId}/`.
+- [ ] Materializar resultado temporal, contar filas y exportar partes con encabezado a `reportes/{ejecucionId}/`.
 - [ ] Registrar cada archivo, bytes y filas; crear regla GCS de vida util de 24 horas mediante configuracion documentada.
 - [ ] Ejecutar pruebas y levantar API/worker en entorno local controlado.
 

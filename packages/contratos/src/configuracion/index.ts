@@ -56,3 +56,32 @@ export const esquemaEstadoConfiguracion = z.object({
   googleConfigurado: z.boolean(),
 });
 export type EstadoConfiguracion = z.infer<typeof esquemaEstadoConfiguracion>;
+
+export const esquemaActualizarLimitesConfiguracion = z
+  .object({
+    limiteEjecucionDolares: z.number().nonnegative().max(1_000_000_000),
+    limiteMensualDolares: z.number().nonnegative().max(1_000_000_000),
+  })
+  .refine(
+    (valor) => valor.limiteMensualDolares >= valor.limiteEjecucionDolares,
+    { message: "El límite mensual no puede ser menor al límite por ejecución" },
+  );
+export type ActualizarLimitesConfiguracion = z.infer<
+  typeof esquemaActualizarLimitesConfiguracion
+>;
+
+export const esquemaConfiguracionAdministrativa = z.object({
+  proyectoId: z.string(),
+  dataset: z.string(),
+  bucket: z.string(),
+  smtpHost: z.string(),
+  smtpPuerto: z.number().int(),
+  smtpTls: z.boolean(),
+  smtpUsuario: z.string(),
+  smtpRemitente: z.string().email(),
+  limiteEjecucionDolares: z.number().nonnegative(),
+  limiteMensualDolares: z.number().nonnegative(),
+});
+export type ConfiguracionAdministrativa = z.infer<
+  typeof esquemaConfiguracionAdministrativa
+>;

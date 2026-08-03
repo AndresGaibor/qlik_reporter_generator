@@ -19,6 +19,7 @@ describe("ServicioEjecuciones", () => {
           return { id: "e1" };
         },
         obtener: async () => null,
+        listar: async () => [],
         crearManifiesto: async () => ({
           descargaId: crypto.randomUUID(),
           archivos: [],
@@ -47,6 +48,7 @@ describe("ServicioEjecuciones", () => {
           throw new Error("no debe llamarse");
         },
         obtener: async () => null,
+        listar: async () => [],
         crearManifiesto: async () => ({
           descargaId: crypto.randomUUID(),
           archivos: [],
@@ -71,8 +73,16 @@ describe("ServicioEjecuciones", () => {
         obtener: async () => ({
           id: "e1",
           usuarioId: "u1",
+          reporteId: "r1",
           estado: "completada" as const,
+          bytesEstimados: "10",
+          costoMicros: "1",
+          filas: "1",
+          archivos: [],
+          error: null,
+          creadaEn: "2026-08-03T12:00:00.000Z",
         }),
+        listar: async () => [],
         crearManifiesto: async () => ({
           descargaId: "11111111-1111-4111-8111-111111111111",
           archivos: [
@@ -92,5 +102,105 @@ describe("ServicioEjecuciones", () => {
     await expect(servicio.solicitarDescarga("u2", "e1")).rejects.toThrow(
       "no encontrada",
     );
+  });
+  test("obtener devuelve archivos sin exponer el identificador interno del usuario", async () => {
+    const servicio = new ServicioEjecuciones(
+      {
+        construirConsultaAutorizada: async () => {
+          throw new Error();
+        },
+      },
+      { dryRun: async () => ({ bytesEstimados: 0n }) },
+      {
+        reservarYCrear: async () => ({ id: "e1" }),
+        obtener: async () => ({
+          id: "e1",
+          usuarioId: "u1",
+          reporteId: "r1",
+          estado: "completada" as const,
+          bytesEstimados: "10",
+          costoMicros: "2",
+          filas: "1",
+          archivos: [{ nombre: "parte-001.csv", tamano: 10, filas: 1 }],
+          error: null,
+          creadaEn: "2026-08-03T12:00:00.000Z",
+        }),
+        listar: async () => [],
+        crearManifiesto: async () => ({
+          descargaId: crypto.randomUUID(),
+          archivos: [],
+        }),
+      },
+      { precioPorTbMicros: 6_250_000n },
+    );
+
+    const resultado = await servicio.obtener("u1", "e1");
+    expect(resultado.archivos).toHaveLength(1);
+    expect("usuarioId" in resultado).toBe(false);
+  });
+
+  test("lista historial propio y permite al administrador listar toda la organización", async () => {
+    const argumentos: Array<string | undefined> = [];
+    const servicio = new ServicioEjecuciones(
+      {
+        construirConsultaAutorizada: async () => {
+          throw new Error();
+        },
+      },
+      { dryRun: async () => ({ bytesEstimados: 0n }) },
+      {
+        reservarYCrear: async () => ({ id: "e1" }),
+        obtener: async () => null,
+        listar: async (usuarioId?: string) => {
+          argumentos.push(usuarioId);
+          return [];
+        },
+        crearManifiesto: async () => ({
+          descargaId: crypto.randomUUID(),
+          archivos: [],
+        }),
+      },
+      { precioPorTbMicros: 6_250_000n },
+    );
+
+    await servicio.listar("u1", false);
+    await servicio.listar("admin", true);
+    expect(argumentos).toEqual(["u1", undefined]);
+  });
+
+  test("administrador consulta una ejecución ajena sin exponer propietario", async () => {
+    const servicio = new ServicioEjecuciones(
+      {
+        construirConsultaAutorizada: async () => {
+          throw new Error();
+        },
+      },
+      { dryRun: async () => ({ bytesEstimados: 0n }) },
+      {
+        reservarYCrear: async () => ({ id: "e1" }),
+        obtener: async () => ({
+          id: "e1",
+          usuarioId: "u1",
+          reporteId: "r1",
+          estado: "completada" as const,
+          bytesEstimados: "10",
+          costoMicros: "1",
+          filas: "1",
+          archivos: [],
+          error: null,
+          creadaEn: "2026-08-03T12:00:00.000Z",
+        }),
+        listar: async () => [],
+        crearManifiesto: async () => ({
+          descargaId: crypto.randomUUID(),
+          archivos: [],
+        }),
+      },
+      { precioPorTbMicros: 6_250_000n },
+    );
+
+    const resultado = await servicio.obtener("admin", "e1", true);
+    expect(resultado.id).toBe("e1");
+    expect("usuarioId" in resultado).toBe(false);
   });
 });

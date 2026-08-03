@@ -1,12 +1,33 @@
 import {
+  type ActualizarLimitesConfiguracion,
+  type ConfiguracionAdministrativa,
   type ConfiguracionInicialEntrada,
   type EstadoConfiguracion,
+  esquemaActualizarLimitesConfiguracion,
   esquemaConfiguracionInicialEntrada,
 } from "@reportes/contratos/configuracion";
 
+export interface ConfiguracionAdministrativaPersistida {
+  proyectoId: string;
+  dataset: string;
+  bucket: string;
+  smtpHost: string;
+  smtpPuerto: number;
+  smtpTls: boolean;
+  smtpUsuario: string;
+  smtpRemitente: string;
+  limiteEjecucionMicros: bigint;
+  limiteMensualMicros: bigint;
+}
 export interface RepositorioConfiguracion {
   obtener(): Promise<Record<string, unknown> | null>;
   guardar(valor: Record<string, unknown>): Promise<void>;
+  eliminar(): Promise<void>;
+  obtenerAdministrativa(): Promise<ConfiguracionAdministrativaPersistida | null>;
+  actualizarLimites(
+    limiteEjecucionMicros: bigint,
+    limiteMensualMicros: bigint,
+  ): Promise<void>;
 }
 export interface CifradorConfiguracion {
   cifrar(valor: string): { cifrado: string; iv: string; tag: string };
@@ -35,6 +56,32 @@ export class ServicioConfiguracion {
     };
   }
 
+  async obtenerConfiguracionAdministrativa(): Promise<ConfiguracionAdministrativa> {
+    const actual = await this.repositorio.obtenerAdministrativa();
+    if (!actual) throw new Error("La plataforma no está configurada");
+    return {
+      proyectoId: actual.proyectoId,
+      dataset: actual.dataset,
+      bucket: actual.bucket,
+      smtpHost: actual.smtpHost,
+      smtpPuerto: actual.smtpPuerto,
+      smtpTls: actual.smtpTls,
+      smtpUsuario: actual.smtpUsuario,
+      smtpRemitente: actual.smtpRemitente,
+      limiteEjecucionDolares: Number(actual.limiteEjecucionMicros) / 1_000_000,
+      limiteMensualDolares: Number(actual.limiteMensualMicros) / 1_000_000,
+    };
+  }
+
+  async actualizarLimites(datos: ActualizarLimitesConfiguracion) {
+    const entrada = esquemaActualizarLimitesConfiguracion.parse(datos);
+    await this.repositorio.actualizarLimites(
+      BigInt(Math.round(entrada.limiteEjecucionDolares * 1_000_000)),
+      BigInt(Math.round(entrada.limiteMensualDolares * 1_000_000)),
+    );
+    return this.obtenerConfiguracionAdministrativa();
+  }
+
   async guardarConfiguracionInicial(
     datos: ConfiguracionInicialEntrada,
   ): Promise<EstadoConfiguracion> {
@@ -59,11 +106,16 @@ export class ServicioConfiguracion {
       smtpContrasenaTag: smtp.tag,
       smtpRemitente: entrada.smtpRemitente,
     });
-    await this.administradores.crearAdministrador({
-      nombre: entrada.adminNombre,
-      correo: entrada.adminCorreo,
-      contrasena: entrada.adminContrasena,
-    });
+    try {
+      await this.administradores.crearAdministrador({
+        nombre: entrada.adminNombre,
+        correo: entrada.adminCorreo,
+        contrasena: entrada.adminContrasena,
+      });
+    } catch (error) {
+      await this.repositorio.eliminar();
+      throw error;
+    }
     return {
       configurada: true,
       smtpConfigurado: true,

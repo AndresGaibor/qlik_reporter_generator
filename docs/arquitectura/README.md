@@ -1,120 +1,32 @@
-# Arquitectura del sistema
+# Arquitectura
 
-## Decisión principal
+La solución es un monolito modular con cliente web, API HTTP, worker persistente y PostgreSQL. BigQuery ejecuta consultas autorizadas y Google Cloud Storage conserva temporalmente los CSV privados.
 
-El backend es un **monolito modular**. Cada módulo es un bounded context con límites explícitos y dependencias dirigidas hacia el dominio:
+## Flujo principal
 
-```text
-HTTP → aplicación → dominio
-                ↘ puertos ← infraestructura
-```
+1. Un administrador sincroniza metadatos del dataset configurado.
+2. El catálogo persiste identificadores, columnas, alias y campo de fecha.
+3. Los permisos directos y por universo determinan los orígenes visibles de cada usuario.
+4. Una definición de reporte guarda origen lógico, columnas y rango; no ejecuta consultas.
+5. La acción de ejecutar reconstruye SQL desde el catálogo, usa parámetros de fecha y realiza dry-run.
+6. La misma transacción reserva presupuesto y crea una ejecución pendiente.
+7. El worker reclama el trabajo con bloqueo PostgreSQL, consulta BigQuery y transmite partes CSV a GCS.
+8. El navegador solicita un manifiesto autorizado y descarga directamente desde URLs firmadas.
 
-Se combinan:
+## Límites de contexto
 
-- Clean Architecture para dirigir dependencias hacia adentro.
-- Arquitectura hexagonal para aislar Qlik, PostgreSQL y servicios remotos detrás de puertos.
-- DDD táctico para nombrar módulos, casos de uso, eventos y valores según el negocio.
+- El cliente nunca envía SQL ni identificadores físicos arbitrarios.
+- La API nunca almacena ni retransmite contenido CSV.
+- PostgreSQL conserva definiciones, estados, costos, auditoría y metadatos de archivos.
+- Cada parte contiene como máximo 1.000.000 de filas de datos y su propio encabezado.
+- Los objetos son privados; la firma temporal no extiende su fecha de retención.
 
-## Estructura
+## Módulos
 
-```text
-apps/api/src/
-├── app.ts                         # composition root único
-├── entradas/
-│   ├── bun.ts
-│   ├── node.ts
-│   └── worker.ts
-├── plataforma/
-│   ├── configuracion/
-│   ├── contexto/
-│   ├── errores/
-│   ├── http/
-│   ├── observabilidad/
-│   ├── persistencia/
-│   └── seguridad/
-├── nucleo/
-│   ├── auditoria/
-│   ├── errores/
-│   ├── eventos/
-│   ├── idempotencia/
-│   ├── tiempo/
-│   └── valores/
-└── modulos/
-    ├── autenticacion-qlik/
-    ├── automatizaciones/
-    ├── destinos/
-    ├── flujos/
-    └── qlik/
-
-packages/contratos/src/
-├── autenticacion/
-├── automatizaciones/
-├── comun/
-├── flujos/
-└── qlik/
-```
-
-Cada módulo expone únicamente su `publico.ts`. Los consumidores no deben importar archivos internos de otro módulo.
-
-## Flujo de una solicitud
-
-1. Una ruta Hono recibe la solicitud.
-2. El contrato Zod valida parámetros, query o cuerpo.
-3. La ruta construye la entrada del caso de uso; no consulta repositorios.
-4. El caso de uso coordina dominio y puertos.
-5. Un adaptador implementa PostgreSQL, Qlik o la API remota.
-6. Los helpers HTTP devuelven el contrato común en español.
-7. El manejador central traduce errores de validación, aplicación y Qlik.
-
-## Reglas obligatorias
-
-1. `app.ts` es el único composition root.
-2. HTTP nunca usa Drizzle, SQL ni `fetch` directo.
-3. Dominio y aplicación no importan Hono, React ni adaptadores.
-4. Los contratos compartidos viven en `packages/contratos`.
-5. Todo módulo nuevo debe tener `publico.ts`.
-6. Un módulo no importa carpetas internas de otro módulo; consume su API pública.
-7. Los nombres del negocio, DTO, eventos y estados se escriben en español. Se conservan nombres ingleses solo al representar literalmente el contrato externo de Qlik.
-8. Las escrituras repetibles aceptan clave de idempotencia.
-9. Los hechos relevantes generan auditoría y evento outbox.
-10. Los tokens de Qlik no salen del backend ni se escriben en logs.
-
-## API de negocio frente a API externa
-
-Hay dos superficies intencionales:
-
-- `/api/automatizaciones`, `/api/flujos` y `/api/destinos`: API estable del producto, con DTO en español.
-- `/api/qlik/*`: proxy controlado y validado de endpoints oficiales. Conserva las respuestas exitosas de Qlik; los errores se traducen al contrato común para operaciones administrativas o avanzadas.
-
-El frontend debe usar la API de negocio. El proxy no debe convertirse en un atajo para saltarse casos de uso del dominio.
-
-## Creación desde plantilla
-
-Qlik no publica una API independiente para instanciar las plantillas visuales del catálogo. El caso de uso implementado trata una automatización existente como plantilla:
-
-```text
-copiar automatización
-  → cambiar espacio opcional
-  → obtener workspace
-  → reemplazar únicamente rutas JSON Pointer existentes
-  → actualizar definición completa
-  → cambiar propietario opcional (al final)
-  → auditoría + outbox + completar idempotencia
-```
-
-Si un paso posterior a la copia falla, el caso de uso intenta eliminar la copia para no dejar recursos incompletos.
-
-## Fronteras del frontend
-
-```text
-apps/web/src/
-├── app/                    # router, layout y providers
-├── compartido/             # API client, UI y feedback transversal
-└── modulos/
-    ├── autenticacion/
-    ├── automatizaciones/
-    ├── flujos/
-    └── inicio/
-```
-
-Cada feature contiene su API, páginas, rutas y `publico.ts`. La feature no conoce Drizzle ni la forma cruda de Qlik.
+- `configuracion`: credenciales cifradas, SMTP y límites globales.
+- `autenticacion-local`: contraseñas, sesiones y recuperación.
+- `usuarios`: roles, activación, límites y estado.
+- `catalogo`: sincronización, publicación y permisos directos.
+- `universos`: agrupación por granularidad y permisos.
+- `reportes`: definiciones seguras y propiedad.
+- `ejecuciones`: dry-run, presupuesto, cola, exportación y descargas.

@@ -1,1 +1,0 @@
-export { crearRutasInicio } from "./rutas";

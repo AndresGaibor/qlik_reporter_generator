@@ -45,11 +45,11 @@ export class RepositorioReportesPostgres implements RepositorioReportes {
       .returning({ id: reportes.id });
     return fila ?? null;
   }
-  listar(propietarioId: string) {
-    return this.db
-      .select()
-      .from(reportes)
-      .where(eq(reportes.propietarioId, propietarioId));
+  listar(propietarioId?: string) {
+    const consulta = this.db.select().from(reportes);
+    return propietarioId
+      ? consulta.where(eq(reportes.propietarioId, propietarioId))
+      : consulta;
   }
   async obtener(id: string) {
     return (

@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
+import type {
+  EjecucionPublica,
+  EjecucionResumen,
+} from "@reportes/contratos/ejecuciones";
 import { calcularCostoMicros } from "../dominio/dinero";
-import type { EstadoEjecucion } from "../infraestructura/cola-postgres";
 
 export interface ConsultaAutorizada {
   sql: string;
@@ -28,7 +31,8 @@ export interface RepositorioEjecuciones {
   }): Promise<{ id: string }>;
   obtener(
     id: string,
-  ): Promise<{ id: string; usuarioId: string; estado: EstadoEjecucion } | null>;
+  ): Promise<(EjecucionPublica & { usuarioId: string }) | null>;
+  listar(usuarioId?: string): Promise<EjecucionResumen[]>;
   crearManifiesto(id: string): Promise<{
     descargaId: string;
     archivos: Array<{ nombre: string; tamano: number; url: string }>;
@@ -74,14 +78,18 @@ export class ServicioEjecuciones {
       limiteEjecucionMicros: this.configuracion.limiteEjecucionMicros,
     });
   }
-  async obtener(usuarioId: string, id: string) {
-    const ejecucion = await this.repositorio.obtener(id);
-    if (!ejecucion || ejecucion.usuarioId !== usuarioId)
-      throw new Error("Ejecución no encontrada");
-    return ejecucion;
+  listar(usuarioId: string, esAdmin = false) {
+    return this.repositorio.listar(esAdmin ? undefined : usuarioId);
   }
-  async solicitarDescarga(usuarioId: string, id: string) {
-    const ejecucion = await this.obtener(usuarioId, id);
+  async obtener(usuarioId: string, id: string, esAdmin = false) {
+    const ejecucion = await this.repositorio.obtener(id);
+    if (!ejecucion || (!esAdmin && ejecucion.usuarioId !== usuarioId))
+      throw new Error("Ejecución no encontrada");
+    const { usuarioId: _propietarioId, ...publica } = ejecucion;
+    return publica;
+  }
+  async solicitarDescarga(usuarioId: string, id: string, esAdmin = false) {
+    const ejecucion = await this.obtener(usuarioId, id, esAdmin);
     if (ejecucion.estado !== "completada")
       throw new Error("La ejecución todavía no está completada");
     return this.repositorio.crearManifiesto(id);

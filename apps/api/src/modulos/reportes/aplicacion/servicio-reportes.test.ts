@@ -52,7 +52,7 @@ describe("ServicioReportes", () => {
   });
 
   test("lista únicamente por propietario", async () => {
-    let propietario = "";
+    let propietario: string | undefined;
     const servicio = new ServicioReportes(
       {
         crear: async () => ({ id: "r1" }),
@@ -67,5 +67,24 @@ describe("ServicioReportes", () => {
     );
     await servicio.listar("u2");
     expect(propietario).toBe("u2");
+  });
+  test("administrador lista y consulta reportes de toda la organización", async () => {
+    const filtros: Array<string | undefined> = [];
+    const servicio = new ServicioReportes(
+      {
+        crear: async () => ({ id: "r1" }),
+        actualizar: async () => null,
+        listar: async (propietarioId?: string) => {
+          filtros.push(propietarioId);
+          return [];
+        },
+        obtener: async () => ({ id: "r1", propietarioId: "u1" }),
+      },
+      { resolverOrigenVisible: async () => null },
+    );
+
+    await servicio.listar("admin", true);
+    expect((await servicio.obtener("admin", "r1", true)).id).toBe("r1");
+    expect(filtros).toEqual([undefined]);
   });
 });

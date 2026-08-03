@@ -6,6 +6,7 @@
   "files": {
     "ignore": [
       "**/dist/**",
+      ".omc/**",
       "**/node_modules/**",
       "**/drizzle/meta/**",
       "**/*.tsbuildinfo",

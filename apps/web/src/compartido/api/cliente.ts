@@ -26,7 +26,7 @@ const MENSAJES_ERROR_HTTP: Record<number, string> = {
   429: "Has realizado demasiadas solicitudes. Espera un momento.",
   500: "El servidor tuvo un problema. Por favor intenta más tarde.",
   502: "El servidor no responde correctamente.",
-  503: "El servicio está temporalmente unavailable.",
+  503: "El servicio no está disponible temporalmente.",
 };
 
 function mensajeAmigable(
@@ -42,19 +42,6 @@ function mensajeAmigable(
       return `Has realizado demasiadas solicitudes. Espera ${retryAfter} segundo${retryAfter === 1 ? "" : "s"} antes de intentar nuevamente.`;
     }
     return "Has realizado demasiadas solicitudes. Espera un momento antes de intentar nuevamente.";
-  }
-
-  if (codigo?.includes("QLIK_")) {
-    const codigoQlik = codigo.replace("QLIK_", "");
-    if (codigoQlik === "INSUFFICIENT_SCOPE" || codigoQlik === "ACCESS_DENIED") {
-      return "No tienes permisos para realizar esta operación. Contacta al administrador.";
-    }
-    if (codigoQlik === "INVALID_TOKEN" || codigoQlik === "401") {
-      return "Tu sesión en Qlik expiró. Por favor inicia sesión nuevamente.";
-    }
-    if (codigoQlik === "RESOURCE_NOT_FOUND" || codigoQlik === "404") {
-      return "El recurso no fue encontrado en Qlik.";
-    }
   }
 
   if (mensajeOriginal && mensajeOriginal.length > 10) {

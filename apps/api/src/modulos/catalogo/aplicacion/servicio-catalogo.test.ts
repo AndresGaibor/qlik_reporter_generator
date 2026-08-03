@@ -32,6 +32,9 @@ describe("ServicioCatalogo", () => {
         obtener: async () => null,
         publicar: async () => null,
         listarPublicadas: async () => [],
+        listarAdministrables: async () => [],
+        asignarUsuario: async () => undefined,
+        listarAsignadas: async () => [],
       },
     );
     expect(await servicio.sincronizar()).toEqual({ tablas: 1 });
@@ -58,6 +61,9 @@ describe("ServicioCatalogo", () => {
         }),
         publicar: async () => null,
         listarPublicadas: async () => [],
+        listarAdministrables: async () => [],
+        asignarUsuario: async () => undefined,
+        listarAsignadas: async () => [],
       },
     );
     await expect(

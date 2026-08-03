@@ -1,4 +1,7 @@
-import type { TablaPublicada } from "@reportes/contratos/catalogo";
+import type {
+  TablaAdministrable,
+  TablaPublicada,
+} from "@reportes/contratos/catalogo";
 import { eq, inArray } from "drizzle-orm";
 import type { ConexionDb } from "../../../plataforma/persistencia/conexion";
 import {
@@ -125,6 +128,47 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
     }
     return resultado;
   }
+  async listarAdministrables(): Promise<TablaAdministrable[]> {
+    const tablas = await this.db.select().from(tablasCatalogo);
+    return Promise.all(
+      tablas.map(async (tabla) => ({
+        id: tabla.id,
+        identificador: tabla.identificador,
+        alias: tabla.alias,
+        campoFecha: tabla.campoFecha,
+        publicada: tabla.publicada,
+        columnas: await this.db
+          .select({
+            nombre: columnasCatalogo.nombre,
+            tipo: columnasCatalogo.tipo,
+            modo: columnasCatalogo.modo,
+            descripcion: columnasCatalogo.descripcion,
+            ordinal: columnasCatalogo.ordinal,
+          })
+          .from(columnasCatalogo)
+          .where(eq(columnasCatalogo.tablaId, tabla.id)),
+      })),
+    );
+  }
+  async listarAsignadas(usuarioId: string) {
+    const permisos = await this.db
+      .select({ tablaId: permisosUsuarioTablas.tablaId })
+      .from(permisosUsuarioTablas)
+      .where(eq(permisosUsuarioTablas.usuarioId, usuarioId));
+    return permisos.map((permiso) => permiso.tablaId);
+  }
+  async asignarUsuario(usuarioId: string, tablaIds: string[]) {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(permisosUsuarioTablas)
+        .where(eq(permisosUsuarioTablas.usuarioId, usuarioId));
+      if (tablaIds.length)
+        await tx
+          .insert(permisosUsuarioTablas)
+          .values(tablaIds.map((tablaId) => ({ usuarioId, tablaId })));
+    });
+  }
+
   async listarPublicadas(usuarioId?: string) {
     if (!usuarioId) return this.listarPorIds();
     const directos = await this.db

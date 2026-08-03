@@ -11,7 +11,7 @@ export interface RepositorioReportes {
     id: string,
     entrada: GuardarReporteEntrada,
   ): Promise<{ id: string } | null>;
-  listar(propietarioId: string): Promise<unknown[]>;
+  listar(propietarioId?: string): Promise<unknown[]>;
   obtener(id: string): Promise<{ id: string; propietarioId: string } | null>;
 }
 export interface CatalogoVisible {
@@ -68,12 +68,12 @@ export class ServicioReportes {
     if (!resultado) throw new Error("Reporte no encontrado");
     return resultado;
   }
-  listar(usuarioId: string) {
-    return this.repositorio.listar(usuarioId);
+  listar(usuarioId: string, esAdmin = false) {
+    return this.repositorio.listar(esAdmin ? undefined : usuarioId);
   }
-  async obtener(usuarioId: string, id: string) {
+  async obtener(usuarioId: string, id: string, esAdmin = false) {
     const reporte = await this.repositorio.obtener(id);
-    if (!reporte || reporte.propietarioId !== usuarioId)
+    if (!reporte || (!esAdmin && reporte.propietarioId !== usuarioId))
       throw new Error("Reporte no encontrado");
     return reporte;
   }

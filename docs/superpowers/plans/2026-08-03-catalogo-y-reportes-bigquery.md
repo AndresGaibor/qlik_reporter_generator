@@ -1,7 +1,5 @@
 # Catalogo y Reportes BigQuery Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Permitir a administradores publicar tablas y universos, y a usuarios crear definiciones de reporte autorizadas.
 
 **Architecture:** El catalogo es la unica fuente de identificadores BigQuery aceptados por la API. Los universos declaran granularidad y el caso de uso resuelve una tabla fisica sin aceptar SQL del cliente.
@@ -13,7 +11,6 @@
 - Depende de `2026-08-03-plataforma-base-reportes-bigquery.md` completado.
 - Nunca aceptar nombres de tabla o columna arbitrarios del cliente.
 - Conservar visual, header y componentes existentes.
-- No realizar commits sin autorizacion explicita.
 
 ---
 

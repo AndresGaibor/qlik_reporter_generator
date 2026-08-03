@@ -12,8 +12,8 @@ interface ServicioReportesHttp {
     id: string,
     entrada: GuardarReporteEntrada,
   ): Promise<unknown>;
-  listar(usuarioId: string): Promise<unknown[]>;
-  obtener(usuarioId: string, id: string): Promise<unknown>;
+  listar(usuarioId: string, esAdmin: boolean): Promise<unknown[]>;
+  obtener(usuarioId: string, id: string, esAdmin: boolean): Promise<unknown>;
 }
 export function crearRutasReportes(
   servicio: ServicioReportesHttp,
@@ -30,9 +30,13 @@ export function crearRutasReportes(
     c.set("sesion", sesion);
     return next();
   });
-  rutas.get("/", async (c) =>
-    responderExito(c, await servicio.listar(c.get("sesion").usuario.id)),
-  );
+  rutas.get("/", async (c) => {
+    const sesion = c.get("sesion");
+    return responderExito(
+      c,
+      await servicio.listar(sesion.usuario.id, sesion.usuario.rol === "admin"),
+    );
+  });
   rutas.post("/", async (c) =>
     responderExito(
       c,
@@ -46,7 +50,11 @@ export function crearRutasReportes(
   rutas.get("/:id", async (c) =>
     responderExito(
       c,
-      await servicio.obtener(c.get("sesion").usuario.id, c.req.param("id")),
+      await servicio.obtener(
+        c.get("sesion").usuario.id,
+        c.req.param("id"),
+        c.get("sesion").usuario.rol === "admin",
+      ),
     ),
   );
   rutas.patch("/:id", async (c) =>

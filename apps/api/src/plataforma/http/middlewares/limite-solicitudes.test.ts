@@ -9,18 +9,18 @@ describe("límite de solicitudes", () => {
       "*",
       crearMiddlewareLimiteSolicitudes([
         {
-          ruta: "/api/auth/qlik/iniciar",
+          ruta: "/api/auth/iniciar",
           maximo: 2,
           ventanaMs: 60_000,
         },
       ]),
     );
-    app.get("/api/auth/qlik/iniciar", (c) => c.json({ exito: true }));
+    app.get("/api/auth/iniciar", (c) => c.json({ exito: true }));
 
     const opciones = { headers: { "cf-connecting-ip": "203.0.113.10" } };
-    await app.request("/api/auth/qlik/iniciar", opciones);
-    await app.request("/api/auth/qlik/iniciar", opciones);
-    const respuesta = await app.request("/api/auth/qlik/iniciar", opciones);
+    await app.request("/api/auth/iniciar", opciones);
+    await app.request("/api/auth/iniciar", opciones);
+    const respuesta = await app.request("/api/auth/iniciar", opciones);
 
     expect(respuesta.status).toBe(429);
     expect(respuesta.headers.get("retry-after")).toBe("60");

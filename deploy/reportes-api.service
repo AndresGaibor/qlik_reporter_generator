@@ -1,0 +1,19 @@
+[Unit]
+Description=Plataforma de Reportes BigQuery API
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=reportes
+WorkingDirectory=/opt/reportes-bigquery
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/reportes-bigquery/.env
+ExecStart=/usr/bin/node /opt/reportes-bigquery/dist/node.js
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=reportes-api
+
+[Install]
+WantedBy=multi-user.target

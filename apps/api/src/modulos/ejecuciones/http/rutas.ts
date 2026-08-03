@@ -3,8 +3,13 @@ import { type Context, Hono } from "hono";
 import { responderExito } from "../../../nucleo/http/respuestas";
 interface ServicioEjecucionesHttp {
   ejecutar(usuarioId: string, reporteId: string): Promise<unknown>;
-  obtener(usuarioId: string, id: string): Promise<unknown>;
-  solicitarDescarga(usuarioId: string, id: string): Promise<unknown>;
+  listar(usuarioId: string, esAdmin: boolean): Promise<unknown[]>;
+  obtener(usuarioId: string, id: string, esAdmin: boolean): Promise<unknown>;
+  solicitarDescarga(
+    usuarioId: string,
+    id: string,
+    esAdmin: boolean,
+  ): Promise<unknown>;
 }
 export function crearRutasEjecuciones(
   servicio: ServicioEjecucionesHttp,
@@ -34,10 +39,21 @@ export function crearRutasEjecuciones(
       201,
     ),
   );
+  rutas.get("/ejecuciones", async (c) => {
+    const sesion = c.get("sesion");
+    return responderExito(
+      c,
+      await servicio.listar(sesion.usuario.id, sesion.usuario.rol === "admin"),
+    );
+  });
   rutas.get("/ejecuciones/:id", async (c) =>
     responderExito(
       c,
-      await servicio.obtener(c.get("sesion").usuario.id, c.req.param("id")),
+      await servicio.obtener(
+        c.get("sesion").usuario.id,
+        c.req.param("id"),
+        c.get("sesion").usuario.rol === "admin",
+      ),
     ),
   );
   rutas.post("/ejecuciones/:id/descarga", async (c) =>
@@ -46,6 +62,7 @@ export function crearRutasEjecuciones(
       await servicio.solicitarDescarga(
         c.get("sesion").usuario.id,
         c.req.param("id"),
+        c.get("sesion").usuario.rol === "admin",
       ),
     ),
   );

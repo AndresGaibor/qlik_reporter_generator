@@ -19,3 +19,13 @@ export const esquemaPublicarTabla = z.object({
   alias: z.string().trim().min(1).max(120),
   campoFecha: z.string().trim().min(1),
 });
+
+export const esquemaTablaAdministrable = z.object({
+  id: z.string().uuid(),
+  identificador: z.string(),
+  alias: z.string(),
+  campoFecha: z.string().nullable(),
+  publicada: z.boolean(),
+  columnas: z.array(esquemaColumnaCatalogo),
+});
+export type TablaAdministrable = z.infer<typeof esquemaTablaAdministrable>;

@@ -1,7 +1,5 @@
 # Plataforma Base de Reportes BigQuery Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Sustituir Qlik por identidad local, configuracion unica y administracion segura de usuarios.
 
 **Architecture:** Se preservan Bun, Hono, PostgreSQL, Drizzle y los componentes visuales. Se reemplazan las entidades de tenants/Qlik por un singleton de configuracion, sesiones locales y usuarios con roles, antes de habilitar consultas facturables.
@@ -14,7 +12,6 @@
 - Conservar los tokens y header horizontal existentes; no redisenar el sistema visual.
 - Cifrar secretos Google y SMTP en reposo; nunca devolverlos en API.
 - Usar identificadores y variables de dominio en espanol.
-- No realizar commits sin autorizacion explicita del usuario.
 - Antes de editar este plan se requiere autorizacion porque elimina/modifica mas de cinco archivos y crea migraciones.
 
 ---
@@ -23,7 +20,7 @@
 
 - Crear `apps/api/src/modulos/autenticacion-local/`: dominio, sesiones, repositorio PostgreSQL y rutas de login/recuperacion.
 - Crear `apps/api/src/modulos/configuracion/`: singleton cifrado, SMTP y conexion Google.
-- Crear `apps/api/src/modulos/usuarios/`: roles, usuarios, permisos y rutas de administrador.
+- Crear `apps/api/src/modulos/usuarios/`: roles, usuarios y rutas de administrador.
 - Reemplazar `apps/api/src/plataforma/persistencia/esquema.ts` y migraciones por el esquema sin Qlik.
 - Reemplazar `apps/api/src/app.ts` por un composition root sin imports Qlik.
 - Reemplazar `packages/contratos/src/index.ts` y crear contratos de autenticacion, configuracion y usuarios.
@@ -37,7 +34,7 @@
 - Modify: `packages/contratos/src/index.ts`
 - Test: `apps/api/src/esquema.test.ts`, `packages/contratos/src/usuarios/index.test.ts`
 
-**Interfaces:** Produce `Rol = "admin" | "usuario"`, `SesionPublica`, `CrearUsuarioEntrada` y `ConfiguracionInicialEntrada` Zod.
+**Interfaces:** Produce `Rol = "admin" | "usuario"`, `SesionPublica` y `CrearUsuarioEntrada` Zod.
 
 - [ ] Escribir una prueba que importe el esquema y compruebe tablas `roles`, `usuarios`, `configuracion`, `tokens_contrasena`, `sesiones` y `auditoria`.
 - [ ] Ejecutar `bun test apps/api/src/esquema.test.ts`; esperar fallo porque faltan tablas.
@@ -98,7 +95,6 @@ type EstadoConfiguracion = { configurada: boolean; smtpConfigurado: boolean; goo
 
 **Interfaces:** Consume `EnviarCorreo.enviar({ destinatario, asunto, html })`; produce rutas admin para listar, crear, editar, activar y desactivar usuarios.
 
-- [ ] Solicitar aprobacion antes de instalar `nodemailer` y sus tipos.
 - [ ] Escribir pruebas con cliente de correo falso: crear usuario genera token de activacion y correo, y usuario desactivado no puede iniciar sesion.
 - [ ] Implementar adaptador SMTP desde configuracion cifrada y servicio de usuarios; auditar mutaciones.
 - [ ] Proteger `/api/admin/usuarios/*` con `exigirAdmin(contexto)`.

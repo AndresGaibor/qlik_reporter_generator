@@ -16,6 +16,7 @@ describe("rutas de ejecuciones", () => {
       {
         ejecutar: async (u, r) => ({ id: `${u}:${r}` }),
         obtener: async () => null,
+        listar: async () => [],
         solicitarDescarga: async () => ({
           descargaId: crypto.randomUUID(),
           archivos: [],
@@ -37,6 +38,7 @@ describe("rutas de ejecuciones", () => {
         obtener: async () => {
           throw new Error("Ejecución no encontrada");
         },
+        listar: async () => [],
         solicitarDescarga: async () => ({
           descargaId: crypto.randomUUID(),
           archivos: [],
@@ -54,6 +56,7 @@ describe("rutas de ejecuciones", () => {
       {
         ejecutar: async () => ({ id: "e1" }),
         obtener: async () => ({ id: "e1" }),
+        listar: async () => [],
         solicitarDescarga: async () => {
           firmas += 1;
           return {
@@ -75,5 +78,29 @@ describe("rutas de ejecuciones", () => {
         .status,
     ).toBe(200);
     expect(firmas).toBe(1);
+  });
+  test("propaga al servicio el alcance administrativo del historial", async () => {
+    const alcances: boolean[] = [];
+    const rutas = crearRutasEjecuciones(
+      {
+        ejecutar: async () => ({ id: "e1" }),
+        listar: async (_usuarioId, esAdmin) => {
+          alcances.push(esAdmin);
+          return [];
+        },
+        obtener: async () => ({ id: "e1" }),
+        solicitarDescarga: async () => ({
+          descargaId: crypto.randomUUID(),
+          archivos: [],
+        }),
+      },
+      async () => ({
+        ...sesion,
+        usuario: { ...sesion.usuario, rol: "admin" as const },
+      }),
+    );
+
+    expect((await rutas.request("/ejecuciones")).status).toBe(200);
+    expect(alcances).toEqual([true]);
   });
 });

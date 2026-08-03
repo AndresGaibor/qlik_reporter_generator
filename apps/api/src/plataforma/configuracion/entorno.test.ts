@@ -6,7 +6,7 @@ describe("configuración de entorno local", () => {
       DATABASE_URL: "postgresql://localhost/reportes",
       CIFRADO_CLAVE_PRINCIPAL: Buffer.alloc(32).toString("base64"),
     });
-    expect(configuracion.PORT).toBe(3000);
+    expect(configuracion.PORT).toBe(7823);
     expect("QLIK_CLIENT_ID" in configuracion).toBe(false);
   });
 });

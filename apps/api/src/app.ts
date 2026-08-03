@@ -17,8 +17,10 @@ import { ClienteBigQueryMetadatos } from "./modulos/catalogo/infraestructura/cli
 import { RepositorioCatalogoPostgres } from "./modulos/catalogo/infraestructura/repositorio-catalogo-postgres";
 import { ServicioConfiguracion } from "./modulos/configuracion/aplicacion/servicio-configuracion";
 import {
+  type ServicioConfiguracionAdminHttp,
   type ServicioConfiguracionHttp,
   crearRutasConfiguracion,
+  crearRutasConfiguracionAdmin,
 } from "./modulos/configuracion/http/rutas";
 import { RepositorioConfiguracionPostgres } from "./modulos/configuracion/infraestructura/repositorio-configuracion-postgres";
 import { ConstructorConsultaReportes } from "./modulos/ejecuciones/aplicacion/constructor-consulta-reportes";
@@ -32,7 +34,11 @@ import { ServicioReportes } from "./modulos/reportes/aplicacion/servicio-reporte
 import { crearRutasReportes } from "./modulos/reportes/http/rutas";
 import { CatalogoVisiblePostgres } from "./modulos/reportes/infraestructura/catalogo-visible-postgres";
 import { RepositorioReportesPostgres } from "./modulos/reportes/infraestructura/repositorio-reportes-postgres";
-import { crearRutasUniversos } from "./modulos/universos/http/rutas";
+import {
+  type ServicioUniversosHttp,
+  crearRutasUniversos,
+  crearRutasUniversosVisibles,
+} from "./modulos/universos/http/rutas";
 import { RepositorioUniversosPostgres } from "./modulos/universos/infraestructura/repositorio-universos-postgres";
 import { ServicioUsuarios } from "./modulos/usuarios/aplicacion/servicio-usuarios";
 import { crearRutasUsuarios } from "./modulos/usuarios/http/rutas";
@@ -59,12 +65,13 @@ export interface DependenciasAplicacion {
   conexion?: ConexionDb;
   registrador?: Registrador;
   cifrado?: ServicioCifrado;
-  servicioConfiguracion?: ServicioConfiguracionHttp;
+  servicioConfiguracion?: ServicioConfiguracionHttp &
+    ServicioConfiguracionAdminHttp;
   servicioAutenticacion?: ServicioAutenticacionHttp;
   servicioUsuarios?: Pick<ServicioUsuarios, "listar" | "crear" | "editar">;
   servicioCatalogo?: ServicioCatalogoHttp;
   servicioReportes?: ServicioReportes;
-  servicioUniversos?: RepositorioUniversosPostgres;
+  servicioUniversos?: ServicioUniversosHttp;
   servicioEjecuciones?: ServicioEjecuciones;
 }
 export async function crearAplicacion(
@@ -126,7 +133,7 @@ export async function crearAplicacion(
       origin:
         config?.FRONTEND_URL ??
         process.env.FRONTEND_URL ??
-        "http://localhost:5173",
+        "http://localhost:3847",
       credentials: true,
     }),
   );
@@ -184,6 +191,10 @@ export async function crearAplicacion(
   const resolverSesion = (c: Context): Promise<SesionPublica | null> =>
     servicioAutenticacion.obtenerSesion(getCookie(c, "sesion") ?? "");
   app.route(
+    "/api/admin/configuracion",
+    crearRutasConfiguracionAdmin(servicioConfiguracion, resolverSesion),
+  );
+  app.route(
     "/api/admin/usuarios",
     crearRutasUsuarios(servicioUsuarios, resolverSesion, async (evento) => {
       await conexion.insert(auditoria).values({
@@ -201,6 +212,10 @@ export async function crearAplicacion(
   app.route(
     "/api/admin/catalogo",
     crearRutasCatalogo(servicioCatalogo, resolverSesion, true),
+  );
+  app.route(
+    "/api/universos",
+    crearRutasUniversosVisibles(servicioUniversos, resolverSesion),
   );
   app.route(
     "/api/admin/universos",

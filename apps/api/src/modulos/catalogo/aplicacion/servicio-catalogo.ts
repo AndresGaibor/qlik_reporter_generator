@@ -1,4 +1,7 @@
-import type { TablaPublicada } from "@reportes/contratos/catalogo";
+import type {
+  TablaAdministrable,
+  TablaPublicada,
+} from "@reportes/contratos/catalogo";
 
 export interface ColumnaMetadata {
   nombre: string;
@@ -30,6 +33,9 @@ export interface RepositorioCatalogo {
     entrada: { alias: string; campoFecha: string },
   ): Promise<TablaPublicada | null>;
   listarPublicadas(usuarioId?: string): Promise<TablaPublicada[]>;
+  listarAdministrables(): Promise<TablaAdministrable[]>;
+  asignarUsuario(usuarioId: string, tablaIds: string[]): Promise<void>;
+  listarAsignadas(usuarioId: string): Promise<string[]>;
 }
 export class ServicioCatalogo {
   constructor(
@@ -60,5 +66,20 @@ export class ServicioCatalogo {
   }
   listarPublicadas(usuarioId?: string) {
     return this.repositorio.listarPublicadas(usuarioId);
+  }
+  listarAdministrables() {
+    return this.repositorio.listarAdministrables();
+  }
+  async asignarUsuario(usuarioId: string, tablaIds: string[]) {
+    const unicas = [...new Set(tablaIds)];
+    const publicadas = new Set(
+      (await this.repositorio.listarPublicadas()).map((tabla) => tabla.id),
+    );
+    const noPublicada = unicas.find((tablaId) => !publicadas.has(tablaId));
+    if (noPublicada) throw new Error("La tabla seleccionada no está publicada");
+    return this.repositorio.asignarUsuario(usuarioId, unicas);
+  }
+  listarAsignadas(usuarioId: string) {
+    return this.repositorio.listarAsignadas(usuarioId);
   }
 }

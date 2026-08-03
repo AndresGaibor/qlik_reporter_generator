@@ -1,173 +1,140 @@
-# Qlik Automate Creator
+# Plataforma de Reportes BigQuery
 
-Aplicación web para consultar, ejecutar y crear automatizaciones de Qlik a partir de una automatización base. El backend expone una API REST en español con OAuth 2.0 + PKCE para autenticación con Qlik Cloud.
+Aplicación web para definir, ejecutar y descargar reportes CSV sobre un catálogo administrado de BigQuery. La API nunca acepta SQL libre ni transporta los archivos generados: valida identificadores publicados, reserva presupuesto, encola la ejecución y entrega URLs firmadas de Google Cloud Storage.
+
+## Componentes
+
+- **Web:** React, Vite, TanStack Router y TanStack Query.
+- **API:** Bun, Hono, Drizzle y PostgreSQL.
+- **Worker:** proceso Bun separado con cola persistente en PostgreSQL.
+- **Datos:** BigQuery para consultas y Google Cloud Storage privado para resultados.
+- **Contratos:** Zod compartido en `packages/contratos`.
 
 ## Requisitos
 
-- Docker y Docker Compose
-- Git
+- Bun 1.3 o posterior.
+- Docker y Docker Compose para el entorno integrado.
+- PostgreSQL 17 si se ejecuta sin contenedores.
+- Una cuenta de servicio Google con acceso mínimo al proyecto, dataset y bucket configurados.
 
-## Despliegue — 0 configuración manual
-
-```bash
-git clone https://github.com/AndresGaibor/qlik_automate_creator.git
-cd qlik_automate_creator
-cp .env.example .env
-docker compose up -d
-```
-
-Listo. Abre **http://<ip-del-servidor>:3847** y completa el wizard de configuración inicial.
-
----
-
-## Puertos por defecto
-
-| Servicio | Puerto |
-|---|---|
-| Frontend (nginx) | 3847 |
-| API (Bun) | 7823 |
-| PostgreSQL | 5432 (interno) |
-
----
-
-## Configuración
-
-Todo se configura desde la interfaz. Las variables de `.env` son opcionales — los defaults funcionan.
-
-### `.env` — lo único que podrías necesitar cambiar
+## Instalación local
 
 ```bash
-# Acceso por IP (default — no necesita dominio)
-HOST_IP=0.0.0.0
-
-# Si tienes dominio:
-SERVER_NAME=api.midominio.com
-
-# Cambiar puertos (opcional):
-PORT_WEB=3847
-PORT_API=7823
-```
-
-### Docker Compose levanta todo
-
-- **PostgreSQL** — base de datos con usuario y contraseña por defecto
-- **API** — backend Bun en puerto interno 7823
-- **Frontend** — nginx + static en puerto 3847
-
-Las tablas se crean automáticamente al primer arranque.
-
----
-
-## Wizard de configuración inicial
-
-Consulta la guía completa de producción, Cloudflare Tunnel, OAuth, migraciones,
-identidades y diagnóstico en
-[`docs/setup/CONFIGURACION-PRODUCCION.md`](docs/setup/CONFIGURACION-PRODUCCION.md).
-
-Al abrir la app por primera vez:
-
-1. **Organización** — nombre de tu organización
-2. **Conexión Qlik Cloud** — host del tenant, Client ID, Client Secret, scopes editables. La URI de redirección se muestra para que la copies en Qlik Cloud
-3. **Superadministrador** — nombre y correo
-
-Después del wizard → `/login` → autenticación OAuth con Qlik Cloud.
-
----
-
-## Dominio propio y Cloudflare
-
-```bash
-# .env
-SERVER_NAME=api.midominio.com
-HOST_IP=0.0.0.0
-PORT_WEB=80
-PORT_API=7823
-```
-
-1. Crea un túnel de Cloudflare en [Cloudflare Dashboard](https://dash.cloudflare.com/)
-2. Apunta el túnel a `http://localhost:3847`
-3. Configura el DNS: `api.midominio.com` → túnel
-4. `docker compose up -d`
-
-SSL se maneja en Cloudflare (el tráfico llega en HTTPS a Cloudflare, se reenvía en HTTP al servidor).
-
----
-
-## Gestión de superadministradores
-
-Después del primer login, accede a `/admin/superadmins` para agregar o eliminar superadministradores.
-
----
-
-## Comandos útiles
-
-```bash
-# Ver logs
-docker compose logs -f
-
-# Reiniciar
-docker compose restart
-
-# Actualizar (reconstruir)
-git pull
-docker compose up -d --build
-
-# Detener
-docker compose down
-
-# Reset completo (borra todo)
-docker compose down -v
-docker compose up -d
-
-# Conectarse a PostgreSQL
-docker compose exec postgres psql -U qlik_app -d qlik_automatizaciones
-```
-
----
-
-## Arquitectura
-
-Backend: **monolito modular** con Clean Architecture y arquitectura hexagonal
-
-```
-apps/api/src/
-├── app.ts              # composition root
-├── entradas/           # Bun, Node y Cloudflare Worker
-├── plataforma/         # HTTP, configuración, persistencia
-├── nucleo/             # auditoría, eventos, idempotencia
-└── modulos/
-    ├── autenticacion-qlik/
-    ├── automatizaciones/
-    ├── destinos/
-    ├── flujos/
-    ├── qlik/
-    └── setup/          # wizard de configuración inicial
-
-packages/contratos/     # Zod y DTO compartidos con React
-apps/web/               # React + TanStack Router + TanStack Query
-```
-
-Tecnologías: React 18, Vite, Hono, PostgreSQL, Drizzle ORM, OAuth 2.0 + PKCE, AES-256-GCM.
-
----
-
-## Desarrollo local
-
-```bash
-cp .env.example .env
 bun install
-docker compose up -d
-bun run dev:api   # API en http://localhost:7823
-bun run dev       # Frontend en http://localhost:5173
+cp .env.example .env
+openssl rand -base64 32
 ```
 
----
-
-## Calidad
+Coloca el valor generado en `CIFRADO_CLAVE_PRINCIPAL` y ajusta la conexión PostgreSQL. Después ejecuta:
 
 ```bash
-bun run typecheck
+bun run db:migrate
+bun run dev
+```
+
+La web queda disponible en `http://localhost:3847` y la API usa el puerto configurado para desarrollo.
+
+## Configuración inicial
+
+Cuando no existe configuración, abre `/setup` y completa:
+
+1. Proyecto, dataset y bucket de Google Cloud.
+2. JSON de la cuenta de servicio.
+3. Servidor SMTP y credenciales de envío.
+4. Nombre, correo y contraseña del primer administrador.
+
+Los secretos se cifran con AES-256-GCM antes de persistirse. La respuesta pública solo informa si Google y SMTP quedaron configurados.
+
+## Flujo de uso
+
+1. El administrador sincroniza el catálogo del dataset.
+2. Publica tablas, define alias y selecciona el campo de fecha.
+3. Crea universos opcionales por granularidad diaria, semanal o mensual.
+4. Asigna tablas directas y universos a cada usuario.
+5. El usuario crea una definición con origen, columnas y rango de fechas.
+6. Al ejecutar, la API realiza un dry-run y valida límites por ejecución, día y mes.
+7. El worker procesa la cola, genera partes CSV de hasta 1.000.000 de filas y las guarda en GCS.
+8. La web obtiene URLs firmadas de 15 minutos y descarga los archivos secuencialmente.
+
+## Comandos de calidad
+
+```bash
 bun run test
+bun run typecheck
 bun run lint
 bun run build
+bun run db:check
 ```
+
+`bun run test` separa las pruebas Bun del backend/contratos y las pruebas Vitest del cliente para que los componentes React se ejecuten con jsdom.
+
+## Docker Compose
+
+```bash
+cp .env.example .env
+# Define CIFRADO_CLAVE_PRINCIPAL y contraseñas seguras.
+docker compose up --build
+```
+
+Servicios incluidos:
+
+- `postgres`: persistencia y cola.
+- `api`: HTTP y migraciones de arranque.
+- `worker`: ejecución y exportación.
+- `web`: cliente estático servido por Nginx.
+
+El API y PostgreSQL se publican en loopback por defecto. Cambia `HOST_IP` solo cuando exista una política de red definida.
+
+## Seguridad
+
+- Contraseñas con Argon2id.
+- Sesiones mediante cookie HTTP-only y SameSite=Lax.
+- Tokens de activación/restablecimiento hasheados, de un solo uso y con expiración.
+- Secretos Google y SMTP cifrados en reposo.
+- Identificadores de consulta tomados exclusivamente del catálogo persistido.
+- Fechas enviadas como parámetros tipados.
+- Objetos GCS privados y acceso temporal mediante firma V4.
+- Retención lógica de 24 horas y regla de ciclo de vida del bucket.
+- Mensajes públicos sin credenciales, SQL completo ni detalles internos del proveedor.
+
+## Estructura principal
+
+```text
+apps/api/src/
+  modulos/
+    autenticacion-local/
+    configuracion/
+    usuarios/
+    catalogo/
+    universos/
+    reportes/
+    ejecuciones/
+  entradas/
+    node.ts
+    worker.ts
+apps/web/src/modulos/
+  autenticacion/
+  setup/
+  usuarios/
+  catalogo/
+  universos/
+  reportes/
+  ejecuciones/
+packages/contratos/src/
+```
+
+## Recuperación Git
+
+La línea base previa a la reconversión está etiquetada como `pre-bigquery-migration`.
+
+```bash
+git reset --hard pre-bigquery-migration
+```
+
+Para volver al backend estable anterior a la migración completa del cliente:
+
+```bash
+git reset --hard 9241931
+```
+
+No ejecutes estos comandos si necesitas conservar cambios locales sin commit.
