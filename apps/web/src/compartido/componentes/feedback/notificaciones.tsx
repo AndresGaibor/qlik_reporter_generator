@@ -1,3 +1,4 @@
+import { Icon } from "@/compartido/componentes/ui/icon";
 import {
   type ReactNode,
   createContext,
@@ -73,7 +74,7 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="assertive"
-        className="fixed right-4 top-4 z-50 flex flex-col gap-2"
+        className="fixed inset-x-4 top-4 z-50 flex flex-col items-end gap-2 sm:left-auto"
       >
         {avisos.map((aviso) => (
           <div
@@ -81,14 +82,19 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
             role={aviso.tipo === "error" ? "alert" : "status"}
             className={`${
               aviso.tipo === "error" ? "bg-red-600" : "bg-emerald-600"
-            } flex min-w-72 max-w-96 items-center gap-3 rounded-lg px-4 py-3 text-white shadow-lg`}
+            } flex w-[calc(100vw-2rem)] max-w-sm items-start gap-3 rounded-xl px-4 py-3 text-white shadow-panel sm:w-auto sm:min-w-80`}
           >
-            <p className="flex-1 text-sm">{aviso.mensaje}</p>
+            <Icon
+              name={aviso.tipo === "error" ? "x" : "check"}
+              size="sm"
+              className="mt-0.5 shrink-0"
+            />
+            <p className="flex-1 text-sm leading-5">{aviso.mensaje}</p>
             <button
               type="button"
               aria-label="Cerrar aviso"
               onClick={() => quitarAviso(aviso.id)}
-              className="shrink-0 text-sm font-medium text-white/80 hover:text-white"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-lg leading-none text-white/80 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               ×
             </button>
