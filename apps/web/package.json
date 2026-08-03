@@ -1,5 +1,5 @@
 {
-  "name": "@qlik/automatizaciones-web",
+  "name": "@reportes/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",
-    "@qlik/contratos": "workspace:*",
+    "@reportes/contratos": "workspace:*",
     "@tanstack/react-query": "^5.45.0",
     "@tanstack/react-router": "^1.45.0",
     "lucide-react": "^0.400.0",

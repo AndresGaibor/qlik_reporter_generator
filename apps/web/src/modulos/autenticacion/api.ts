@@ -2,7 +2,7 @@ import { clienteApi } from "@/compartido/api/cliente";
 import type {
   SesionPublica,
   TenantSesionDisponible,
-} from "@qlik/contratos/autenticacion";
+} from "@reportes/contratos/autenticacion";
 
 export function obtenerSesion() {
   return clienteApi.get<SesionPublica>("/auth/qlik/sesion");

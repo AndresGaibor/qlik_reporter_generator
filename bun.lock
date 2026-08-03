@@ -10,12 +10,12 @@
       },
     },
     "apps/api": {
-      "name": "@qlik/automatizaciones-api",
+      "name": "@reportes/api",
       "dependencies": {
         "@google-cloud/bigquery": "^8.3.1",
         "@google-cloud/storage": "^7.21.0",
         "@hono/node-server": "^2.0.12",
-        "@qlik/contratos": "workspace:*",
+        "@reportes/contratos": "workspace:*",
         "drizzle-orm": "^0.45.2",
         "hono": "^4.5.0",
         "nodemailer": "^9.0.3",
@@ -35,10 +35,10 @@
       },
     },
     "apps/web": {
-      "name": "@qlik/automatizaciones-web",
+      "name": "@reportes/web",
       "dependencies": {
         "@hookform/resolvers": "^3.9.0",
-        "@qlik/contratos": "workspace:*",
+        "@reportes/contratos": "workspace:*",
         "@tanstack/react-query": "^5.45.0",
         "@tanstack/react-router": "^1.45.0",
         "lucide-react": "^0.400.0",
@@ -65,7 +65,7 @@
       },
     },
     "packages/contratos": {
-      "name": "@qlik/contratos",
+      "name": "@reportes/contratos",
       "dependencies": {
         "zod": "^3.23.8",
       },
@@ -267,11 +267,11 @@
 
     "@prisma/client": ["@prisma/client@5.22.0", "", { "peerDependencies": { "prisma": "*" }, "optionalPeers": ["prisma"] }, "sha512-M0SVXfyHnQREBKxCgyo7sffrKttwE6R8PMq330MIUF0pTwjUhLbW84pFDlf06B27XyCR++VtjugEnIHdr07SVA=="],
 
-    "@qlik/automatizaciones-api": ["@qlik/automatizaciones-api@workspace:apps/api"],
+    "@reportes/api": ["@reportes/api@workspace:apps/api"],
 
-    "@qlik/automatizaciones-web": ["@qlik/automatizaciones-web@workspace:apps/web"],
+    "@reportes/contratos": ["@reportes/contratos@workspace:packages/contratos"],
 
-    "@qlik/contratos": ["@qlik/contratos@workspace:packages/contratos"],
+    "@reportes/web": ["@reportes/web@workspace:apps/web"],
 
     "@rolldown/binding-android-arm64": ["@rolldown/binding-android-arm64@1.1.5", "", { "os": "android", "cpu": "arm64" }, "sha512-lZg8fqIv2v7FF237bwMgzGZEJvGL79/s5knJ/i6FmsGF4XXlzccZ4jb+TrFIxtSSxFtIpdsgrPZeMk1I9AFcyQ=="],
 

@@ -1,5 +1,5 @@
 import { obtenerSesion } from "@/modulos/autenticacion/api";
-import type { TenantSesionDisponible } from "@qlik/contratos/autenticacion";
+import type { TenantSesionDisponible } from "@reportes/contratos/autenticacion";
 import { useQuery } from "@tanstack/react-query";
 
 export interface TenantActivoResultado {

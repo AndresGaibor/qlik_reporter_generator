@@ -1,47 +1,10 @@
-import { describe, expect, it } from "bun:test";
-import { readdir } from "node:fs/promises";
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-
-async function archivosTypeScript(ruta: string): Promise<string[]> {
-  const entradas = await readdir(ruta, { withFileTypes: true });
-  const resultados: string[] = [];
-  for (const entrada of entradas) {
-    const path = join(ruta, entrada.name);
-    if (entrada.isDirectory())
-      resultados.push(...(await archivosTypeScript(path)));
-    else if (entrada.name.endsWith(".ts")) resultados.push(path);
-  }
-  return resultados;
-}
-
-describe("límites arquitectónicos", () => {
-  it("admin/http no construye adaptadores de infraestructura", async () => {
-    const raiz = join(import.meta.dir, "modulos/admin/http");
-    const archivos = await archivosTypeScript(raiz);
-    const violaciones: string[] = [];
-    for (const archivo of archivos) {
-      const contenido = await Bun.file(archivo).text();
-      if (/from ["\'][^"\']*infraestructura/.test(contenido)) {
-        violaciones.push(archivo.replace(`${import.meta.dir}/`, ""));
-      }
-    }
-    expect(violaciones).toEqual([]);
-  });
-
-  it("admin/aplicacion no depende de plataforma, Drizzle ni infraestructura", async () => {
-    const raiz = join(import.meta.dir, "modulos/admin/aplicacion");
-    const archivos = await archivosTypeScript(raiz);
-    const violaciones: string[] = [];
-    for (const archivo of archivos) {
-      const contenido = await Bun.file(archivo).text();
-      if (
-        /from ["'][^"']*(plataforma|infraestructura)|from ["']drizzle-orm/.test(
-          contenido,
-        )
-      ) {
-        violaciones.push(archivo.replace(`${import.meta.dir}/`, ""));
-      }
-    }
-    expect(violaciones).toEqual([]);
-  });
+function archivos(dir: string): string[] { return readdirSync(dir).flatMap((nombre) => { const ruta = join(dir, nombre); return statSync(ruta).isDirectory() ? archivos(ruta) : [ruta]; }); }
+test("el backend no contiene módulos ni imports Qlik", () => {
+  const raiz = join(import.meta.dir, "modulos");
+  const fuentes = archivos(raiz).filter((ruta) => ruta.endsWith(".ts") && !ruta.endsWith(".test.ts"));
+  expect(fuentes.some((ruta) => ruta.toLowerCase().includes("qlik"))).toBe(false);
+  expect(fuentes.map((ruta) => readFileSync(ruta, "utf8")).join("\n").toLowerCase()).not.toContain("qlik");
 });

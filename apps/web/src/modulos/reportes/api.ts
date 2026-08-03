@@ -5,14 +5,14 @@ import type {
   CrearConexionDestino,
   RecursoDestino,
   TipoDestino,
-} from "@qlik/contratos/destinos";
+} from "@reportes/contratos/destinos";
 import type {
   CrearDesdePlantilla,
   DetalleAutomatizacion,
   EspacioDisponible,
   ResultadoCrearDesdePlantilla,
   ResumenAutomatizacion,
-} from "@qlik/contratos/automatizaciones";
+} from "@reportes/contratos/automatizaciones";
 
 const RUTA = "/reportes";
 
@@ -171,7 +171,7 @@ export function crearConexionDestino(
 }
 
 export function obtenerFlujosConFiltros(espacioId?: string) {
-  return clienteApi.get<import("@qlik/contratos").ResumenFlujo[]>("/flujos", {
+  return clienteApi.get<import("@reportes/contratos").ResumenFlujo[]>("/flujos", {
     parametros: espacioId ? { espacioId } : undefined,
   });
 }

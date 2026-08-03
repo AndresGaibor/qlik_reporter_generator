@@ -9,7 +9,7 @@ import { Icon } from "@/compartido/componentes/ui/icon";
 import { Pagination } from "@/compartido/componentes/ui/pagination";
 import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
 import type { ResumenFlujo } from "@/modulos/flujos/api";
-import type { ResumenAutomatizacion } from "@qlik/contratos/automatizaciones";
+import type { ResumenAutomatizacion } from "@reportes/contratos/automatizaciones";
 import { Link } from "@tanstack/react-router";
 import { VisorScriptFlujoModal } from "./visor-script-flujo-modal";
 

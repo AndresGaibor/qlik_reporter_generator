@@ -3,7 +3,7 @@ import { SelectBuscable } from "@/compartido/componentes/ui/select-buscable";
 import type { TenantQlik } from "@/modulos/admin/api";
 import { listarAutomatizacionesParaAdmin } from "@/modulos/admin/api";
 import { configurarAutomatizacionBaseTenant } from "@/modulos/admin/api";
-import type { ResumenAutomatizacion } from "@qlik/contratos/automatizaciones";
+import type { ResumenAutomatizacion } from "@reportes/contratos/automatizaciones";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 

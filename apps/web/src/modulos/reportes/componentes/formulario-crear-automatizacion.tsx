@@ -11,11 +11,11 @@ import type {
   ConfiguracionTenant,
   RecursoDestino,
 } from "@/modulos/reportes/api";
-import type { ResumenFlujo } from "@qlik/contratos";
+import type { ResumenFlujo } from "@reportes/contratos";
 import { Link } from "@tanstack/react-router";
 import type { FormEvent } from "react";
 
-import type { ResumenAutomatizacion } from "@qlik/contratos/automatizaciones";
+import type { ResumenAutomatizacion } from "@reportes/contratos/automatizaciones";
 
 interface Props {
   flujoId: string;

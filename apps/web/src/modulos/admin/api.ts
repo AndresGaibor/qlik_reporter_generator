@@ -14,7 +14,7 @@ import type {
   Superadmin,
   TenantQlik,
   TenantResumen,
-} from "@qlik/contratos/admin";
+} from "@reportes/contratos/admin";
 
 const RUTA = "/admin/tenants";
 
@@ -132,7 +132,7 @@ export function eliminarTenantQlik(
 export function configurarConexionDestinoTenant(
   organizacionId: string,
   tenantQlikId: string,
-  entrada: import("@qlik/contratos/admin").ConfigurarConexionDestino,
+  entrada: import("@reportes/contratos/admin").ConfigurarConexionDestino,
 ) {
   return clienteApi.put<{ id: string }>(
     `/admin/organizaciones/${encodeURIComponent(organizacionId)}/tenants-qlik/${encodeURIComponent(tenantQlikId)}/destino-generico`,
@@ -188,7 +188,7 @@ export function configurarAutomatizacionBaseTenant(
 
 export function listarAutomatizacionesParaAdmin() {
   return clienteApi.get<
-    import("@qlik/contratos/automatizaciones").ResumenAutomatizacion[]
+    import("@reportes/contratos/automatizaciones").ResumenAutomatizacion[]
   >("/reportes", {
     parametros: { incluirBase: "true" },
   });

@@ -1,5 +1,5 @@
 {
-  "name": "@qlik/contratos",
+  "name": "@reportes/contratos",
   "private": true,
   "type": "module",
   "exports": {

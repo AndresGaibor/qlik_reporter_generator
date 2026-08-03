@@ -1,6 +1,6 @@
 import { clienteApi } from "@/compartido/api/cliente";
-import type { EspacioDisponible } from "@qlik/contratos/automatizaciones";
-import type { ResumenFlujo } from "@qlik/contratos/flujos";
+import type { EspacioDisponible } from "@reportes/contratos/automatizaciones";
+import type { ResumenFlujo } from "@reportes/contratos/flujos";
 
 export type { ResumenFlujo };
 export function obtenerFlujos() {

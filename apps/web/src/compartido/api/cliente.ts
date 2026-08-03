@@ -1,4 +1,4 @@
-import type { RespuestaApi } from "@qlik/contratos/comun";
+import type { RespuestaApi } from "@reportes/contratos/comun";
 
 interface ConfiguracionSolicitud extends RequestInit {
   parametros?: Record<string, string | number | boolean | undefined>;

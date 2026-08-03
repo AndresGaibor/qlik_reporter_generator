@@ -1,5 +1,5 @@
 {
-  "name": "@qlik/automatizaciones-api",
+  "name": "@reportes/api",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,7 +18,7 @@
     "@google-cloud/bigquery": "^8.3.1",
     "@google-cloud/storage": "^7.21.0",
     "@hono/node-server": "^2.0.12",
-    "@qlik/contratos": "workspace:*",
+    "@reportes/contratos": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.5.0",
     "nodemailer": "^9.0.3",

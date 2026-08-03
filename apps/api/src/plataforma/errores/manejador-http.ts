@@ -1,73 +1,14 @@
 import type { Context } from "hono";
-import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
-import { ErrorApiQlik } from "../../modulos/qlik/infraestructura/error-api-qlik.js";
-import { ErrorAplicacion } from "../../nucleo/errores/error-aplicacion.js";
-import { responderError } from "../../nucleo/http/respuestas.js";
-import type { Registrador } from "../observabilidad/registrador.js";
-
+import { responderError } from "../../nucleo/http/respuestas";
+import type { Registrador } from "../observabilidad/registrador";
 export function crearManejadorErrores(registrador: Registrador) {
   return (error: Error, c: Context) => {
-    const trazaId = c.req.header("x-request-id");
-
-    if (error instanceof ZodError) {
-      const primerError = error.errors[0];
-      const mensaje = primerError
-        ? `${primerError.path.join(".")}: ${primerError.message}`
-        : "Solicitud inválida";
-      return responderError(c, mensaje, 400, {
-        codigo: "VALIDACION",
-        detalles: error.flatten(),
-        trazaId,
-      });
-    }
-
-    if (error instanceof ErrorAplicacion) {
-      return responderError(
-        c,
-        error.message,
-        error.estadoHttp as ContentfulStatusCode,
-        {
-          codigo: error.codigo,
-          detalles: error.detalles,
-          trazaId,
-        },
-      );
-    }
-
-    if (error instanceof ErrorApiQlik) {
-      const estado = error.estadoHttp >= 500 ? 502 : error.estadoHttp;
-      registrador.error("integracion.qlik.error", {
-        trazaId,
-        estadoQlik: error.estadoHttp,
-        codigoError: error.codigoError,
-        retryAfter: error.retryAfter,
-        mensajeOriginal: error.message,
-        ruta: error.ruta,
-      });
-      return responderError(
-        c,
-        error.mensajeParaUsuario,
-        estado as ContentfulStatusCode,
-        {
-          codigo: error.codigoError ? `QLIK_${error.codigoError}` : "QLIK_API",
-          detalles: error.retryAfter
-            ? { retryAfterSeconds: error.retryAfter }
-            : error.cuerpo,
-          trazaId: error.trazaId ?? trazaId,
-        },
-      );
-    }
-
-    registrador.error("http.error-no-controlado", {
-      trazaId,
-      mensaje: error.message,
-      stack: error.stack,
-    });
-
-    return responderError(c, "Error interno del servidor", 500, {
-      codigo: "INTERNO",
-      trazaId,
-    });
+    if (error instanceof ZodError) return responderError(c, "Solicitud inválida", 400, { codigo: "VALIDACION", detalles: error.flatten() });
+    if (error.message.includes("Credenciales inválidas")) return responderError(c, error.message, 401, { codigo: "CREDENCIALES_INVALIDAS" });
+    if (error.message.includes("ya fue configurada")) return responderError(c, error.message, 409, { codigo: "CONFIGURACION_EXISTENTE" });
+    if (error.message.includes("no encontrado") || error.message.includes("no es válido")) return responderError(c, error.message, 404, { codigo: "NO_ENCONTRADO" });
+    registrador.error("http.error", { mensaje: error.message, stack: error.stack });
+    return responderError(c, "Error interno del servidor", 500, { codigo: "INTERNO" });
   };
 }

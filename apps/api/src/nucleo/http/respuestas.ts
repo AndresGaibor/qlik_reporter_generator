@@ -1,4 +1,4 @@
-import { respuestaExitosa, respuestaFallida } from "@qlik/contratos/comun";
+import { respuestaExitosa, respuestaFallida } from "@reportes/contratos/comun";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
