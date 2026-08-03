@@ -1,4 +1,14 @@
 import type { SesionPublica } from "@reportes/contratos/autenticacion-local";
+import { ServicioCatalogo } from "./modulos/catalogo/aplicacion/servicio-catalogo";
+import { crearRutasCatalogo, type ServicioCatalogoHttp } from "./modulos/catalogo/http/rutas";
+import { ClienteBigQueryMetadatos } from "./modulos/catalogo/infraestructura/cliente-bigquery-metadatos";
+import { RepositorioCatalogoPostgres } from "./modulos/catalogo/infraestructura/repositorio-catalogo-postgres";
+import { ServicioReportes } from "./modulos/reportes/aplicacion/servicio-reportes";
+import { crearRutasReportes } from "./modulos/reportes/http/rutas";
+import { CatalogoVisiblePostgres } from "./modulos/reportes/infraestructura/catalogo-visible-postgres";
+import { RepositorioReportesPostgres } from "./modulos/reportes/infraestructura/repositorio-reportes-postgres";
+import { crearRutasUniversos } from "./modulos/universos/http/rutas";
+import { RepositorioUniversosPostgres } from "./modulos/universos/infraestructura/repositorio-universos-postgres";
 import { Hono, type Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { cors } from "hono/cors";
@@ -30,6 +40,9 @@ export interface DependenciasAplicacion {
   servicioConfiguracion?: ServicioConfiguracionHttp;
   servicioAutenticacion?: ServicioAutenticacionHttp;
   servicioUsuarios?: Pick<ServicioUsuarios, "listar" | "crear" | "editar">;
+  servicioCatalogo?: ServicioCatalogoHttp;
+  servicioReportes?: ServicioReportes;
+  servicioUniversos?: RepositorioUniversosPostgres;
 }
 export async function crearAplicacion(dependencias: DependenciasAplicacion = {}) {
   const conexion = dependencias.conexion ?? db;
@@ -42,6 +55,10 @@ export async function crearAplicacion(dependencias: DependenciasAplicacion = {})
   const servicioConfiguracion = dependencias.servicioConfiguracion ?? new ServicioConfiguracion(repoConfig, cifrado, repoUsuarios);
   const servicioAutenticacion = dependencias.servicioAutenticacion ?? new ServicioAutenticacionLocal(new RepositorioAutenticacionPostgres(conexion), correo);
   const servicioUsuarios = dependencias.servicioUsuarios ?? new ServicioUsuarios(repoUsuarios, correo);
+  const repoCatalogo = new RepositorioCatalogoPostgres(conexion);
+  const servicioCatalogo = dependencias.servicioCatalogo ?? new ServicioCatalogo(new ClienteBigQueryMetadatos(repoConfig, cifrado), repoCatalogo);
+  const servicioUniversos = dependencias.servicioUniversos ?? new RepositorioUniversosPostgres(conexion);
+  const servicioReportes = dependencias.servicioReportes ?? new ServicioReportes(new RepositorioReportesPostgres(conexion), new CatalogoVisiblePostgres(conexion));
   const app = new Hono();
   app.use("*", cors({ origin: config?.FRONTEND_URL ?? process.env.FRONTEND_URL ?? "http://localhost:5173", credentials: true }));
   app.use("*", crearMiddlewareCabecerasSeguridad((config?.NODE_ENV ?? process.env.NODE_ENV) === "production"));
@@ -61,6 +78,10 @@ export async function crearAplicacion(dependencias: DependenciasAplicacion = {})
   app.route("/api/auth", crearRutasAutenticacionLocal(servicioAutenticacion, { produccion: config?.NODE_ENV === "production" }));
   const resolverSesion = (c: Context): Promise<SesionPublica | null> => servicioAutenticacion.obtenerSesion(getCookie(c, "sesion") ?? "");
   app.route("/api/admin/usuarios", crearRutasUsuarios(servicioUsuarios, resolverSesion, async (evento) => { await conexion.insert(auditoria).values({ usuarioId: evento.usuarioId, accion: evento.accion, entidad: "usuario", entidadId: evento.entidadId }); }));
+  app.route("/api/catalogo", crearRutasCatalogo(servicioCatalogo, resolverSesion, false));
+  app.route("/api/admin/catalogo", crearRutasCatalogo(servicioCatalogo, resolverSesion, true));
+  app.route("/api/admin/universos", crearRutasUniversos(servicioUniversos, resolverSesion));
+  app.route("/api/reportes", crearRutasReportes(servicioReportes, resolverSesion));
   app.onError(crearManejadorErrores(registrador));
   return app;
 }
