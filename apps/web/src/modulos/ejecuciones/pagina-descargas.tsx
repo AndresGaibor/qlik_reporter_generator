@@ -58,7 +58,7 @@ export function PaginaDescargas() {
     <PageLayout>
       <PageHeader
         title="Descargas"
-        description="Consulta el historial de ejecuciones y genera enlaces temporales solo cuando vayas a descargar."
+        description="Consulta el historial, genera enlaces seguros temporales y descarga en secuencia todos los CSV guardados en el bucket privado."
         actions={
           <Button asChild className="gap-2">
             <Link to="/reportes">

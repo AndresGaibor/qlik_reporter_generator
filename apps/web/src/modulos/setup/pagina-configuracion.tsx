@@ -26,6 +26,7 @@ import {
   validarGoogleConfiguracion,
   validarSmtpConfiguracion,
 } from "./api";
+import { SeccionDatasets } from "./seccion-datasets";
 import { validarLimitesCosto } from "./validar-limites-costo";
 
 function DatoConfiguracion({
@@ -330,6 +331,8 @@ function FormularioConfiguracionGeneral({
                       setBucket(e.target.value);
                       setErrores((a) => ({ ...a, bucket: undefined }));
                     }}
+                    placeholder="ej. bkt_dwh/POCs/TalendDescargados"
+                    ayuda="Acepta el bucket solo o una ruta interna donde se guardarán las exportaciones."
                     error={errores.bucket}
                     required
                   />
@@ -688,6 +691,8 @@ export function PaginaConfiguracion() {
         </div>
         <BadgeEstado estado="activo" etiqueta="Cifrado activo" />
       </section>
+
+      <SeccionDatasets />
 
       <FormularioConfiguracionGeneral
         key={JSON.stringify(datos)}

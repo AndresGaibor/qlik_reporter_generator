@@ -7,6 +7,8 @@ describe("catálogo administrativo y permisos", () => {
       {
         id: "11111111-1111-4111-8111-111111111111",
         identificador: "p.d.pendiente",
+        proyectoId: "p",
+        dataset: "d",
         alias: "pendiente",
         campoFecha: null,
         publicada: false,

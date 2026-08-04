@@ -1,5 +1,43 @@
 import { z } from "zod";
 
+const PATRON_BUCKET_GCS = /^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$/;
+const PATRON_SEGMENTO_GCS = /^[A-Za-z0-9._-]+$/;
+
+export const esquemaDestinoGcs = z
+  .string()
+  .trim()
+  .min(3)
+  .max(222)
+  .transform((valor) =>
+    valor
+      .replace(/^gs:\/\//i, "")
+      .replace(/\/{2,}/g, "/")
+      .replace(/\/+$/, ""),
+  )
+  .superRefine((valor, contexto) => {
+    const [bucket, ...segmentos] = valor.split("/");
+    if (!PATRON_BUCKET_GCS.test(bucket ?? "")) {
+      contexto.addIssue({
+        code: "custom",
+        message: "El nombre del bucket de Cloud Storage no es válido",
+      });
+    }
+    for (const segmento of segmentos) {
+      if (
+        !segmento ||
+        segmento === "." ||
+        segmento === ".." ||
+        !PATRON_SEGMENTO_GCS.test(segmento)
+      ) {
+        contexto.addIssue({
+          code: "custom",
+          message: "El prefijo de Cloud Storage contiene un segmento no válido",
+        });
+        break;
+      }
+    }
+  });
+
 const esquemaCredencialGoogle = z
   .string()
   .min(2)
@@ -34,7 +72,7 @@ export const esquemaConfiguracionInicialEntrada = z.object({
     .string()
     .trim()
     .regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/),
-  bucket: z.string().trim().min(3).max(222),
+  bucket: esquemaDestinoGcs,
   googleJson: esquemaCredencialGoogle,
   smtpHost: z.string().trim().min(1).max(255),
   smtpPuerto: z.number().int().min(1).max(65535),
@@ -92,7 +130,7 @@ export const esquemaActualizarConfiguracionGeneral = z.object({
     .string()
     .trim()
     .regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/, "Formato de dataset no válido"),
-  bucket: z.string().trim().min(3).max(222),
+  bucket: esquemaDestinoGcs,
   googleJson: z.optional(esquemaCredencialGoogle),
   smtpHost: z.string().trim().min(1).max(255),
   smtpPuerto: z.number().int().min(1).max(65535),
@@ -113,3 +151,26 @@ export const esquemaResultadoValidacionConfiguracion = z.object({
 export type ResultadoValidacionConfiguracion = z.infer<
   typeof esquemaResultadoValidacionConfiguracion
 >;
+
+export const esquemaCrearDatasetDatos = z.object({
+  proyectoId: z.string().trim().min(1).max(128),
+  dataset: z.string().trim().regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/),
+  nombreVisible: z.string().trim().min(1).max(120),
+});
+export type CrearDatasetDatos = z.infer<typeof esquemaCrearDatasetDatos>;
+
+export const esquemaDatasetDatos = esquemaCrearDatasetDatos.extend({
+  id: z.string().uuid(),
+  ubicacion: z.string().nullable(),
+  activo: z.boolean(),
+  predeterminado: z.boolean(),
+  ultimaValidacion: z.string().datetime().nullable(),
+});
+export type DatasetDatos = z.infer<typeof esquemaDatasetDatos>;
+
+export const esquemaActualizarDatasetDatos = z.object({
+  nombreVisible: z.string().trim().min(1).max(120).optional(),
+  activo: z.boolean().optional(),
+  predeterminado: z.boolean().optional(),
+});
+export type ActualizarDatasetDatos = z.infer<typeof esquemaActualizarDatasetDatos>;

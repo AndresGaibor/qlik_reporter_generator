@@ -101,6 +101,36 @@ export const configuracion = pgTable(
   }),
 );
 
+export const datasetsDatos = pgTable(
+  "datasets_datos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: text("proyecto_id").notNull(),
+    dataset: text("dataset").notNull(),
+    nombreVisible: text("nombre_visible").notNull(),
+    ubicacion: text("ubicacion"),
+    activo: boolean("activo").notNull().default(true),
+    predeterminado: boolean("predeterminado").notNull().default(false),
+    ultimaValidacion: timestamp("ultima_validacion", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    actualizadoEn: timestamp("actualizado_en", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => ({
+    origenUnico: unique("datasets_datos_proyecto_dataset_unique").on(
+      t.proyectoId,
+      t.dataset,
+    ),
+    unPredeterminado: uniqueIndex("datasets_datos_predeterminado_unique")
+      .on(t.predeterminado)
+      .where(sql`${t.predeterminado} = true`),
+    activos: index("datasets_datos_activo_idx").on(t.activo),
+  }),
+);
+
 export const tokensContrasena = pgTable(
   "tokens_contrasena",
   {
@@ -171,6 +201,9 @@ export const auditoria = pgTable(
 
 export const tablasCatalogo = pgTable("tablas_catalogo", {
   id: uuid("id").primaryKey().defaultRandom(),
+  datasetDatosId: uuid("dataset_datos_id").references(() => datasetsDatos.id, {
+    onDelete: "restrict",
+  }),
   identificador: text("identificador").notNull().unique(),
   proyectoId: text("proyecto_id").notNull(),
   dataset: text("dataset").notNull(),

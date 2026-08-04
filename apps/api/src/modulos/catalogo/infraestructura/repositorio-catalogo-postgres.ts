@@ -2,10 +2,11 @@ import type {
   TablaAdministrable,
   TablaPublicada,
 } from "@reportes/contratos/catalogo";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { ConexionDb } from "../../../plataforma/persistencia/conexion";
 import {
   columnasCatalogo,
+  datasetsDatos,
   permisosUsuarioTablas,
   permisosUsuarioUniversos,
   tablasCatalogo,
@@ -22,9 +23,26 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
   ) {
     await this.db.transaction(async (tx) => {
       for (const tabla of tablas) {
+        const dataset = (
+          await tx
+            .select({ id: datasetsDatos.id })
+            .from(datasetsDatos)
+            .where(
+              and(
+                eq(datasetsDatos.proyectoId, tabla.proyectoId),
+                eq(datasetsDatos.dataset, tabla.dataset),
+              ),
+            )
+            .limit(1)
+        )[0];
+        if (!dataset)
+          throw new Error(
+            `El dataset ${tabla.proyectoId}.${tabla.dataset} no está registrado`,
+          );
         const [fila] = await tx
           .insert(tablasCatalogo)
           .values({
+            datasetDatosId: dataset.id,
             identificador: tabla.identificador,
             proyectoId: tabla.proyectoId,
             dataset: tabla.dataset,
@@ -36,6 +54,7 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
           .onConflictDoUpdate({
             target: tablasCatalogo.identificador,
             set: {
+              datasetDatosId: dataset.id,
               descripcion: tabla.descripcion,
               sincronizadaEn: new Date(),
               actualizadaEn: new Date(),
@@ -134,6 +153,8 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
       tablas.map(async (tabla) => ({
         id: tabla.id,
         identificador: tabla.identificador,
+        proyectoId: tabla.proyectoId,
+        dataset: tabla.dataset,
         alias: tabla.alias,
         campoFecha: tabla.campoFecha,
         publicada: tabla.publicada,

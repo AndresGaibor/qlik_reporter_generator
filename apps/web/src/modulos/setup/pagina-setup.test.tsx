@@ -57,6 +57,9 @@ describe("asistente visual de configuración", () => {
       vista.querySelector<HTMLInputElement>('[name="proyectoId"]')?.placeholder,
     ).toBe("ej. mi-proyecto-reportes");
     expect(
+      vista.querySelector<HTMLInputElement>('[name="bucket"]')?.placeholder,
+    ).toBe("ej. bkt_dwh/POCs/TalendDescargados");
+    expect(
       vista.querySelector<HTMLTextAreaElement>('[name="googleJson"]')
         ?.placeholder,
     ).toContain('"type": "service_account"');

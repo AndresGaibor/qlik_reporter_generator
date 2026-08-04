@@ -15,6 +15,13 @@
       "when": 1785793009543,
       "tag": "0001_clammy_bedlam",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785861214005,
+      "tag": "0002_thankful_zeigeist",
+      "breakpoints": true
     }
   ]
 }

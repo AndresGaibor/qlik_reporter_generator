@@ -30,7 +30,10 @@ export function PaginaCatalogo() {
   const avisos = useNotificaciones();
   const [busqueda, setBusqueda] = useState("");
   const [busquedaOrigen, setBusquedaOrigen] = useState("");
+  const [datasetOrigen, setDatasetOrigen] = useState("todos");
+  const [datasetCatalogo, setDatasetCatalogo] = useState("todos");
   const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
+  const [avisoSeleccionParcial, setAvisoSeleccionParcial] = useState<string | null>(null);
   const [estado, setEstado] = useState<"todas" | "publicadas" | "pendientes">(
     "todas",
   );
@@ -76,25 +79,39 @@ export function PaginaCatalogo() {
   const tablasOrigen = origenes.data ?? [];
   const publicadas = tablas.filter((tabla) => tabla.publicada).length;
   const pendientes = tablas.length - publicadas;
+  const datasetsOrigen = useMemo(
+    () => [...new Set(tablasOrigen.map((origen) => origen.dataset))].sort(),
+    [tablasOrigen],
+  );
+  const datasetsCatalogo = useMemo(
+    () => [...new Set(tablas.map((tabla) => tabla.dataset))].sort(),
+    [tablas],
+  );
   const origenesFiltrados = useMemo(() => {
     const termino = busquedaOrigen.trim().toLowerCase();
-    if (!termino) return tablasOrigen;
     return tablasOrigen.filter(
       (origen) =>
-        origen.tabla.toLowerCase().includes(termino) ||
-        origen.identificador.toLowerCase().includes(termino),
+        (datasetOrigen === "todos" || origen.dataset === datasetOrigen) &&
+        (!termino ||
+          origen.tabla.toLowerCase().includes(termino) ||
+          origen.identificador.toLowerCase().includes(termino)),
     );
-  }, [tablasOrigen, busquedaOrigen]);
+  }, [tablasOrigen, busquedaOrigen, datasetOrigen]);
   const limiteAlcanzado = seleccionadas.length >= MAX_TABLAS_SINCRONIZACION;
   const seleccionarVisibles = () => {
-    setSeleccionadas((actuales) =>
-      [
-        ...new Set([
-          ...actuales,
-          ...origenesFiltrados.map((origen) => origen.identificador),
-        ]),
-      ].slice(0, MAX_TABLAS_SINCRONIZACION),
-    );
+    setSeleccionadas((actuales) => {
+      const nuevas = origenesFiltrados
+        .map((origen) => origen.identificador)
+        .filter((identificador) => !actuales.includes(identificador));
+      const cupo = MAX_TABLAS_SINCRONIZACION - actuales.length;
+      const elegidas = nuevas.slice(0, cupo);
+      setAvisoSeleccionParcial(
+        nuevas.length > cupo
+          ? `Se seleccionaron ${elegidas.length} de ${nuevas.length} tablas visibles porque el máximo por sincronización es ${MAX_TABLAS_SINCRONIZACION}.`
+          : null,
+      );
+      return [...actuales, ...elegidas];
+    });
   };
   const alternarOrigen = (identificador: string, seleccionado: boolean) => {
     setSeleccionadas((actuales) => {
@@ -115,13 +132,15 @@ export function PaginaCatalogo() {
         estado === "todas" ||
         (estado === "publicadas" && tabla.publicada) ||
         (estado === "pendientes" && !tabla.publicada);
+      const coincideDataset =
+        datasetCatalogo === "todos" || tabla.dataset === datasetCatalogo;
       const coincideTexto =
         !termino ||
         tabla.alias.toLowerCase().includes(termino) ||
         tabla.identificador.toLowerCase().includes(termino);
-      return coincideEstado && coincideTexto;
+      return coincideEstado && coincideDataset && coincideTexto;
     });
-  }, [tablas, busqueda, estado]);
+  }, [tablas, busqueda, estado, datasetCatalogo]);
 
   return (
     <PageLayout>

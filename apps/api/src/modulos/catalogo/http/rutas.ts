@@ -1,6 +1,7 @@
 import type { SesionPublica } from "@reportes/contratos/autenticacion-local";
 import {
   type TablaAdministrable,
+  type TablaOrigen,
   type TablaPublicada,
   esquemaPublicarTabla,
   esquemaSincronizarCatalogo,
@@ -8,7 +9,7 @@ import {
 import { type Context, Hono } from "hono";
 import { responderExito } from "../../../nucleo/http/respuestas";
 export interface ServicioCatalogoHttp {
-  listarTablasOrigen(): Promise<{ identificador: string; tabla: string }[]>;
+  listarTablasOrigen(): Promise<TablaOrigen[]>;
   sincronizar(identificadores: string[]): Promise<{ tablas: number }>;
   publicar(
     id: string,

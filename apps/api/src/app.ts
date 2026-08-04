@@ -17,6 +17,7 @@ import {
 import { ClienteBigQueryMetadatos } from "./modulos/catalogo/infraestructura/cliente-bigquery-metadatos";
 import { RepositorioCatalogoPostgres } from "./modulos/catalogo/infraestructura/repositorio-catalogo-postgres";
 import { ServicioConfiguracion } from "./modulos/configuracion/aplicacion/servicio-configuracion";
+import { ServicioDatasets } from "./modulos/configuracion/aplicacion/servicio-datasets";
 import {
   type ServicioConfiguracionAdminHttp,
   type ServicioConfiguracionHttp,
@@ -24,6 +25,12 @@ import {
   crearRutasConfiguracionAdmin,
 } from "./modulos/configuracion/http/rutas";
 import { RepositorioConfiguracionPostgres } from "./modulos/configuracion/infraestructura/repositorio-configuracion-postgres";
+import { RepositorioDatasetsPostgres } from "./modulos/configuracion/infraestructura/repositorio-datasets-postgres";
+import { ValidadorDatasetBigQuery } from "./modulos/configuracion/infraestructura/validador-dataset-bigquery";
+import {
+  type ServicioDatasetsHttp,
+  crearRutasDatasets,
+} from "./modulos/configuracion/http/rutas-datasets";
 import { ConstructorConsultaReportes } from "./modulos/ejecuciones/aplicacion/constructor-consulta-reportes";
 import { ServicioEjecuciones } from "./modulos/ejecuciones/aplicacion/servicio-ejecuciones";
 import { crearRutasEjecuciones } from "./modulos/ejecuciones/http/rutas";
@@ -68,6 +75,7 @@ export interface DependenciasAplicacion {
   cifrado?: ServicioCifrado;
   servicioConfiguracion?: ServicioConfiguracionHttp &
     ServicioConfiguracionAdminHttp;
+  servicioDatasets?: ServicioDatasetsHttp;
   servicioAutenticacion?: ServicioAutenticacionHttp;
   servicioUsuarios?: Pick<ServicioUsuarios, "listar" | "crear" | "editar">;
   servicioCatalogo?: ServicioCatalogoHttp;
@@ -86,10 +94,17 @@ export async function crearAplicacion(
     crearServicioCifrado(config?.CIFRADO_CLAVE_PRINCIPAL);
   const repoConfig = new RepositorioConfiguracionPostgres(conexion);
   const repoUsuarios = new RepositorioUsuariosPostgres(conexion);
+  const repoDatasets = new RepositorioDatasetsPostgres(conexion);
   const correo = new ClienteSmtp(repoConfig, cifrado);
   const servicioConfiguracion =
     dependencias.servicioConfiguracion ??
     new ServicioConfiguracion(repoConfig, cifrado, repoUsuarios);
+  const servicioDatasets =
+    dependencias.servicioDatasets ??
+    new ServicioDatasets(
+      repoDatasets,
+      new ValidadorDatasetBigQuery(repoConfig, cifrado),
+    );
   const servicioAutenticacion =
     dependencias.servicioAutenticacion ??
     new ServicioAutenticacionLocal(
@@ -102,7 +117,7 @@ export async function crearAplicacion(
   const servicioCatalogo =
     dependencias.servicioCatalogo ??
     new ServicioCatalogo(
-      new ClienteBigQueryMetadatos(repoConfig, cifrado),
+      new ClienteBigQueryMetadatos(repoConfig, cifrado, repoDatasets),
       repoCatalogo,
     );
   const servicioUniversos =
@@ -196,6 +211,10 @@ export async function crearAplicacion(
   app.route(
     "/api/admin/configuracion",
     crearRutasConfiguracionAdmin(servicioConfiguracion, resolverSesion),
+  );
+  app.route(
+    "/api/admin/datasets",
+    crearRutasDatasets(servicioDatasets, resolverSesion),
   );
   app.route(
     "/api/admin/usuarios",

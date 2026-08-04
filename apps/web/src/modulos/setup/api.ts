@@ -1,8 +1,11 @@
 import { clienteApi } from "@/compartido/api/cliente";
 import type {
   ActualizarConfiguracionGeneral,
+  ActualizarDatasetDatos,
   ActualizarLimitesConfiguracion,
   ConfiguracionAdministrativa,
+  CrearDatasetDatos,
+  DatasetDatos,
   ConfiguracionInicialEntrada,
   EstadoConfiguracion,
   ResultadoValidacionConfiguracion,
@@ -51,3 +54,14 @@ export const validarSmtpConfiguracion = (datos?: {
     "/admin/configuracion/validar-smtp",
     datos ?? {},
   );
+
+export const listarDatasetsDatos = () =>
+  clienteApi.get<DatasetDatos[]>("/admin/datasets");
+
+export const crearDatasetDatos = (entrada: CrearDatasetDatos) =>
+  clienteApi.post<DatasetDatos>("/admin/datasets", entrada);
+
+export const actualizarDatasetDatos = (
+  id: string,
+  entrada: ActualizarDatasetDatos,
+) => clienteApi.patch<DatasetDatos>(`/admin/datasets/${id}`, entrada);

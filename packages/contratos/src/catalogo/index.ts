@@ -23,6 +23,8 @@ export const esquemaPublicarTabla = z.object({
 export const esquemaTablaAdministrable = z.object({
   id: z.string().uuid(),
   identificador: z.string(),
+  proyectoId: z.string(),
+  dataset: z.string(),
   alias: z.string(),
   campoFecha: z.string().nullable(),
   publicada: z.boolean(),
@@ -32,6 +34,9 @@ export type TablaAdministrable = z.infer<typeof esquemaTablaAdministrable>;
 
 export const esquemaTablaOrigen = z.object({
   identificador: z.string(),
+  proyectoId: z.string(),
+  dataset: z.string(),
+  datasetNombre: z.string(),
   tabla: z.string(),
 });
 export type TablaOrigen = z.infer<typeof esquemaTablaOrigen>;

@@ -372,8 +372,8 @@ export function AsistenteConfiguracion({
             name="bucket"
             value={datos.bucket}
             onChange={(evento) => actualizar("bucket", evento.target.value)}
-            placeholder="ej. reportes-privados-prod"
-            ayuda="Aquí se guardarán temporalmente los archivos CSV generados."
+            placeholder="ej. bkt_dwh/POCs/TalendDescargados"
+            ayuda="Puedes indicar solo el bucket o añadir una carpeta. Los CSV se guardarán dentro de reportes/{ejecución}."
             error={errores.bucket}
             autoComplete="off"
             required
