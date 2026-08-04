@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import type {
-  CrearUsuarioEntrada,
-  EditarUsuarioEntrada,
-  UsuarioResumen,
+import {
+  type ActualizarPermisosUsuario,
+  type CrearUsuarioEntrada,
+  type EditarUsuarioEntrada,
+  type UsuarioResumen,
+  esquemaActualizarPermisosUsuario,
 } from "@reportes/contratos/usuarios";
 import type { EnviarCorreo } from "../../autenticacion-local/aplicacion/servicio-autenticacion";
 
@@ -19,6 +21,11 @@ export interface RepositorioUsuarios {
     usuarioId: string,
     tokenHash: string,
     expiraEn: Date,
+  ): Promise<void>;
+  actualizarPermisos(
+    usuarioId: string,
+    tablaIds: string[],
+    universoIds: string[],
   ): Promise<void>;
 }
 const hashToken = (token: string) =>
@@ -61,5 +68,17 @@ export class ServicioUsuarios {
     const usuario = await this.repositorio.editar(id, entrada);
     if (!usuario) throw new Error("Usuario no encontrado");
     return usuario;
+  }
+
+  async actualizarPermisos(
+    usuarioId: string,
+    datos: ActualizarPermisosUsuario,
+  ): Promise<void> {
+    const entrada = esquemaActualizarPermisosUsuario.parse(datos);
+    await this.repositorio.actualizarPermisos(
+      usuarioId,
+      [...new Set(entrada.tablaIds)],
+      [...new Set(entrada.universoIds)],
+    );
   }
 }

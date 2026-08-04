@@ -24,13 +24,13 @@ import {
   crearRutasConfiguracion,
   crearRutasConfiguracionAdmin,
 } from "./modulos/configuracion/http/rutas";
-import { RepositorioConfiguracionPostgres } from "./modulos/configuracion/infraestructura/repositorio-configuracion-postgres";
-import { RepositorioDatasetsPostgres } from "./modulos/configuracion/infraestructura/repositorio-datasets-postgres";
-import { ValidadorDatasetBigQuery } from "./modulos/configuracion/infraestructura/validador-dataset-bigquery";
 import {
   type ServicioDatasetsHttp,
   crearRutasDatasets,
 } from "./modulos/configuracion/http/rutas-datasets";
+import { RepositorioConfiguracionPostgres } from "./modulos/configuracion/infraestructura/repositorio-configuracion-postgres";
+import { RepositorioDatasetsPostgres } from "./modulos/configuracion/infraestructura/repositorio-datasets-postgres";
+import { ValidadorDatasetBigQuery } from "./modulos/configuracion/infraestructura/validador-dataset-bigquery";
 import { ConstructorConsultaReportes } from "./modulos/ejecuciones/aplicacion/constructor-consulta-reportes";
 import { ServicioEjecuciones } from "./modulos/ejecuciones/aplicacion/servicio-ejecuciones";
 import { crearRutasEjecuciones } from "./modulos/ejecuciones/http/rutas";
@@ -77,7 +77,10 @@ export interface DependenciasAplicacion {
     ServicioConfiguracionAdminHttp;
   servicioDatasets?: ServicioDatasetsHttp;
   servicioAutenticacion?: ServicioAutenticacionHttp;
-  servicioUsuarios?: Pick<ServicioUsuarios, "listar" | "crear" | "editar">;
+  servicioUsuarios?: Pick<
+    ServicioUsuarios,
+    "listar" | "crear" | "editar" | "actualizarPermisos"
+  >;
   servicioCatalogo?: ServicioCatalogoHttp;
   servicioReportes?: ServicioReportes;
   servicioUniversos?: ServicioUniversosHttp;

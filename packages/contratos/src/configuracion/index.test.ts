@@ -20,9 +20,7 @@ describe("destino privado de Cloud Storage", () => {
 
   test("normaliza gs, barras duplicadas y barra final", () => {
     expect(
-      esquemaDestinoGcs.parse(
-        "  gs://bkt_dwh//POCs///TalendDescargados/  ",
-      ),
+      esquemaDestinoGcs.parse("  gs://bkt_dwh//POCs///TalendDescargados/  "),
     ).toBe("bkt_dwh/POCs/TalendDescargados");
   });
 

@@ -1,8 +1,10 @@
 import type { SesionPublica } from "@reportes/contratos/autenticacion-local";
 import {
   type GuardarUniversoEntrada,
+  type ResultadoCompatibilidadUniverso,
   type UniversoVisible,
   esquemaGuardarUniverso,
+  esquemaValidarCompatibilidadUniverso,
 } from "@reportes/contratos/universos";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
@@ -16,6 +18,9 @@ export interface ServicioUniversosHttp {
     usuarioId: string,
     esAdmin: boolean,
   ): Promise<UniversoVisible[]>;
+  validarCompatibilidad(
+    tablaIds: string[],
+  ): Promise<ResultadoCompatibilidadUniverso>;
 }
 export function crearRutasUniversos(
   servicio: ServicioUniversosHttp,
@@ -37,6 +42,12 @@ export function crearRutasUniversos(
     return next();
   });
   rutas.get("/", async (c) => responderExito(c, await servicio.listar()));
+  rutas.post("/validar-compatibilidad", async (c) => {
+    const { tablaIds } = esquemaValidarCompatibilidadUniverso.parse(
+      await c.req.json(),
+    );
+    return responderExito(c, await servicio.validarCompatibilidad(tablaIds));
+  });
   rutas.post("/", async (c) =>
     responderExito(
       c,

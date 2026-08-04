@@ -154,7 +154,10 @@ export type ResultadoValidacionConfiguracion = z.infer<
 
 export const esquemaCrearDatasetDatos = z.object({
   proyectoId: z.string().trim().min(1).max(128),
-  dataset: z.string().trim().regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/),
+  dataset: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z_][A-Za-z0-9_]{0,1023}$/),
   nombreVisible: z.string().trim().min(1).max(120),
 });
 export type CrearDatasetDatos = z.infer<typeof esquemaCrearDatasetDatos>;
@@ -173,4 +176,6 @@ export const esquemaActualizarDatasetDatos = z.object({
   activo: z.boolean().optional(),
   predeterminado: z.boolean().optional(),
 });
-export type ActualizarDatasetDatos = z.infer<typeof esquemaActualizarDatasetDatos>;
+export type ActualizarDatasetDatos = z.infer<
+  typeof esquemaActualizarDatasetDatos
+>;

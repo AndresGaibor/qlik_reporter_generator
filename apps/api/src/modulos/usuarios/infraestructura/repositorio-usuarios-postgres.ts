@@ -3,11 +3,15 @@ import type {
   EditarUsuarioEntrada,
   UsuarioResumen,
 } from "@reportes/contratos/usuarios";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { ConexionDb } from "../../../plataforma/persistencia/conexion";
 import {
+  permisosUsuarioTablas,
+  permisosUsuarioUniversos,
   roles,
+  tablasCatalogo,
   tokensContrasena,
+  universos,
   usuarios,
 } from "../../../plataforma/persistencia/esquema";
 import type { RepositorioUsuarios } from "../aplicacion/servicio-usuarios";
@@ -96,6 +100,64 @@ export class RepositorioUsuariosPostgres implements RepositorioUsuarios {
       .insert(tokensContrasena)
       .values({ usuarioId, tokenHash, expiraEn, tipo: "activacion" });
   }
+
+  async actualizarPermisos(
+    usuarioId: string,
+    tablaIds: string[],
+    universoIds: string[],
+  ) {
+    const usuario = (
+      await this.db
+        .select({ id: usuarios.id })
+        .from(usuarios)
+        .where(eq(usuarios.id, usuarioId))
+        .limit(1)
+    )[0];
+    if (!usuario) throw new Error("Usuario no encontrado");
+
+    const tablasValidas = tablaIds.length
+      ? await this.db
+          .select({ id: tablasCatalogo.id })
+          .from(tablasCatalogo)
+          .where(
+            and(
+              inArray(tablasCatalogo.id, tablaIds),
+              eq(tablasCatalogo.publicada, true),
+            ),
+          )
+      : [];
+    if (tablasValidas.length !== tablaIds.length)
+      throw new Error("Una o más tablas no están publicadas");
+
+    const universosValidos = universoIds.length
+      ? await this.db
+          .select({ id: universos.id })
+          .from(universos)
+          .where(
+            and(inArray(universos.id, universoIds), eq(universos.activo, true)),
+          )
+      : [];
+    if (universosValidos.length !== universoIds.length)
+      throw new Error("Uno o más universos no están activos");
+
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(permisosUsuarioTablas)
+        .where(eq(permisosUsuarioTablas.usuarioId, usuarioId));
+      await tx
+        .delete(permisosUsuarioUniversos)
+        .where(eq(permisosUsuarioUniversos.usuarioId, usuarioId));
+      if (tablaIds.length)
+        await tx
+          .insert(permisosUsuarioTablas)
+          .values(tablaIds.map((tablaId) => ({ usuarioId, tablaId })));
+      if (universoIds.length)
+        await tx
+          .insert(permisosUsuarioUniversos)
+          .values(universoIds.map((universoId) => ({ usuarioId, universoId })));
+    });
+  }
+
   async crearAdministrador(entrada: {
     nombre: string;
     correo: string;

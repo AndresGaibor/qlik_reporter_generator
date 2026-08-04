@@ -39,7 +39,9 @@ describe("metadata selectiva de BigQuery", () => {
 });
 
 test("agrupa identificadores por proyecto y dataset sin colisionar tablas homónimas", async () => {
-  const { agruparIdentificadoresPorDataset } = await import("./cliente-bigquery-metadatos");
+  const { agruparIdentificadoresPorDataset } = await import(
+    "./cliente-bigquery-metadatos"
+  );
   expect(
     agruparIdentificadoresPorDataset([
       "p.ventas.movimientos",
@@ -55,7 +57,9 @@ test("agrupa identificadores por proyecto y dataset sin colisionar tablas homón
 });
 
 test("lista tablas de todos los datasets activos", async () => {
-  const { ClienteBigQueryMetadatos } = await import("./cliente-bigquery-metadatos");
+  const { ClienteBigQueryMetadatos } = await import(
+    "./cliente-bigquery-metadatos"
+  );
   const datasetsConsultados: string[] = [];
   const cliente = new ClienteBigQueryMetadatos(
     {
@@ -70,9 +74,36 @@ test("lista tablas de todos los datasets activos", async () => {
     { descifrar: () => "{}" } as never,
     {
       listar: async () => [
-        { id: crypto.randomUUID(), proyectoId: "p", dataset: "ventas", nombreVisible: "Ventas", ubicacion: "US", activo: true, predeterminado: true, ultimaValidacion: null },
-        { id: crypto.randomUUID(), proyectoId: "p", dataset: "inventario", nombreVisible: "Inventario", ubicacion: "US", activo: true, predeterminado: false, ultimaValidacion: null },
-        { id: crypto.randomUUID(), proyectoId: "p", dataset: "oculto", nombreVisible: "Oculto", ubicacion: "US", activo: false, predeterminado: false, ultimaValidacion: null },
+        {
+          id: crypto.randomUUID(),
+          proyectoId: "p",
+          dataset: "ventas",
+          nombreVisible: "Ventas",
+          ubicacion: "US",
+          activo: true,
+          predeterminado: true,
+          ultimaValidacion: null,
+        },
+        {
+          id: crypto.randomUUID(),
+          proyectoId: "p",
+          dataset: "inventario",
+          nombreVisible: "Inventario",
+          ubicacion: "US",
+          activo: true,
+          predeterminado: false,
+          ultimaValidacion: null,
+        },
+        {
+          id: crypto.randomUUID(),
+          proyectoId: "p",
+          dataset: "oculto",
+          nombreVisible: "Oculto",
+          ubicacion: "US",
+          activo: false,
+          predeterminado: false,
+          ultimaValidacion: null,
+        },
       ],
     },
     () => ({

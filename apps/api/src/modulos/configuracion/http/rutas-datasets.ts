@@ -43,9 +43,7 @@ export function crearRutasDatasets(
   rutas.post("/", async (c) =>
     responderExito(
       c,
-      await servicio.crear(
-        esquemaCrearDatasetDatos.parse(await c.req.json()),
-      ),
+      await servicio.crear(esquemaCrearDatasetDatos.parse(await c.req.json())),
       201,
     ),
   );

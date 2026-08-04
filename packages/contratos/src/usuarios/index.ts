@@ -23,3 +23,11 @@ export const esquemaUsuarioResumen = z.object({
   limiteDolaresDiarios: z.number().nonnegative().nullable(),
 });
 export type UsuarioResumen = z.infer<typeof esquemaUsuarioResumen>;
+
+export const esquemaActualizarPermisosUsuario = z.object({
+  tablaIds: z.array(z.string().uuid()),
+  universoIds: z.array(z.string().uuid()),
+});
+export type ActualizarPermisosUsuario = z.infer<
+  typeof esquemaActualizarPermisosUsuario
+>;

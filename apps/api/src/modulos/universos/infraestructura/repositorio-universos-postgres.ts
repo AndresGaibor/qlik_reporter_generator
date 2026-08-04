@@ -6,6 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { ConexionDb } from "../../../plataforma/persistencia/conexion";
 import {
   columnasCatalogo,
+  datasetsDatos,
   permisosUsuarioUniversos,
   tablasCatalogo,
   universoColumnas,
@@ -13,9 +14,77 @@ import {
   universos,
 } from "../../../plataforma/persistencia/esquema";
 import { calcularUniverso } from "../dominio/calculador-universo";
+import { validarCompatibilidadUniverso } from "../dominio/validador-compatibilidad";
 export class RepositorioUniversosPostgres {
   constructor(private readonly db: ConexionDb) {}
+
+  async validarCompatibilidad(tablaIds: string[]) {
+    const filas = await this.db
+      .select({
+        id: tablasCatalogo.id,
+        alias: tablasCatalogo.alias,
+        campoFecha: tablasCatalogo.campoFecha,
+        ubicacion: datasetsDatos.ubicacion,
+        nombre: columnasCatalogo.nombre,
+        tipo: columnasCatalogo.tipo,
+        modo: columnasCatalogo.modo,
+      })
+      .from(tablasCatalogo)
+      .innerJoin(
+        columnasCatalogo,
+        eq(columnasCatalogo.tablaId, tablasCatalogo.id),
+      )
+      .leftJoin(
+        datasetsDatos,
+        eq(datasetsDatos.id, tablasCatalogo.datasetDatosId),
+      )
+      .where(
+        and(
+          inArray(tablasCatalogo.id, tablaIds),
+          eq(tablasCatalogo.publicada, true),
+        ),
+      );
+    const porTabla = new Map<
+      string,
+      {
+        id: string;
+        alias: string;
+        campoFecha: string | null;
+        ubicacion: string | null;
+        columnas: Array<{ nombre: string; tipo: string; modo: string }>;
+      }
+    >();
+    for (const fila of filas) {
+      const tabla = porTabla.get(fila.id) ?? {
+        id: fila.id,
+        alias: fila.alias,
+        campoFecha: fila.campoFecha,
+        ubicacion: fila.ubicacion,
+        columnas: [],
+      };
+      tabla.columnas.push({
+        nombre: fila.nombre,
+        tipo: fila.tipo,
+        modo: fila.modo,
+      });
+      porTabla.set(fila.id, tabla);
+    }
+    const seleccionadas: Parameters<typeof validarCompatibilidadUniverso>[0] =
+      [];
+    for (const id of tablaIds) {
+      const tabla = porTabla.get(id);
+      if (!tabla) throw new Error("Todas las fuentes deben estar publicadas");
+      seleccionadas.push(tabla);
+    }
+    return validarCompatibilidadUniverso(seleccionadas);
+  }
+
   async guardar(entrada: GuardarUniversoEntrada) {
+    const compatibilidad = await this.validarCompatibilidad(entrada.tablaIds);
+    if (!compatibilidad.compatible)
+      throw new Error(
+        compatibilidad.errores[0]?.mensaje ?? "Las fuentes no son compatibles",
+      );
     return this.db.transaction(async (tx) => {
       const [universo] = await tx
         .insert(universos)
@@ -74,6 +143,7 @@ export class RepositorioUniversosPostgres {
       return universo;
     });
   }
+
   async listar() {
     return this.db.select().from(universos);
   }

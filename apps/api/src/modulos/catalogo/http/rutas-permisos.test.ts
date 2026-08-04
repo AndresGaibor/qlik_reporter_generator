@@ -47,7 +47,13 @@ test("admin lista orígenes y sincroniza solo las tablas seleccionadas", async (
   const rutas = crearRutasCatalogo(
     {
       listarTablasOrigen: async () => [
-        { identificador: "p.d.ventas", proyectoId: "p", dataset: "d", datasetNombre: "Datos", tabla: "ventas" },
+        {
+          identificador: "p.d.ventas",
+          proyectoId: "p",
+          dataset: "d",
+          datasetNombre: "Datos",
+          tabla: "ventas",
+        },
       ],
       sincronizar: async (seleccionados) => {
         identificadores = seleccionados;

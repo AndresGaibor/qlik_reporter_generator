@@ -113,11 +113,7 @@ SELECT
 }
 
 function bigintDesdeBigQuery(valor: unknown): bigint {
-  if (
-    typeof valor === "object" &&
-    valor !== null &&
-    "value" in valor
-  ) {
+  if (typeof valor === "object" && valor !== null && "value" in valor) {
     return BigInt(String((valor as { value: unknown }).value));
   }
   return BigInt(String(valor ?? "0"));
@@ -136,9 +132,7 @@ export function mapearArchivosExportados(entrada: {
   maximoFilasPorArchivo: number;
   expiraEn: Date;
 }): ArchivoExportado[] {
-  const maximo = validarMaximoFilasPorArchivo(
-    entrada.maximoFilasPorArchivo,
-  );
+  const maximo = validarMaximoFilasPorArchivo(entrada.maximoFilasPorArchivo);
   const ordenados = [...entrada.objetos].sort((a, b) =>
     a.nombre.localeCompare(b.nombre),
   );

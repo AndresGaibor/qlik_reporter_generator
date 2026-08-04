@@ -68,7 +68,13 @@ function montar(elemento: React.ReactNode) {
 test("catálogo vacío explica cómo comenzar y ofrece sincronización", () => {
   datosPorConsulta.set("catalogo-admin", []);
   datosPorConsulta.set("catalogo-origenes", [
-    { identificador: "p.d.ventas", tabla: "ventas" },
+    {
+      identificador: "p.d.ventas",
+      proyectoId: "p",
+      dataset: "d",
+      datasetNombre: "Datos",
+      tabla: "ventas",
+    },
   ]);
   const vista = montar(<PaginaCatalogo />);
   expect(vista.querySelector("[data-estado-vacio]")).not.toBeNull();
@@ -160,8 +166,20 @@ test("catálogo orienta cuando BigQuery no devuelve tablas", () => {
 test("catálogo permite buscar y seleccionar tablas visibles", () => {
   datosPorConsulta.set("catalogo-admin", []);
   datosPorConsulta.set("catalogo-origenes", [
-    { identificador: "p.d.ventas", tabla: "ventas" },
-    { identificador: "p.d.clientes", tabla: "clientes" },
+    {
+      identificador: "p.d.ventas",
+      proyectoId: "p",
+      dataset: "d",
+      datasetNombre: "Datos",
+      tabla: "ventas",
+    },
+    {
+      identificador: "p.d.clientes",
+      proyectoId: "p",
+      dataset: "d",
+      datasetNombre: "Datos",
+      tabla: "clientes",
+    },
   ]);
   const vista = montar(<PaginaCatalogo />);
   const seleccionar = [...vista.querySelectorAll("button")].find((boton) =>

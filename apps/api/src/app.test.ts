@@ -71,6 +71,7 @@ describe("aplicación de reportes", () => {
         editar: async () => {
           throw new Error("Usuario no encontrado");
         },
+        actualizarPermisos: async () => undefined,
       },
     });
     const respuesta = await app.request("/api/salud");
@@ -112,6 +113,11 @@ describe("aplicación de reportes", () => {
             },
           ];
         },
+        validarCompatibilidad: async () => ({
+          compatible: true,
+          camposComunes: [],
+          errores: [],
+        }),
       },
     });
 
@@ -170,6 +176,7 @@ describe("aplicación de reportes", () => {
         listar: async () => [],
         crear: async (e) => ({ id: crypto.randomUUID(), ...e, activo: true }),
         editar: async () => null as never,
+        actualizarPermisos: async () => undefined,
       },
     });
     const respuesta = await app.request("/api/setup/estado");

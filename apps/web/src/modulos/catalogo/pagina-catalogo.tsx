@@ -33,7 +33,9 @@ export function PaginaCatalogo() {
   const [datasetOrigen, setDatasetOrigen] = useState("todos");
   const [datasetCatalogo, setDatasetCatalogo] = useState("todos");
   const [seleccionadas, setSeleccionadas] = useState<string[]>([]);
-  const [avisoSeleccionParcial, setAvisoSeleccionParcial] = useState<string | null>(null);
+  const [avisoSeleccionParcial, setAvisoSeleccionParcial] = useState<
+    string | null
+  >(null);
   const [estado, setEstado] = useState<"todas" | "publicadas" | "pendientes">(
     "todas",
   );
@@ -218,7 +220,7 @@ export function PaginaCatalogo() {
                   etiqueta="Buscar tablas en BigQuery"
                   value={busquedaOrigen}
                   onChange={(evento) => setBusquedaOrigen(evento.target.value)}
-                  placeholder="Buscar por nombre"
+                  placeholder="Buscar en BigQuery"
                   ayuda="Filtra por nombre de tabla o identificador completo."
                 />
                 <Selector

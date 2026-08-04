@@ -2,12 +2,24 @@ import { useNotificaciones } from "@/compartido/componentes/feedback/notificacio
 import { Campo } from "@/compartido/componentes/formulario/campos";
 import { BadgeEstado } from "@/compartido/componentes/ui/badge-estado";
 import { Button } from "@/compartido/componentes/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/compartido/componentes/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/compartido/componentes/ui/card";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
-import type { ActualizarDatasetDatos, DatasetDatos } from "@reportes/contratos/configuracion";
+import type {
+  ActualizarDatasetDatos,
+  DatasetDatos,
+} from "@reportes/contratos/configuracion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { actualizarDatasetDatos, crearDatasetDatos, listarDatasetsDatos } from "./api";
+import {
+  actualizarDatasetDatos,
+  crearDatasetDatos,
+  listarDatasetsDatos,
+} from "./api";
 
 export function ListaDatasets({
   datasets,
@@ -40,12 +52,16 @@ export function ListaDatasets({
           {datasets.map((dataset) => (
             <tr key={dataset.id}>
               <td className="px-4 py-4">
-                <p className="font-semibold text-ink-900">{dataset.nombreVisible}</p>
+                <p className="font-semibold text-ink-900">
+                  {dataset.nombreVisible}
+                </p>
                 <p className="mt-1 font-mono text-xs text-ink-500">
                   {dataset.proyectoId} · {dataset.dataset}
                 </p>
               </td>
-              <td className="px-4 py-4 text-ink-700">{dataset.ubicacion ?? "Sin determinar"}</td>
+              <td className="px-4 py-4 text-ink-700">
+                {dataset.ubicacion ?? "Sin determinar"}
+              </td>
               <td className="px-4 py-4">
                 <div className="flex flex-wrap gap-2">
                   <BadgeEstado
@@ -65,7 +81,9 @@ export function ListaDatasets({
                       size="sm"
                       variant="outline"
                       disabled={guardando}
-                      onClick={() => onActualizar(dataset.id, { predeterminado: true })}
+                      onClick={() =>
+                        onActualizar(dataset.id, { predeterminado: true })
+                      }
                     >
                       Usar por defecto
                     </Button>
@@ -76,7 +94,9 @@ export function ListaDatasets({
                       size="sm"
                       variant="ghost"
                       disabled={guardando}
-                      onClick={() => onActualizar(dataset.id, { activo: !dataset.activo })}
+                      onClick={() =>
+                        onActualizar(dataset.id, { activo: !dataset.activo })
+                      }
                     >
                       {dataset.activo ? "Desactivar" : "Activar"}
                     </Button>
@@ -98,8 +118,12 @@ export function SeccionDatasets() {
   const [proyectoId, setProyectoId] = useState("");
   const [dataset, setDataset] = useState("");
   const [nombreVisible, setNombreVisible] = useState("");
-  const consulta = useQuery({ queryKey: ["datasets-datos"], queryFn: listarDatasetsDatos });
-  const refrescar = () => cliente.invalidateQueries({ queryKey: ["datasets-datos"] });
+  const consulta = useQuery({
+    queryKey: ["datasets-datos"],
+    queryFn: listarDatasetsDatos,
+  });
+  const refrescar = () =>
+    cliente.invalidateQueries({ queryKey: ["datasets-datos"] });
   const crear = useMutation({
     mutationFn: crearDatasetDatos,
     onSuccess: async () => {
@@ -113,7 +137,10 @@ export function SeccionDatasets() {
     onError: (error: Error) => avisos.mostrarError(error.message),
   });
   const actualizar = useMutation({
-    mutationFn: ({ id, entrada }: { id: string; entrada: ActualizarDatasetDatos }) =>
+    mutationFn: ({
+      id,
+      entrada,
+    }: { id: string; entrada: ActualizarDatasetDatos }) =>
       actualizarDatasetDatos(id, entrada),
     onSuccess: async () => {
       avisos.mostrarExito("Fuente de datos actualizada.");
@@ -132,10 +159,15 @@ export function SeccionDatasets() {
           <div>
             <CardTitle>Fuentes de datos</CardTitle>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-500">
-              Habilita los datasets que podrán incorporarse al catálogo. Añadir uno no modifica ni elimina los anteriores.
+              Habilita los datasets que podrán incorporarse al catálogo. Añadir
+              uno no modifica ni elimina los anteriores.
             </p>
           </div>
-          <Button type="button" variant="outline" onClick={() => setMostrandoFormulario((actual) => !actual)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMostrandoFormulario((actual) => !actual)}
+          >
             {mostrandoFormulario ? "Cancelar" : "Añadir dataset"}
           </Button>
         </div>
@@ -149,9 +181,24 @@ export function SeccionDatasets() {
               crear.mutate({ proyectoId, dataset, nombreVisible });
             }}
           >
-            <Campo etiqueta="Proyecto de Google Cloud" value={proyectoId} onChange={(evento) => setProyectoId(evento.target.value)} required />
-            <Campo etiqueta="Dataset" value={dataset} onChange={(evento) => setDataset(evento.target.value)} required />
-            <Campo etiqueta="Nombre visible" value={nombreVisible} onChange={(evento) => setNombreVisible(evento.target.value)} required />
+            <Campo
+              etiqueta="Proyecto de Google Cloud"
+              value={proyectoId}
+              onChange={(evento) => setProyectoId(evento.target.value)}
+              required
+            />
+            <Campo
+              etiqueta="Dataset"
+              value={dataset}
+              onChange={(evento) => setDataset(evento.target.value)}
+              required
+            />
+            <Campo
+              etiqueta="Nombre visible"
+              value={nombreVisible}
+              onChange={(evento) => setNombreVisible(evento.target.value)}
+              required
+            />
             <div className="md:col-span-3 flex justify-end">
               <Button disabled={crear.isPending}>
                 {crear.isPending ? "Validando acceso…" : "Validar y añadir"}
@@ -162,7 +209,9 @@ export function SeccionDatasets() {
         {consulta.isLoading ? (
           <EstadoCarga compacto mensaje="Cargando fuentes de datos…" />
         ) : consulta.isError ? (
-          <p className="text-sm text-red-700">{(consulta.error as Error).message}</p>
+          <p className="text-sm text-red-700">
+            {(consulta.error as Error).message}
+          </p>
         ) : (
           <ListaDatasets
             datasets={consulta.data ?? []}

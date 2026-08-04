@@ -20,7 +20,13 @@ describe("ServicioDatasets", () => {
       {
         listar: async () => guardados,
         crear: async (entrada) => {
-          const creado = { ...entrada, id: "22222222-2222-4222-8222-222222222222", activo: true, predeterminado: false, ultimaValidacion: new Date().toISOString() };
+          const creado = {
+            ...entrada,
+            id: "22222222-2222-4222-8222-222222222222",
+            activo: true,
+            predeterminado: false,
+            ultimaValidacion: new Date().toISOString(),
+          };
           guardados.push(creado);
           return creado;
         },
@@ -29,10 +35,17 @@ describe("ServicioDatasets", () => {
       { validar: async () => ({ ubicacion: "US" }) },
     );
 
-    const creado = await servicio.crear({ proyectoId: "proyecto-demo", dataset: "inventario", nombreVisible: "Inventario" });
+    const creado = await servicio.crear({
+      proyectoId: "proyecto-demo",
+      dataset: "inventario",
+      nombreVisible: "Inventario",
+    });
     expect(creado.dataset).toBe("inventario");
     expect(creado.predeterminado).toBe(false);
-    expect(guardados.map((item) => item.dataset)).toEqual(["ventas", "inventario"]);
+    expect(guardados.map((item) => item.dataset)).toEqual([
+      "ventas",
+      "inventario",
+    ]);
   });
 
   test("impide registrar dos veces el mismo proyecto y dataset", async () => {
@@ -44,7 +57,13 @@ describe("ServicioDatasets", () => {
       },
       { validar: async () => ({ ubicacion: "US" }) },
     );
-    await expect(servicio.crear({ proyectoId: "proyecto-demo", dataset: "ventas", nombreVisible: "Ventas duplicadas" })).rejects.toThrow("ya está registrado");
+    await expect(
+      servicio.crear({
+        proyectoId: "proyecto-demo",
+        dataset: "ventas",
+        nombreVisible: "Ventas duplicadas",
+      }),
+    ).rejects.toThrow("ya está registrado");
   });
 
   test("no permite desactivar el dataset predeterminado", async () => {
@@ -56,6 +75,8 @@ describe("ServicioDatasets", () => {
       },
       { validar: async () => ({ ubicacion: "US" }) },
     );
-    await expect(servicio.actualizar(datasetBase.id, { activo: false })).rejects.toThrow("predeterminado");
+    await expect(
+      servicio.actualizar(datasetBase.id, { activo: false }),
+    ).rejects.toThrow("predeterminado");
   });
 });

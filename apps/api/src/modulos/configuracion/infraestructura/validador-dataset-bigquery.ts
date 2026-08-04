@@ -1,7 +1,7 @@
 import { BigQuery } from "@google-cloud/bigquery";
 import type { ServicioCifrado } from "../../../plataforma/seguridad/servicio-cifrado";
-import type { ValidadorDataset } from "../aplicacion/servicio-datasets";
 import type { RepositorioConfiguracion } from "../aplicacion/servicio-configuracion";
+import type { ValidadorDataset } from "../aplicacion/servicio-datasets";
 
 export class ValidadorDatasetBigQuery implements ValidadorDataset {
   constructor(
@@ -27,7 +27,8 @@ export class ValidadorDatasetBigQuery implements ValidadorDataset {
     const consulta = cliente.dataset(entrada.dataset).getMetadata();
     const timeout = new Promise<never>((_, reject) =>
       setTimeout(
-        () => reject(new Error("Tiempo de espera agotado al validar el dataset")),
+        () =>
+          reject(new Error("Tiempo de espera agotado al validar el dataset")),
         7000,
       ),
     );

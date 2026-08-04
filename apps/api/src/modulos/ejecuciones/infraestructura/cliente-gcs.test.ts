@@ -1,8 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  construirObjetoReporte,
-  resolverDestinoGcs,
-} from "./cliente-gcs";
+import { construirObjetoReporte, resolverDestinoGcs } from "./cliente-gcs";
 
 describe("destino GCS de ejecuciones", () => {
   test("resuelve bucket y prefijo de reportes", () => {
@@ -22,12 +19,10 @@ describe("destino GCS de ejecuciones", () => {
   });
 
   test("construye el objeto bajo la ejecución", () => {
-    const destino = resolverDestinoGcs(
-      "gs://bkt_dwh/POCs/TalendDescargados/",
-    );
+    const destino = resolverDestinoGcs("gs://bkt_dwh/POCs/TalendDescargados/");
 
-    expect(
-      construirObjetoReporte(destino, "e1", "parte-001.csv"),
-    ).toBe("POCs/TalendDescargados/reportes/e1/parte-001.csv");
+    expect(construirObjetoReporte(destino, "e1", "parte-001.csv")).toBe(
+      "POCs/TalendDescargados/reportes/e1/parte-001.csv",
+    );
   });
 });

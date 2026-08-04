@@ -19,17 +19,14 @@ import type { Rol } from "@reportes/contratos/autenticacion-local";
 import type { UsuarioResumen } from "@reportes/contratos/usuarios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { listarCatalogoAdmin, obtenerTablasAsignadas } from "../catalogo/api";
+import { listarUniversos, obtenerUniversosAsignados } from "../universos/api";
 import {
-  asignarTablas,
-  listarCatalogoAdmin,
-  obtenerTablasAsignadas,
-} from "../catalogo/api";
-import {
-  asignarUniversos,
-  listarUniversos,
-  obtenerUniversosAsignados,
-} from "../universos/api";
-import { crearUsuario, editarUsuario, listarUsuarios } from "./api";
+  actualizarPermisosUsuario,
+  crearUsuario,
+  editarUsuario,
+  listarUsuarios,
+} from "./api";
 import { type PermisosUsuario, alternarPermiso } from "./permisos-usuario";
 
 const permisosVacios: PermisosUsuario = { tablaIds: [], universoIds: [] };
@@ -157,10 +154,7 @@ export function PaginaUsuarios() {
   const guardarPermisos = useMutation({
     mutationFn: async () => {
       if (!usuarioSeleccionadoId) throw new Error("Selecciona un usuario");
-      await Promise.all([
-        asignarTablas(usuarioSeleccionadoId, permisos.tablaIds),
-        asignarUniversos(usuarioSeleccionadoId, permisos.universoIds),
-      ]);
+      await actualizarPermisosUsuario(usuarioSeleccionadoId, permisos);
     },
     onSuccess: async () => {
       setPermisosOriginales(permisos);

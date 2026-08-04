@@ -3,8 +3,16 @@ import { esquemaCrearDatasetDatos, esquemaDatasetDatos } from "./index";
 
 describe("datasets de datos", () => {
   test("acepta dos datasets del mismo proyecto con nombres visibles distintos", () => {
-    const a = esquemaCrearDatasetDatos.parse({ proyectoId: "proyecto-demo", dataset: "ventas", nombreVisible: "Ventas" });
-    const b = esquemaCrearDatasetDatos.parse({ proyectoId: "proyecto-demo", dataset: "inventario", nombreVisible: "Inventario" });
+    const a = esquemaCrearDatasetDatos.parse({
+      proyectoId: "proyecto-demo",
+      dataset: "ventas",
+      nombreVisible: "Ventas",
+    });
+    const b = esquemaCrearDatasetDatos.parse({
+      proyectoId: "proyecto-demo",
+      dataset: "inventario",
+      nombreVisible: "Inventario",
+    });
     expect(a.dataset).toBe("ventas");
     expect(b.dataset).toBe("inventario");
   });

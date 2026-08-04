@@ -4,9 +4,9 @@ import type {
   ActualizarDatasetDatos,
   ActualizarLimitesConfiguracion,
   ConfiguracionAdministrativa,
+  ConfiguracionInicialEntrada,
   CrearDatasetDatos,
   DatasetDatos,
-  ConfiguracionInicialEntrada,
   EstadoConfiguracion,
   ResultadoValidacionConfiguracion,
 } from "@reportes/contratos/configuracion";

@@ -20,19 +20,55 @@ describe("rutas administrativas de datasets", () => {
         listar: async () => [],
         crear: async (entrada) => {
           creados.push(entrada);
-          return { id: "22222222-2222-4222-8222-222222222222", ...entrada, ubicacion: "US", activo: true, predeterminado: false, ultimaValidacion: null };
+          return {
+            id: "22222222-2222-4222-8222-222222222222",
+            ...entrada,
+            ubicacion: "US",
+            activo: true,
+            predeterminado: false,
+            ultimaValidacion: null,
+          };
         },
         actualizar: async (id, entrada) => {
           actualizados.push([id, entrada]);
-          return { id, proyectoId: "p", dataset: "d", nombreVisible: entrada.nombreVisible ?? "Datos", ubicacion: "US", activo: entrada.activo ?? true, predeterminado: entrada.predeterminado ?? false, ultimaValidacion: null };
+          return {
+            id,
+            proyectoId: "p",
+            dataset: "d",
+            nombreVisible: entrada.nombreVisible ?? "Datos",
+            ubicacion: "US",
+            activo: entrada.activo ?? true,
+            predeterminado: entrada.predeterminado ?? false,
+            ultimaValidacion: null,
+          };
         },
       },
       async () => sesionAdmin,
     );
 
     expect((await rutas.request("/")).status).toBe(200);
-    expect((await rutas.request("/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ proyectoId: "p", dataset: "inventario", nombreVisible: "Inventario" }) })).status).toBe(201);
-    expect((await rutas.request("/22222222-2222-4222-8222-222222222222", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ activo: false }) })).status).toBe(200);
+    expect(
+      (
+        await rutas.request("/", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            proyectoId: "p",
+            dataset: "inventario",
+            nombreVisible: "Inventario",
+          }),
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await rutas.request("/22222222-2222-4222-8222-222222222222", {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ activo: false }),
+        })
+      ).status,
+    ).toBe(200);
     expect(creados).toHaveLength(1);
     expect(actualizados).toHaveLength(1);
   });

@@ -24,6 +24,11 @@ test("universos devuelve los permisos actuales del usuario", async () => {
         return [universoId];
       },
       listarVisibles: async () => [],
+      validarCompatibilidad: async () => ({
+        compatible: true,
+        camposComunes: [],
+        errores: [],
+      }),
     },
     async () => sesionAdmin,
   );

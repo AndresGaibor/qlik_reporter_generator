@@ -32,10 +32,7 @@ export function construirObjetoReporte(
   return unirSegmentos(destino.prefijoReportes, ejecucionId, nombre);
 }
 
-export function construirUriGcs(
-  destino: DestinoGcs,
-  objeto: string,
-): string {
+export function construirUriGcs(destino: DestinoGcs, objeto: string): string {
   return `gs://${destino.bucketNombre}/${objeto}`;
 }
 

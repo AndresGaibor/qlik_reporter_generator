@@ -28,9 +28,9 @@ interface TablaBigQuery {
 
 interface ClienteBigQueryMinimo {
   dataset(nombre: string): {
-    getTables(
-      opciones?: { autoPaginate?: boolean },
-    ): Promise<[TablaBigQuery[], ...unknown[]]>;
+    getTables(opciones?: { autoPaginate?: boolean }): Promise<
+      [TablaBigQuery[], ...unknown[]]
+    >;
   };
 }
 
@@ -185,7 +185,9 @@ export class ClienteBigQueryMetadatos implements PuertoMetadataBigQuery {
     )) {
       const fuente = porClave.get(clave);
       if (!fuente)
-        throw new Error(`El dataset ${clave} no está habilitado en la plataforma`);
+        throw new Error(
+          `El dataset ${clave} no está habilitado en la plataforma`,
+        );
       const cliente = this.fabrica(fuente.proyectoId, credenciales);
       const [tablas] = await cliente.dataset(fuente.dataset).getTables({
         autoPaginate: true,
