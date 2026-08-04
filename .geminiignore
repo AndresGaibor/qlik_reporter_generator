@@ -1,0 +1,22 @@
+# Fuente canónica para exclusión de agentes
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.db
+*.sql.gz
+
+.git/
+.worktrees/
+node_modules/
+dist/
+coverage/
+descargas/
+.superpowers/
+apps/api/drizzle/meta/
+apps/api/local.db

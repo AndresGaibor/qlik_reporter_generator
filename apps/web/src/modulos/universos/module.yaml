@@ -1,0 +1,33 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "web-universos"
+name: "Universos web"
+kind: "bounded-context"
+path: "apps/web/src/modulos/universos"
+purpose: "Administra agrupaciones de tablas y asignaciones por usuario."
+owns:
+  - "pantalla de universos"
+  - "formularios de agrupación"
+doesNotOwn:
+  - "tablas físicas"
+  - "ejecuciones"
+  - "reportes guardados"
+publicEntrypoints:
+  - "apps/web/src/modulos/universos/pagina-universos.tsx"
+  - "apps/web/src/modulos/universos/api.ts"
+dependsOn:
+  - "web-compartido"
+  - "contratos-universos"
+  - "contratos-catalogo"
+consumers:
+  - "web-app"
+contracts:
+  - "@reportes/contratos/universos"
+  - "@reportes/contratos/catalogo"
+routes:
+  - "/universos"
+tests:
+  - "apps/web/src/modulos/universos/**/*.test.{ts,tsx}"
+instructions: "apps/web/AGENTS.md"

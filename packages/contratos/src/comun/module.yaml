@@ -1,0 +1,35 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "contratos-comun"
+name: "Contratos comunes"
+kind: "contracts"
+path: "packages/contratos/src/comun"
+purpose: "Define la envoltura uniforme de respuestas API."
+owns:
+  - "schemas Zod"
+  - "tipos públicos"
+  - "payloads HTTP"
+doesNotOwn:
+  - "reglas de negocio"
+  - "persistencia"
+  - "componentes UI"
+publicEntrypoints:
+  - "packages/contratos/src/comun/index.ts"
+dependsOn: []
+consumers:
+  - "contratos-autenticacion-local"
+  - "contratos-catalogo"
+  - "contratos-configuracion"
+  - "contratos-ejecuciones"
+  - "contratos-reportes"
+  - "contratos-universos"
+  - "contratos-usuarios"
+  - "web-compartido"
+contracts:
+  - "@reportes/contratos/comun"
+routes: []
+tests:
+  - "packages/contratos/src/comun/**/*.test.ts"
+instructions: "packages/contratos/AGENTS.md"

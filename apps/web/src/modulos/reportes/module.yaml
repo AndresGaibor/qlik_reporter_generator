@@ -1,0 +1,42 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "web-reportes"
+name: "Reportes web"
+kind: "bounded-context"
+path: "apps/web/src/modulos/reportes"
+purpose: "Crea, lista y muestra definiciones de reporte sobre orígenes autorizados."
+owns:
+  - "formulario de reporte"
+  - "listado"
+  - "detalle"
+  - "resolución visual de origen"
+doesNotOwn:
+  - "ejecución BigQuery"
+  - "presupuesto"
+  - "descarga de CSV"
+publicEntrypoints:
+  - "apps/web/src/modulos/reportes/pagina-reportes.tsx"
+  - "apps/web/src/modulos/reportes/pagina-nuevo-reporte.tsx"
+  - "apps/web/src/modulos/reportes/pagina-detalle-reporte.tsx"
+  - "apps/web/src/modulos/reportes/api.ts"
+dependsOn:
+  - "web-compartido"
+  - "contratos-reportes"
+  - "contratos-catalogo"
+  - "contratos-universos"
+  - "web-ejecuciones"
+consumers:
+  - "web-app"
+contracts:
+  - "@reportes/contratos/reportes"
+  - "@reportes/contratos/catalogo"
+  - "@reportes/contratos/universos"
+routes:
+  - "/reportes"
+  - "/reportes/nuevo"
+  - "/reportes/$id"
+tests:
+  - "apps/web/src/modulos/reportes/**/*.test.{ts,tsx}"
+instructions: "apps/web/AGENTS.md"

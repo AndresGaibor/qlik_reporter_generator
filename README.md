@@ -10,6 +10,25 @@ Aplicación web para definir, ejecutar y descargar reportes CSV sobre un catálo
 - **Datos:** BigQuery para consultas y Google Cloud Storage privado para resultados.
 - **Contratos:** Zod compartido en `packages/contratos`.
 
+## Navegación para agentes y desarrolladores
+
+- `AGENTS.md`: reglas globales y flujo de trabajo.
+- `PROJECT_MAP.md`: aplicaciones, módulos, dependencias y consumidores.
+- `project-map.json`: el mismo mapa en formato legible por herramientas.
+- Cada módulo posee `README.md` y `module.yaml` generados desde el catálogo canónico.
+
+```bash
+bun run project:list
+bun run project:show api-reportes
+bun run project:dependencies api-ejecuciones
+bun run project:dependents api-catalogo
+bun run doctor
+```
+
+Para cambiar relaciones o tarjetas, edita `scripts/agent/catalog.ts`, ejecuta
+`bun run agent:map` y valida con `bun run agent:check`. No edites manualmente
+los archivos marcados como generados.
+
 ## Requisitos
 
 - Bun 1.3 o posterior.

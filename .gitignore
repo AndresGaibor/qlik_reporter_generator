@@ -25,6 +25,15 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# Credenciales y artefactos sensibles
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Descargas locales generadas
+descargas/
+
 # Test
 coverage/
 

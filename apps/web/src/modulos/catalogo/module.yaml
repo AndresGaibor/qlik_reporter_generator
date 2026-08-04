@@ -1,0 +1,32 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "web-catalogo"
+name: "Catálogo web"
+kind: "bounded-context"
+path: "apps/web/src/modulos/catalogo"
+purpose: "Permite sincronizar, publicar y configurar tablas visibles."
+owns:
+  - "pantalla de catálogo"
+  - "selección de campo de fecha"
+  - "permisos directos"
+doesNotOwn:
+  - "consulta BigQuery"
+  - "credenciales"
+  - "universos"
+publicEntrypoints:
+  - "apps/web/src/modulos/catalogo/pagina-catalogo.tsx"
+  - "apps/web/src/modulos/catalogo/api.ts"
+dependsOn:
+  - "web-compartido"
+  - "contratos-catalogo"
+consumers:
+  - "web-app"
+contracts:
+  - "@reportes/contratos/catalogo"
+routes:
+  - "/catalogo"
+tests:
+  - "apps/web/src/modulos/catalogo/**/*.test.{ts,tsx}"
+instructions: "apps/web/AGENTS.md"

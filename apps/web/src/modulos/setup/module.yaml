@@ -1,0 +1,33 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "web-setup"
+name: "Setup y configuración web"
+kind: "bounded-context"
+path: "apps/web/src/modulos/setup"
+purpose: "Guía configuración inicial y edición administrativa."
+owns:
+  - "asistente setup"
+  - "formulario de configuración"
+doesNotOwn:
+  - "cifrado"
+  - "validación de credenciales Google"
+  - "persistencia"
+publicEntrypoints:
+  - "apps/web/src/modulos/setup/pagina-setup.tsx"
+  - "apps/web/src/modulos/setup/pagina-configuracion.tsx"
+  - "apps/web/src/modulos/setup/api.ts"
+dependsOn:
+  - "web-compartido"
+  - "contratos-configuracion"
+consumers:
+  - "web-app"
+contracts:
+  - "@reportes/contratos/configuracion"
+routes:
+  - "/setup"
+  - "/configuracion"
+tests:
+  - "apps/web/src/modulos/setup/**/*.test.{ts,tsx}"
+instructions: "apps/web/AGENTS.md"

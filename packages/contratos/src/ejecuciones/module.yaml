@@ -1,0 +1,30 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "contratos-ejecuciones"
+name: "Contratos de ejecuciones"
+kind: "contracts"
+path: "packages/contratos/src/ejecuciones"
+purpose: "Define estados, costos, progreso, archivos y manifiestos."
+owns:
+  - "schemas Zod"
+  - "tipos públicos"
+  - "payloads HTTP"
+doesNotOwn:
+  - "reglas de negocio"
+  - "persistencia"
+  - "componentes UI"
+publicEntrypoints:
+  - "packages/contratos/src/ejecuciones/index.ts"
+dependsOn:
+  - "contratos-comun"
+consumers:
+  - "api-ejecuciones"
+  - "web-ejecuciones"
+contracts:
+  - "@reportes/contratos/ejecuciones"
+routes: []
+tests:
+  - "packages/contratos/src/ejecuciones/**/*.test.ts"
+instructions: "packages/contratos/AGENTS.md"

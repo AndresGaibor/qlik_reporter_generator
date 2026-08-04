@@ -1,0 +1,33 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "web-usuarios"
+name: "Usuarios web"
+kind: "bounded-context"
+path: "apps/web/src/modulos/usuarios"
+purpose: "Administra usuarios, roles, límites y activación."
+owns:
+  - "pantalla de usuarios"
+  - "formularios administrativos"
+doesNotOwn:
+  - "autenticación"
+  - "persistencia"
+  - "permisos de datos"
+publicEntrypoints:
+  - "apps/web/src/modulos/usuarios/pagina-usuarios.tsx"
+  - "apps/web/src/modulos/usuarios/api.ts"
+dependsOn:
+  - "web-compartido"
+  - "contratos-usuarios"
+  - "contratos-autenticacion-local"
+consumers:
+  - "web-app"
+contracts:
+  - "@reportes/contratos/usuarios"
+  - "@reportes/contratos/autenticacion-local"
+routes:
+  - "/usuarios"
+tests:
+  - "apps/web/src/modulos/usuarios/**/*.test.{ts,tsx}"
+instructions: "apps/web/AGENTS.md"

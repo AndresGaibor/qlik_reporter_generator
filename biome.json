@@ -12,7 +12,8 @@
       "**/*.tsbuildinfo",
       "docs/toolkits/**",
       "scratch/**",
-      "preview.html"
+      "preview.html",
+      "project-map.json"
     ]
   }
 }

@@ -1,0 +1,30 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "contratos-usuarios"
+name: "Contratos de usuarios"
+kind: "contracts"
+path: "packages/contratos/src/usuarios"
+purpose: "Define usuarios, roles, límites y operaciones administrativas."
+owns:
+  - "schemas Zod"
+  - "tipos públicos"
+  - "payloads HTTP"
+doesNotOwn:
+  - "reglas de negocio"
+  - "persistencia"
+  - "componentes UI"
+publicEntrypoints:
+  - "packages/contratos/src/usuarios/index.ts"
+dependsOn:
+  - "contratos-comun"
+consumers:
+  - "api-usuarios"
+  - "web-usuarios"
+contracts:
+  - "@reportes/contratos/usuarios"
+routes: []
+tests:
+  - "packages/contratos/src/usuarios/**/*.test.ts"
+instructions: "packages/contratos/AGENTS.md"

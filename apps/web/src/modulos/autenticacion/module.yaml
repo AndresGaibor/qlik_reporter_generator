@@ -1,0 +1,33 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "web-autenticacion"
+name: "Autenticación web"
+kind: "bounded-context"
+path: "apps/web/src/modulos/autenticacion"
+purpose: "Presenta inicio de sesión y recuperación de acceso."
+owns:
+  - "formularios de acceso"
+  - "estado visual de autenticación"
+doesNotOwn:
+  - "sesiones persistidas"
+  - "roles"
+  - "usuarios"
+publicEntrypoints:
+  - "apps/web/src/modulos/autenticacion/api.ts"
+  - "apps/web/src/modulos/autenticacion/paginas.tsx"
+dependsOn:
+  - "web-compartido"
+  - "contratos-autenticacion-local"
+consumers:
+  - "web-app"
+contracts:
+  - "@reportes/contratos/autenticacion-local"
+routes:
+  - "/login"
+  - "/recuperar"
+  - "/restablecer"
+tests:
+  - "apps/web/src/modulos/autenticacion/**/*.test.{ts,tsx}"
+instructions: "apps/web/AGENTS.md"

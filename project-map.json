@@ -1,0 +1,1323 @@
+{
+  "schemaVersion": 1,
+  "repository": {
+    "name": "plataforma-reportes-bigquery",
+    "runtime": "bun",
+    "language": "typescript",
+    "architecture": "monolito modular con web, API, worker y contratos compartidos"
+  },
+  "applications": [
+    {
+      "id": "api",
+      "name": "API HTTP",
+      "path": "apps/api",
+      "kind": "backend",
+      "purpose": "Compone módulos, seguridad, persistencia y rutas Hono.",
+      "entrypoints": [
+        "apps/api/src/entradas/bun.ts",
+        "apps/api/src/entradas/node.ts"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "commands": {
+        "dev": "bun run dev:api",
+        "test": "bun test apps/api/src",
+        "typecheck": "bun run --cwd apps/api typecheck"
+      }
+    },
+    {
+      "id": "worker",
+      "name": "Worker de ejecuciones",
+      "path": "apps/api",
+      "kind": "worker",
+      "purpose": "Reclama ejecuciones, consulta BigQuery y exporta CSV privados a GCS.",
+      "entrypoints": [
+        "apps/api/src/entradas/worker.ts"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "commands": {
+        "dev": "bun run --cwd apps/api dev:worker",
+        "build": "bun run build"
+      }
+    },
+    {
+      "id": "web",
+      "name": "Aplicación web",
+      "path": "apps/web",
+      "kind": "frontend",
+      "purpose": "Interfaz React para administración, reportes, ejecuciones y descargas.",
+      "entrypoints": [
+        "apps/web/src/main.tsx",
+        "apps/web/src/app/router.tsx"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "commands": {
+        "dev": "bun run dev:web",
+        "test": "bun run --cwd apps/web test:run",
+        "typecheck": "bun run --cwd apps/web typecheck"
+      }
+    },
+    {
+      "id": "contracts",
+      "name": "Contratos compartidos",
+      "path": "packages/contratos",
+      "kind": "contracts",
+      "purpose": "Schemas Zod y tipos compartidos entre API y web.",
+      "entrypoints": [
+        "packages/contratos/src/index.ts"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "commands": {
+        "test": "bun test packages/contratos/src",
+        "typecheck": "bun run --cwd packages/contratos typecheck"
+      }
+    }
+  ],
+  "modules": [
+    {
+      "id": "api-nucleo",
+      "name": "Núcleo de aplicación",
+      "kind": "shared",
+      "path": "apps/api/src/nucleo",
+      "purpose": "Primitivas independientes de proveedor para errores, eventos, HTTP, tiempo e idempotencia.",
+      "owns": [
+        "abstracciones compartidas",
+        "errores base",
+        "puertos transversales"
+      ],
+      "doesNotOwn": [
+        "rutas de negocio",
+        "persistencia concreta",
+        "SDK de Google"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/nucleo"
+      ],
+      "dependsOn": [],
+      "contracts": [],
+      "routes": [],
+      "tests": [
+        "apps/api/src/nucleo/**/*.test.ts"
+      ],
+      "commands": {
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/nucleo/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-plataforma"
+      ]
+    },
+    {
+      "id": "api-plataforma",
+      "name": "Plataforma API",
+      "kind": "shared",
+      "path": "apps/api/src/plataforma",
+      "purpose": "Adaptadores transversales de configuración, correo, HTTP, observabilidad, persistencia y cifrado.",
+      "owns": [
+        "adaptadores técnicos",
+        "conexión PostgreSQL",
+        "seguridad HTTP"
+      ],
+      "doesNotOwn": [
+        "casos de uso funcionales",
+        "contratos de producto"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/plataforma/configuracion/entorno.ts",
+        "apps/api/src/plataforma/persistencia/conexion.ts"
+      ],
+      "dependsOn": [
+        "api-nucleo"
+      ],
+      "contracts": [],
+      "routes": [],
+      "tests": [
+        "apps/api/src/plataforma/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/plataforma",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/plataforma/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-autenticacion-local",
+        "api-configuracion",
+        "api-ejecuciones",
+        "api-usuarios"
+      ]
+    },
+    {
+      "id": "api-configuracion",
+      "name": "Configuración",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/configuracion",
+      "purpose": "Gestiona setup, credenciales cifradas, SMTP y límites globales.",
+      "owns": [
+        "configuración inicial",
+        "credenciales Google cifradas",
+        "SMTP",
+        "límites globales"
+      ],
+      "doesNotOwn": [
+        "sesiones",
+        "catálogo",
+        "ejecuciones"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/configuracion/aplicacion/servicio-configuracion.ts",
+        "apps/api/src/modulos/configuracion/http/rutas.ts"
+      ],
+      "dependsOn": [
+        "api-plataforma",
+        "api-usuarios",
+        "contratos-configuracion"
+      ],
+      "contracts": [
+        "@reportes/contratos/configuracion"
+      ],
+      "routes": [
+        "/api/setup",
+        "/api/admin/configuracion"
+      ],
+      "tests": [
+        "apps/api/src/modulos/configuracion/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/configuracion",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/configuracion/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-catalogo",
+        "api-ejecuciones"
+      ]
+    },
+    {
+      "id": "api-autenticacion-local",
+      "name": "Autenticación local",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/autenticacion-local",
+      "purpose": "Gestiona contraseñas, sesiones y recuperación de acceso.",
+      "owns": [
+        "credenciales locales",
+        "sesiones",
+        "tokens de recuperación"
+      ],
+      "doesNotOwn": [
+        "roles",
+        "permisos de catálogo",
+        "configuración SMTP"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/autenticacion-local/aplicacion/servicio-autenticacion.ts",
+        "apps/api/src/modulos/autenticacion-local/http/rutas.ts"
+      ],
+      "dependsOn": [
+        "api-plataforma",
+        "contratos-autenticacion-local"
+      ],
+      "contracts": [
+        "@reportes/contratos/autenticacion-local"
+      ],
+      "routes": [
+        "/api/auth"
+      ],
+      "tests": [
+        "apps/api/src/modulos/autenticacion-local/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/autenticacion-local",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/autenticacion-local/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": []
+    },
+    {
+      "id": "api-usuarios",
+      "name": "Usuarios",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/usuarios",
+      "purpose": "Administra usuarios, roles, límites, activación y estado.",
+      "owns": [
+        "usuarios",
+        "roles",
+        "límites por usuario",
+        "activación"
+      ],
+      "doesNotOwn": [
+        "sesiones",
+        "permisos de tablas",
+        "definiciones de reportes"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/usuarios/aplicacion/servicio-usuarios.ts",
+        "apps/api/src/modulos/usuarios/http/rutas.ts"
+      ],
+      "dependsOn": [
+        "api-plataforma",
+        "contratos-usuarios"
+      ],
+      "contracts": [
+        "@reportes/contratos/usuarios"
+      ],
+      "routes": [
+        "/api/admin/usuarios"
+      ],
+      "tests": [
+        "apps/api/src/modulos/usuarios/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/usuarios",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/usuarios/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-catalogo",
+        "api-configuracion",
+        "api-reportes",
+        "api-universos"
+      ]
+    },
+    {
+      "id": "api-catalogo",
+      "name": "Catálogo",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/catalogo",
+      "purpose": "Sincroniza metadatos BigQuery, publica tablas y asigna permisos directos.",
+      "owns": [
+        "tablas publicadas",
+        "columnas",
+        "alias",
+        "campo de fecha",
+        "permisos directos"
+      ],
+      "doesNotOwn": [
+        "credenciales Google",
+        "universos",
+        "definiciones de reportes"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/catalogo/aplicacion/servicio-catalogo.ts",
+        "apps/api/src/modulos/catalogo/http/rutas.ts"
+      ],
+      "dependsOn": [
+        "api-configuracion",
+        "api-usuarios",
+        "contratos-catalogo"
+      ],
+      "contracts": [
+        "@reportes/contratos/catalogo"
+      ],
+      "routes": [
+        "/api/catalogo",
+        "/api/admin/catalogo"
+      ],
+      "tests": [
+        "apps/api/src/modulos/catalogo/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/catalogo",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/catalogo/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-ejecuciones",
+        "api-reportes",
+        "api-universos"
+      ]
+    },
+    {
+      "id": "api-universos",
+      "name": "Universos",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/universos",
+      "purpose": "Agrupa tablas por granularidad y controla su visibilidad por usuario.",
+      "owns": [
+        "universos",
+        "asignaciones de tablas",
+        "permisos de universos"
+      ],
+      "doesNotOwn": [
+        "metadatos físicos de BigQuery",
+        "reportes",
+        "ejecuciones"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/universos/http/rutas.ts",
+        "apps/api/src/modulos/universos/infraestructura/repositorio-universos-postgres.ts"
+      ],
+      "dependsOn": [
+        "api-catalogo",
+        "api-usuarios",
+        "contratos-universos"
+      ],
+      "contracts": [
+        "@reportes/contratos/universos"
+      ],
+      "routes": [
+        "/api/universos",
+        "/api/admin/universos"
+      ],
+      "tests": [
+        "apps/api/src/modulos/universos/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/universos",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/universos/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-reportes"
+      ]
+    },
+    {
+      "id": "api-reportes",
+      "name": "Reportes",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/reportes",
+      "purpose": "Guarda definiciones seguras de reportes y resuelve orígenes visibles.",
+      "owns": [
+        "definiciones de reporte",
+        "propiedad de reportes",
+        "selección lógica de origen"
+      ],
+      "doesNotOwn": [
+        "SQL libre",
+        "presupuesto",
+        "archivos CSV",
+        "ejecución BigQuery"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/reportes/aplicacion/servicio-reportes.ts",
+        "apps/api/src/modulos/reportes/http/rutas.ts"
+      ],
+      "dependsOn": [
+        "api-catalogo",
+        "api-universos",
+        "api-usuarios",
+        "contratos-reportes"
+      ],
+      "contracts": [
+        "@reportes/contratos/reportes",
+        "@reportes/contratos/catalogo",
+        "@reportes/contratos/universos"
+      ],
+      "routes": [
+        "/api/reportes"
+      ],
+      "tests": [
+        "apps/api/src/modulos/reportes/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/reportes",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/reportes/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": [
+        "api-ejecuciones"
+      ]
+    },
+    {
+      "id": "api-ejecuciones",
+      "name": "Ejecuciones",
+      "kind": "bounded-context",
+      "path": "apps/api/src/modulos/ejecuciones",
+      "purpose": "Construye consultas autorizadas, reserva presupuesto, procesa cola y firma descargas.",
+      "owns": [
+        "ejecuciones",
+        "dry-run",
+        "presupuesto",
+        "cola",
+        "metadatos de archivos",
+        "URLs firmadas"
+      ],
+      "doesNotOwn": [
+        "definiciones de reporte",
+        "catálogo editable",
+        "contenido CSV en PostgreSQL"
+      ],
+      "publicEntrypoints": [
+        "apps/api/src/modulos/ejecuciones/aplicacion/servicio-ejecuciones.ts",
+        "apps/api/src/modulos/ejecuciones/aplicacion/procesador-ejecuciones.ts",
+        "apps/api/src/modulos/ejecuciones/http/rutas.ts"
+      ],
+      "dependsOn": [
+        "api-reportes",
+        "api-catalogo",
+        "api-configuracion",
+        "api-plataforma",
+        "contratos-ejecuciones"
+      ],
+      "contracts": [
+        "@reportes/contratos/ejecuciones"
+      ],
+      "routes": [
+        "/api/ejecuciones",
+        "/api/reportes/:id/ejecutar"
+      ],
+      "tests": [
+        "apps/api/src/modulos/ejecuciones/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test apps/api/src/modulos/ejecuciones",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/api/src/modulos/ejecuciones/README.md"
+      ],
+      "instructions": "apps/api/AGENTS.md",
+      "consumers": []
+    },
+    {
+      "id": "web-app",
+      "name": "Composición web",
+      "kind": "application",
+      "path": "apps/web/src/app",
+      "purpose": "Compone router, layout, proveedores y navegación según sesión y rol.",
+      "owns": [
+        "árbol de rutas",
+        "layout global",
+        "navegación principal"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "schemas HTTP",
+        "persistencia"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/app/router.tsx",
+        "apps/web/src/app/proveedores.tsx"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "web-autenticacion",
+        "web-setup",
+        "web-inicio",
+        "web-reportes",
+        "web-ejecuciones",
+        "web-catalogo",
+        "web-universos",
+        "web-usuarios"
+      ],
+      "contracts": [
+        "@reportes/contratos/autenticacion-local"
+      ],
+      "routes": [
+        "/",
+        "/login",
+        "/recuperar",
+        "/restablecer",
+        "/setup",
+        "/reportes",
+        "/reportes/nuevo",
+        "/reportes/$id",
+        "/descargas",
+        "/catalogo",
+        "/universos",
+        "/usuarios",
+        "/configuracion"
+      ],
+      "tests": [
+        "apps/web/src/app/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/app",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/app/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": []
+    },
+    {
+      "id": "web-compartido",
+      "name": "Web compartido",
+      "kind": "shared",
+      "path": "apps/web/src/compartido",
+      "purpose": "Cliente HTTP, componentes UI, feedback, formularios, hooks y utilidades reutilizables.",
+      "owns": [
+        "design system",
+        "cliente API",
+        "hooks genéricos",
+        "utilidades de presentación"
+      ],
+      "doesNotOwn": [
+        "pantallas funcionales",
+        "contratos de dominio",
+        "rutas"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/compartido/api/cliente.ts",
+        "apps/web/src/compartido/componentes"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/comun"
+      ],
+      "routes": [],
+      "tests": [
+        "apps/web/src/compartido/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/compartido",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/compartido/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app",
+        "web-autenticacion",
+        "web-catalogo",
+        "web-ejecuciones",
+        "web-inicio",
+        "web-reportes",
+        "web-setup",
+        "web-universos",
+        "web-usuarios"
+      ]
+    },
+    {
+      "id": "web-autenticacion",
+      "name": "Autenticación web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/autenticacion",
+      "purpose": "Presenta inicio de sesión y recuperación de acceso.",
+      "owns": [
+        "formularios de acceso",
+        "estado visual de autenticación"
+      ],
+      "doesNotOwn": [
+        "sesiones persistidas",
+        "roles",
+        "usuarios"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/autenticacion/api.ts",
+        "apps/web/src/modulos/autenticacion/paginas.tsx"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-autenticacion-local"
+      ],
+      "contracts": [
+        "@reportes/contratos/autenticacion-local"
+      ],
+      "routes": [
+        "/login",
+        "/recuperar",
+        "/restablecer"
+      ],
+      "tests": [
+        "apps/web/src/modulos/autenticacion/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/autenticacion",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/autenticacion/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-setup",
+      "name": "Setup y configuración web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/setup",
+      "purpose": "Guía configuración inicial y edición administrativa.",
+      "owns": [
+        "asistente setup",
+        "formulario de configuración"
+      ],
+      "doesNotOwn": [
+        "cifrado",
+        "validación de credenciales Google",
+        "persistencia"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/setup/pagina-setup.tsx",
+        "apps/web/src/modulos/setup/pagina-configuracion.tsx",
+        "apps/web/src/modulos/setup/api.ts"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-configuracion"
+      ],
+      "contracts": [
+        "@reportes/contratos/configuracion"
+      ],
+      "routes": [
+        "/setup",
+        "/configuracion"
+      ],
+      "tests": [
+        "apps/web/src/modulos/setup/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/setup",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/setup/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-inicio",
+      "name": "Inicio",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/inicio",
+      "purpose": "Resume accesos principales y orienta al usuario autenticado.",
+      "owns": [
+        "panel inicial"
+      ],
+      "doesNotOwn": [
+        "métricas de ejecución",
+        "catálogo",
+        "usuarios"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/inicio/pagina-inicio.tsx"
+      ],
+      "dependsOn": [
+        "web-compartido"
+      ],
+      "contracts": [],
+      "routes": [
+        "/"
+      ],
+      "tests": [
+        "apps/web/src/modulos/inicio/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/inicio",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/inicio/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-usuarios",
+      "name": "Usuarios web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/usuarios",
+      "purpose": "Administra usuarios, roles, límites y activación.",
+      "owns": [
+        "pantalla de usuarios",
+        "formularios administrativos"
+      ],
+      "doesNotOwn": [
+        "autenticación",
+        "persistencia",
+        "permisos de datos"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/usuarios/pagina-usuarios.tsx",
+        "apps/web/src/modulos/usuarios/api.ts"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-usuarios",
+        "contratos-autenticacion-local"
+      ],
+      "contracts": [
+        "@reportes/contratos/usuarios",
+        "@reportes/contratos/autenticacion-local"
+      ],
+      "routes": [
+        "/usuarios"
+      ],
+      "tests": [
+        "apps/web/src/modulos/usuarios/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/usuarios",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/usuarios/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-catalogo",
+      "name": "Catálogo web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/catalogo",
+      "purpose": "Permite sincronizar, publicar y configurar tablas visibles.",
+      "owns": [
+        "pantalla de catálogo",
+        "selección de campo de fecha",
+        "permisos directos"
+      ],
+      "doesNotOwn": [
+        "consulta BigQuery",
+        "credenciales",
+        "universos"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/catalogo/pagina-catalogo.tsx",
+        "apps/web/src/modulos/catalogo/api.ts"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-catalogo"
+      ],
+      "contracts": [
+        "@reportes/contratos/catalogo"
+      ],
+      "routes": [
+        "/catalogo"
+      ],
+      "tests": [
+        "apps/web/src/modulos/catalogo/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/catalogo",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/catalogo/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-universos",
+      "name": "Universos web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/universos",
+      "purpose": "Administra agrupaciones de tablas y asignaciones por usuario.",
+      "owns": [
+        "pantalla de universos",
+        "formularios de agrupación"
+      ],
+      "doesNotOwn": [
+        "tablas físicas",
+        "ejecuciones",
+        "reportes guardados"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/universos/pagina-universos.tsx",
+        "apps/web/src/modulos/universos/api.ts"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-universos",
+        "contratos-catalogo"
+      ],
+      "contracts": [
+        "@reportes/contratos/universos",
+        "@reportes/contratos/catalogo"
+      ],
+      "routes": [
+        "/universos"
+      ],
+      "tests": [
+        "apps/web/src/modulos/universos/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/universos",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/universos/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-reportes",
+      "name": "Reportes web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/reportes",
+      "purpose": "Crea, lista y muestra definiciones de reporte sobre orígenes autorizados.",
+      "owns": [
+        "formulario de reporte",
+        "listado",
+        "detalle",
+        "resolución visual de origen"
+      ],
+      "doesNotOwn": [
+        "ejecución BigQuery",
+        "presupuesto",
+        "descarga de CSV"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/reportes/pagina-reportes.tsx",
+        "apps/web/src/modulos/reportes/pagina-nuevo-reporte.tsx",
+        "apps/web/src/modulos/reportes/pagina-detalle-reporte.tsx",
+        "apps/web/src/modulos/reportes/api.ts"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-reportes",
+        "contratos-catalogo",
+        "contratos-universos",
+        "web-ejecuciones"
+      ],
+      "contracts": [
+        "@reportes/contratos/reportes",
+        "@reportes/contratos/catalogo",
+        "@reportes/contratos/universos"
+      ],
+      "routes": [
+        "/reportes",
+        "/reportes/nuevo",
+        "/reportes/$id"
+      ],
+      "tests": [
+        "apps/web/src/modulos/reportes/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/reportes",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/reportes/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app"
+      ]
+    },
+    {
+      "id": "web-ejecuciones",
+      "name": "Ejecuciones y descargas web",
+      "kind": "bounded-context",
+      "path": "apps/web/src/modulos/ejecuciones",
+      "purpose": "Muestra progreso y descarga partes CSV directamente desde GCS.",
+      "owns": [
+        "listado de descargas",
+        "progreso",
+        "descarga secuencial",
+        "reintento"
+      ],
+      "doesNotOwn": [
+        "firma de URLs",
+        "almacenamiento GCS",
+        "presupuesto"
+      ],
+      "publicEntrypoints": [
+        "apps/web/src/modulos/ejecuciones/pagina-descargas.tsx",
+        "apps/web/src/modulos/ejecuciones/descargador-secuencial.ts",
+        "apps/web/src/modulos/ejecuciones/api.ts"
+      ],
+      "dependsOn": [
+        "web-compartido",
+        "contratos-ejecuciones"
+      ],
+      "contracts": [
+        "@reportes/contratos/ejecuciones"
+      ],
+      "routes": [
+        "/descargas"
+      ],
+      "tests": [
+        "apps/web/src/modulos/ejecuciones/**/*.test.{ts,tsx}"
+      ],
+      "commands": {
+        "test": "bun run --cwd apps/web test:run -- src/modulos/ejecuciones",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "apps/web/src/modulos/ejecuciones/README.md"
+      ],
+      "instructions": "apps/web/AGENTS.md",
+      "consumers": [
+        "web-app",
+        "web-reportes"
+      ]
+    },
+    {
+      "id": "contratos-comun",
+      "name": "Contratos comunes",
+      "kind": "contracts",
+      "path": "packages/contratos/src/comun",
+      "purpose": "Define la envoltura uniforme de respuestas API.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/comun/index.ts"
+      ],
+      "dependsOn": [],
+      "contracts": [
+        "@reportes/contratos/comun"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/comun/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/comun",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/comun/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "contratos-autenticacion-local",
+        "contratos-catalogo",
+        "contratos-configuracion",
+        "contratos-ejecuciones",
+        "contratos-reportes",
+        "contratos-universos",
+        "contratos-usuarios",
+        "web-compartido"
+      ]
+    },
+    {
+      "id": "contratos-autenticacion-local",
+      "name": "Contratos de autenticación",
+      "kind": "contracts",
+      "path": "packages/contratos/src/autenticacion-local",
+      "purpose": "Define sesión pública y payloads de acceso local.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/autenticacion-local/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/autenticacion-local"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/autenticacion-local/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/autenticacion-local",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/autenticacion-local/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-autenticacion-local",
+        "web-autenticacion",
+        "web-usuarios"
+      ]
+    },
+    {
+      "id": "contratos-configuracion",
+      "name": "Contratos de configuración",
+      "kind": "contracts",
+      "path": "packages/contratos/src/configuracion",
+      "purpose": "Define setup, estado público y límites globales.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/configuracion/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/configuracion"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/configuracion/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/configuracion",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/configuracion/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-configuracion",
+        "web-setup"
+      ]
+    },
+    {
+      "id": "contratos-usuarios",
+      "name": "Contratos de usuarios",
+      "kind": "contracts",
+      "path": "packages/contratos/src/usuarios",
+      "purpose": "Define usuarios, roles, límites y operaciones administrativas.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/usuarios/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/usuarios"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/usuarios/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/usuarios",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/usuarios/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-usuarios",
+        "web-usuarios"
+      ]
+    },
+    {
+      "id": "contratos-catalogo",
+      "name": "Contratos de catálogo",
+      "kind": "contracts",
+      "path": "packages/contratos/src/catalogo",
+      "purpose": "Define tablas, columnas, publicación y permisos directos.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/catalogo/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/catalogo"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/catalogo/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/catalogo",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/catalogo/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-catalogo",
+        "web-catalogo",
+        "web-reportes",
+        "web-universos"
+      ]
+    },
+    {
+      "id": "contratos-universos",
+      "name": "Contratos de universos",
+      "kind": "contracts",
+      "path": "packages/contratos/src/universos",
+      "purpose": "Define agrupaciones, granularidades y visibilidad.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/universos/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/universos"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/universos/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/universos",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/universos/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-universos",
+        "web-reportes",
+        "web-universos"
+      ]
+    },
+    {
+      "id": "contratos-reportes",
+      "name": "Contratos de reportes",
+      "kind": "contracts",
+      "path": "packages/contratos/src/reportes",
+      "purpose": "Define creación, listado y detalle de definiciones seguras.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/reportes/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/reportes"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/reportes/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/reportes",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/reportes/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-reportes",
+        "web-reportes"
+      ]
+    },
+    {
+      "id": "contratos-ejecuciones",
+      "name": "Contratos de ejecuciones",
+      "kind": "contracts",
+      "path": "packages/contratos/src/ejecuciones",
+      "purpose": "Define estados, costos, progreso, archivos y manifiestos.",
+      "owns": [
+        "schemas Zod",
+        "tipos públicos",
+        "payloads HTTP"
+      ],
+      "doesNotOwn": [
+        "reglas de negocio",
+        "persistencia",
+        "componentes UI"
+      ],
+      "publicEntrypoints": [
+        "packages/contratos/src/ejecuciones/index.ts"
+      ],
+      "dependsOn": [
+        "contratos-comun"
+      ],
+      "contracts": [
+        "@reportes/contratos/ejecuciones"
+      ],
+      "routes": [],
+      "tests": [
+        "packages/contratos/src/ejecuciones/**/*.test.ts"
+      ],
+      "commands": {
+        "test": "bun test packages/contratos/src/ejecuciones",
+        "typecheck": "bun run typecheck"
+      },
+      "docs": [
+        "packages/contratos/src/ejecuciones/README.md"
+      ],
+      "instructions": "packages/contratos/AGENTS.md",
+      "consumers": [
+        "api-ejecuciones",
+        "web-ejecuciones"
+      ]
+    }
+  ]
+}

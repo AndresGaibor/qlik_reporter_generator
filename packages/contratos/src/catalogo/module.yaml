@@ -1,0 +1,32 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "contratos-catalogo"
+name: "Contratos de catálogo"
+kind: "contracts"
+path: "packages/contratos/src/catalogo"
+purpose: "Define tablas, columnas, publicación y permisos directos."
+owns:
+  - "schemas Zod"
+  - "tipos públicos"
+  - "payloads HTTP"
+doesNotOwn:
+  - "reglas de negocio"
+  - "persistencia"
+  - "componentes UI"
+publicEntrypoints:
+  - "packages/contratos/src/catalogo/index.ts"
+dependsOn:
+  - "contratos-comun"
+consumers:
+  - "api-catalogo"
+  - "web-catalogo"
+  - "web-reportes"
+  - "web-universos"
+contracts:
+  - "@reportes/contratos/catalogo"
+routes: []
+tests:
+  - "packages/contratos/src/catalogo/**/*.test.ts"
+instructions: "packages/contratos/AGENTS.md"

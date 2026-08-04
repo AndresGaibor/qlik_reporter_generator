@@ -1,0 +1,36 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "api-configuracion"
+name: "Configuración"
+kind: "bounded-context"
+path: "apps/api/src/modulos/configuracion"
+purpose: "Gestiona setup, credenciales cifradas, SMTP y límites globales."
+owns:
+  - "configuración inicial"
+  - "credenciales Google cifradas"
+  - "SMTP"
+  - "límites globales"
+doesNotOwn:
+  - "sesiones"
+  - "catálogo"
+  - "ejecuciones"
+publicEntrypoints:
+  - "apps/api/src/modulos/configuracion/aplicacion/servicio-configuracion.ts"
+  - "apps/api/src/modulos/configuracion/http/rutas.ts"
+dependsOn:
+  - "api-plataforma"
+  - "api-usuarios"
+  - "contratos-configuracion"
+consumers:
+  - "api-catalogo"
+  - "api-ejecuciones"
+contracts:
+  - "@reportes/contratos/configuracion"
+routes:
+  - "/api/setup"
+  - "/api/admin/configuracion"
+tests:
+  - "apps/api/src/modulos/configuracion/**/*.test.ts"
+instructions: "apps/api/AGENTS.md"

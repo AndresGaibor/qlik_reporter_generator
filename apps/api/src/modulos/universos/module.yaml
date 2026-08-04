@@ -1,0 +1,34 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "api-universos"
+name: "Universos"
+kind: "bounded-context"
+path: "apps/api/src/modulos/universos"
+purpose: "Agrupa tablas por granularidad y controla su visibilidad por usuario."
+owns:
+  - "universos"
+  - "asignaciones de tablas"
+  - "permisos de universos"
+doesNotOwn:
+  - "metadatos físicos de BigQuery"
+  - "reportes"
+  - "ejecuciones"
+publicEntrypoints:
+  - "apps/api/src/modulos/universos/http/rutas.ts"
+  - "apps/api/src/modulos/universos/infraestructura/repositorio-universos-postgres.ts"
+dependsOn:
+  - "api-catalogo"
+  - "api-usuarios"
+  - "contratos-universos"
+consumers:
+  - "api-reportes"
+contracts:
+  - "@reportes/contratos/universos"
+routes:
+  - "/api/universos"
+  - "/api/admin/universos"
+tests:
+  - "apps/api/src/modulos/universos/**/*.test.ts"
+instructions: "apps/api/AGENTS.md"

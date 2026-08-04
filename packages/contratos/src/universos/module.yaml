@@ -1,0 +1,31 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "contratos-universos"
+name: "Contratos de universos"
+kind: "contracts"
+path: "packages/contratos/src/universos"
+purpose: "Define agrupaciones, granularidades y visibilidad."
+owns:
+  - "schemas Zod"
+  - "tipos públicos"
+  - "payloads HTTP"
+doesNotOwn:
+  - "reglas de negocio"
+  - "persistencia"
+  - "componentes UI"
+publicEntrypoints:
+  - "packages/contratos/src/universos/index.ts"
+dependsOn:
+  - "contratos-comun"
+consumers:
+  - "api-universos"
+  - "web-reportes"
+  - "web-universos"
+contracts:
+  - "@reportes/contratos/universos"
+routes: []
+tests:
+  - "packages/contratos/src/universos/**/*.test.ts"
+instructions: "packages/contratos/AGENTS.md"

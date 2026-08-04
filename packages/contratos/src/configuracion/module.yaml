@@ -1,0 +1,30 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "contratos-configuracion"
+name: "Contratos de configuración"
+kind: "contracts"
+path: "packages/contratos/src/configuracion"
+purpose: "Define setup, estado público y límites globales."
+owns:
+  - "schemas Zod"
+  - "tipos públicos"
+  - "payloads HTTP"
+doesNotOwn:
+  - "reglas de negocio"
+  - "persistencia"
+  - "componentes UI"
+publicEntrypoints:
+  - "packages/contratos/src/configuracion/index.ts"
+dependsOn:
+  - "contratos-comun"
+consumers:
+  - "api-configuracion"
+  - "web-setup"
+contracts:
+  - "@reportes/contratos/configuracion"
+routes: []
+tests:
+  - "packages/contratos/src/configuracion/**/*.test.ts"
+instructions: "packages/contratos/AGENTS.md"

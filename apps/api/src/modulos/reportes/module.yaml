@@ -1,0 +1,37 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "api-reportes"
+name: "Reportes"
+kind: "bounded-context"
+path: "apps/api/src/modulos/reportes"
+purpose: "Guarda definiciones seguras de reportes y resuelve orígenes visibles."
+owns:
+  - "definiciones de reporte"
+  - "propiedad de reportes"
+  - "selección lógica de origen"
+doesNotOwn:
+  - "SQL libre"
+  - "presupuesto"
+  - "archivos CSV"
+  - "ejecución BigQuery"
+publicEntrypoints:
+  - "apps/api/src/modulos/reportes/aplicacion/servicio-reportes.ts"
+  - "apps/api/src/modulos/reportes/http/rutas.ts"
+dependsOn:
+  - "api-catalogo"
+  - "api-universos"
+  - "api-usuarios"
+  - "contratos-reportes"
+consumers:
+  - "api-ejecuciones"
+contracts:
+  - "@reportes/contratos/reportes"
+  - "@reportes/contratos/catalogo"
+  - "@reportes/contratos/universos"
+routes:
+  - "/api/reportes"
+tests:
+  - "apps/api/src/modulos/reportes/**/*.test.ts"
+instructions: "apps/api/AGENTS.md"

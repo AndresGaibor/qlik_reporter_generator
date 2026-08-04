@@ -1,0 +1,38 @@
+# GENERATED FILE. DO NOT EDIT.
+# Source: scripts/agent/catalog.ts
+# Regenerate: bun run agent:map
+schemaVersion: 1
+id: "api-catalogo"
+name: "Catálogo"
+kind: "bounded-context"
+path: "apps/api/src/modulos/catalogo"
+purpose: "Sincroniza metadatos BigQuery, publica tablas y asigna permisos directos."
+owns:
+  - "tablas publicadas"
+  - "columnas"
+  - "alias"
+  - "campo de fecha"
+  - "permisos directos"
+doesNotOwn:
+  - "credenciales Google"
+  - "universos"
+  - "definiciones de reportes"
+publicEntrypoints:
+  - "apps/api/src/modulos/catalogo/aplicacion/servicio-catalogo.ts"
+  - "apps/api/src/modulos/catalogo/http/rutas.ts"
+dependsOn:
+  - "api-configuracion"
+  - "api-usuarios"
+  - "contratos-catalogo"
+consumers:
+  - "api-ejecuciones"
+  - "api-reportes"
+  - "api-universos"
+contracts:
+  - "@reportes/contratos/catalogo"
+routes:
+  - "/api/catalogo"
+  - "/api/admin/catalogo"
+tests:
+  - "apps/api/src/modulos/catalogo/**/*.test.ts"
+instructions: "apps/api/AGENTS.md"
