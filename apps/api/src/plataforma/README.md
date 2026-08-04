@@ -21,16 +21,23 @@ Adaptadores transversales de configuración, correo, HTTP, observabilidad, persi
 
 - `apps/api/src/plataforma/configuracion/entorno.ts`
 - `apps/api/src/plataforma/persistencia/conexion.ts`
+- `apps/api/src/plataforma/persistencia/esquema.ts`
+- `apps/api/src/plataforma/seguridad/servicio-cifrado.ts`
 
 ## Dependencias
 
 - `api-nucleo`
+- `api-autenticacion-local`
+- `api-configuracion`
 
 ## Consumidores
 
 - `api-autenticacion-local`
+- `api-catalogo`
 - `api-configuracion`
 - `api-ejecuciones`
+- `api-reportes`
+- `api-universos`
 - `api-usuarios`
 
 ## Contratos

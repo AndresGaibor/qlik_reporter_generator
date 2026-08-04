@@ -28,6 +28,7 @@ dependsOn:
   - "web-catalogo"
   - "web-universos"
   - "web-usuarios"
+  - "contratos-autenticacion-local"
 consumers: []
 contracts:
   - "@reportes/contratos/autenticacion-local"

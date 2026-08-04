@@ -33,7 +33,10 @@ Construye consultas autorizadas, reserva presupuesto, procesa cola y firma desca
 - `api-catalogo`
 - `api-configuracion`
 - `api-plataforma`
+- `api-universos`
+- `api-nucleo`
 - `contratos-ejecuciones`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 

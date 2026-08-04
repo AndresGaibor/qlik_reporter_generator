@@ -27,7 +27,10 @@ Administra usuarios, roles, límites, activación y estado.
 ## Dependencias
 
 - `api-plataforma`
+- `api-autenticacion-local`
+- `api-nucleo`
 - `contratos-usuarios`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 

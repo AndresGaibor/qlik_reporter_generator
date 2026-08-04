@@ -17,9 +17,17 @@ doesNotOwn:
   - "SDK de Google"
 publicEntrypoints:
   - "apps/api/src/nucleo"
-dependsOn: []
+dependsOn:
+  - "contratos-comun"
 consumers:
+  - "api-autenticacion-local"
+  - "api-catalogo"
+  - "api-configuracion"
+  - "api-ejecuciones"
   - "api-plataforma"
+  - "api-reportes"
+  - "api-universos"
+  - "api-usuarios"
 contracts: []
 routes: []
 tests:

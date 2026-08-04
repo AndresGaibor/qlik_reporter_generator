@@ -29,7 +29,10 @@ Guarda definiciones seguras de reportes y resuelve orígenes visibles.
 - `api-catalogo`
 - `api-universos`
 - `api-usuarios`
+- `api-plataforma`
+- `api-nucleo`
 - `contratos-reportes`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 

@@ -17,4 +17,5 @@ lee su `README.md` y `module.yaml`.
 - `bun run dev:api`
 - `bun test apps/api/src`
 - `bun run --cwd apps/api typecheck`
+- `bun run agent:boundaries`
 - `bun run agent:check`

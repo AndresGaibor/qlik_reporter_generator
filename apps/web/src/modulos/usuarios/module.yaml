@@ -21,6 +21,8 @@ dependsOn:
   - "web-compartido"
   - "contratos-usuarios"
   - "contratos-autenticacion-local"
+  - "web-catalogo"
+  - "web-universos"
 consumers:
   - "web-app"
 contracts:

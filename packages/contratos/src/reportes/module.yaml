@@ -19,6 +19,7 @@ publicEntrypoints:
   - "packages/contratos/src/reportes/index.ts"
 dependsOn:
   - "contratos-comun"
+  - "contratos-universos"
 consumers:
   - "api-reportes"
   - "web-reportes"

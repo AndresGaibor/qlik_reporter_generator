@@ -28,6 +28,7 @@ Define la envoltura uniforme de respuestas API.
 
 ## Consumidores
 
+- `api-nucleo`
 - `contratos-autenticacion-local`
 - `contratos-catalogo`
 - `contratos-configuracion`

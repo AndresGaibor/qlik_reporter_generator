@@ -50,6 +50,7 @@ for (const script of [
   "check:affected",
   "check",
   "agent:map",
+  "agent:boundaries",
   "agent:check",
   "project:list",
   "project:show",

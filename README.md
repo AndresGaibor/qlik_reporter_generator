@@ -22,12 +22,15 @@ bun run project:list
 bun run project:show api-reportes
 bun run project:dependencies api-ejecuciones
 bun run project:dependents api-catalogo
+bun run agent:boundaries
 bun run doctor
 ```
 
 Para cambiar relaciones o tarjetas, edita `scripts/agent/catalog.ts`, ejecuta
-`bun run agent:map` y valida con `bun run agent:check`. No edites manualmente
-los archivos marcados como generados.
+`bun run agent:map` y valida con `bun run agent:check`. El gate
+`agent:boundaries` extrae imports, reexports, imports dinámicos, contratos,
+entradas públicas y rutas de producción; si el código y el mapa difieren, CI falla
+con la relación y la corrección sugerida. No edites manualmente archivos generados.
 
 ## Requisitos
 

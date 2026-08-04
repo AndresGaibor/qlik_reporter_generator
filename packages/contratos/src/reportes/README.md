@@ -25,6 +25,7 @@ Define creación, listado y detalle de definiciones seguras.
 ## Dependencias
 
 - `contratos-comun`
+- `contratos-universos`
 
 ## Consumidores
 

@@ -20,32 +20,32 @@ rutas, pruebas, dependencias y consumidores de un módulo.
 
 | ID | Ruta | Depende de | Consumidores |
 |---|---|---|---|
-| api-nucleo | `apps/api/src/nucleo` | — | api-plataforma |
-| api-plataforma | `apps/api/src/plataforma` | api-nucleo | api-autenticacion-local, api-configuracion, api-ejecuciones, api-usuarios |
-| api-configuracion | `apps/api/src/modulos/configuracion` | api-plataforma, api-usuarios, contratos-configuracion | api-catalogo, api-ejecuciones |
-| api-autenticacion-local | `apps/api/src/modulos/autenticacion-local` | api-plataforma, contratos-autenticacion-local | — |
-| api-usuarios | `apps/api/src/modulos/usuarios` | api-plataforma, contratos-usuarios | api-catalogo, api-configuracion, api-reportes, api-universos |
-| api-catalogo | `apps/api/src/modulos/catalogo` | api-configuracion, api-usuarios, contratos-catalogo | api-ejecuciones, api-reportes, api-universos |
-| api-universos | `apps/api/src/modulos/universos` | api-catalogo, api-usuarios, contratos-universos | api-reportes |
-| api-reportes | `apps/api/src/modulos/reportes` | api-catalogo, api-universos, api-usuarios, contratos-reportes | api-ejecuciones |
-| api-ejecuciones | `apps/api/src/modulos/ejecuciones` | api-reportes, api-catalogo, api-configuracion, api-plataforma, contratos-ejecuciones | — |
-| web-app | `apps/web/src/app` | web-compartido, web-autenticacion, web-setup, web-inicio, web-reportes, web-ejecuciones, web-catalogo, web-universos, web-usuarios | — |
+| api-nucleo | `apps/api/src/nucleo` | contratos-comun | api-autenticacion-local, api-catalogo, api-configuracion, api-ejecuciones, api-plataforma, api-reportes, api-universos, api-usuarios |
+| api-plataforma | `apps/api/src/plataforma` | api-nucleo, api-autenticacion-local, api-configuracion | api-autenticacion-local, api-catalogo, api-configuracion, api-ejecuciones, api-reportes, api-universos, api-usuarios |
+| api-configuracion | `apps/api/src/modulos/configuracion` | api-plataforma, api-usuarios, api-nucleo, contratos-configuracion, contratos-autenticacion-local | api-catalogo, api-ejecuciones, api-plataforma |
+| api-autenticacion-local | `apps/api/src/modulos/autenticacion-local` | api-plataforma, api-nucleo, contratos-autenticacion-local | api-plataforma, api-usuarios |
+| api-usuarios | `apps/api/src/modulos/usuarios` | api-plataforma, api-autenticacion-local, api-nucleo, contratos-usuarios, contratos-autenticacion-local | api-catalogo, api-configuracion, api-reportes, api-universos |
+| api-catalogo | `apps/api/src/modulos/catalogo` | api-configuracion, api-usuarios, api-plataforma, api-nucleo, contratos-catalogo, contratos-autenticacion-local | api-ejecuciones, api-reportes, api-universos |
+| api-universos | `apps/api/src/modulos/universos` | api-catalogo, api-usuarios, api-plataforma, api-nucleo, contratos-universos, contratos-autenticacion-local | api-ejecuciones, api-reportes |
+| api-reportes | `apps/api/src/modulos/reportes` | api-catalogo, api-universos, api-usuarios, api-plataforma, api-nucleo, contratos-reportes, contratos-autenticacion-local | api-ejecuciones |
+| api-ejecuciones | `apps/api/src/modulos/ejecuciones` | api-reportes, api-catalogo, api-configuracion, api-plataforma, api-universos, api-nucleo, contratos-ejecuciones, contratos-autenticacion-local | — |
+| web-app | `apps/web/src/app` | web-compartido, web-autenticacion, web-setup, web-inicio, web-reportes, web-ejecuciones, web-catalogo, web-universos, web-usuarios, contratos-autenticacion-local | — |
 | web-compartido | `apps/web/src/compartido` | contratos-comun | web-app, web-autenticacion, web-catalogo, web-ejecuciones, web-inicio, web-reportes, web-setup, web-universos, web-usuarios |
 | web-autenticacion | `apps/web/src/modulos/autenticacion` | web-compartido, contratos-autenticacion-local | web-app |
 | web-setup | `apps/web/src/modulos/setup` | web-compartido, contratos-configuracion | web-app |
 | web-inicio | `apps/web/src/modulos/inicio` | web-compartido | web-app |
-| web-usuarios | `apps/web/src/modulos/usuarios` | web-compartido, contratos-usuarios, contratos-autenticacion-local | web-app |
-| web-catalogo | `apps/web/src/modulos/catalogo` | web-compartido, contratos-catalogo | web-app |
-| web-universos | `apps/web/src/modulos/universos` | web-compartido, contratos-universos, contratos-catalogo | web-app |
-| web-reportes | `apps/web/src/modulos/reportes` | web-compartido, contratos-reportes, contratos-catalogo, contratos-universos, web-ejecuciones | web-app |
+| web-usuarios | `apps/web/src/modulos/usuarios` | web-compartido, contratos-usuarios, contratos-autenticacion-local, web-catalogo, web-universos | web-app |
+| web-catalogo | `apps/web/src/modulos/catalogo` | web-compartido, contratos-catalogo | web-app, web-reportes, web-universos, web-usuarios |
+| web-universos | `apps/web/src/modulos/universos` | web-compartido, contratos-universos, contratos-catalogo, web-catalogo | web-app, web-reportes, web-usuarios |
+| web-reportes | `apps/web/src/modulos/reportes` | web-compartido, contratos-reportes, contratos-catalogo, contratos-universos, web-ejecuciones, web-catalogo, web-universos | web-app |
 | web-ejecuciones | `apps/web/src/modulos/ejecuciones` | web-compartido, contratos-ejecuciones | web-app, web-reportes |
-| contratos-comun | `packages/contratos/src/comun` | — | contratos-autenticacion-local, contratos-catalogo, contratos-configuracion, contratos-ejecuciones, contratos-reportes, contratos-universos, contratos-usuarios, web-compartido |
-| contratos-autenticacion-local | `packages/contratos/src/autenticacion-local` | contratos-comun | api-autenticacion-local, web-autenticacion, web-usuarios |
+| contratos-comun | `packages/contratos/src/comun` | — | api-nucleo, contratos-autenticacion-local, contratos-catalogo, contratos-configuracion, contratos-ejecuciones, contratos-reportes, contratos-universos, contratos-usuarios, web-compartido |
+| contratos-autenticacion-local | `packages/contratos/src/autenticacion-local` | contratos-comun | api-autenticacion-local, api-catalogo, api-configuracion, api-ejecuciones, api-reportes, api-universos, api-usuarios, contratos-usuarios, web-app, web-autenticacion, web-usuarios |
 | contratos-configuracion | `packages/contratos/src/configuracion` | contratos-comun | api-configuracion, web-setup |
-| contratos-usuarios | `packages/contratos/src/usuarios` | contratos-comun | api-usuarios, web-usuarios |
+| contratos-usuarios | `packages/contratos/src/usuarios` | contratos-comun, contratos-autenticacion-local | api-usuarios, web-usuarios |
 | contratos-catalogo | `packages/contratos/src/catalogo` | contratos-comun | api-catalogo, web-catalogo, web-reportes, web-universos |
-| contratos-universos | `packages/contratos/src/universos` | contratos-comun | api-universos, web-reportes, web-universos |
-| contratos-reportes | `packages/contratos/src/reportes` | contratos-comun | api-reportes, web-reportes |
+| contratos-universos | `packages/contratos/src/universos` | contratos-comun | api-universos, contratos-reportes, web-reportes, web-universos |
+| contratos-reportes | `packages/contratos/src/reportes` | contratos-comun, contratos-universos | api-reportes, web-reportes |
 | contratos-ejecuciones | `packages/contratos/src/ejecuciones` | contratos-comun | api-ejecuciones, web-ejecuciones |
 
 ## Flujos transversales

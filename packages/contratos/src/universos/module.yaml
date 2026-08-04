@@ -21,6 +21,7 @@ dependsOn:
   - "contratos-comun"
 consumers:
   - "api-universos"
+  - "contratos-reportes"
   - "web-reportes"
   - "web-universos"
 contracts:

@@ -23,6 +23,7 @@ Cliente HTTP, componentes UI, feedback, formularios, hooks y utilidades reutiliz
 
 - `apps/web/src/compartido/api/cliente.ts`
 - `apps/web/src/compartido/componentes`
+- `apps/web/src/compartido/utiles/fechas.ts`
 
 ## Dependencias
 

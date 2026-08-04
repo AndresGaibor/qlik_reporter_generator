@@ -116,7 +116,12 @@ const web = (
     test: `bun run --cwd apps/web test:run -- src/modulos/${id}`,
   });
 
-const contrato = (id: string, name: string, purpose: string) =>
+const contrato = (
+  id: string,
+  name: string,
+  purpose: string,
+  dependenciasAdicionales: string[] = [],
+) =>
   modulo({
     id: `contratos-${id}`,
     name,
@@ -126,7 +131,10 @@ const contrato = (id: string, name: string, purpose: string) =>
     owns: ["schemas Zod", "tipos públicos", "payloads HTTP"],
     doesNotOwn: ["reglas de negocio", "persistencia", "componentes UI"],
     publicEntrypoints: [`packages/contratos/src/${id}/index.ts`],
-    dependsOn: id === "comun" ? [] : ["contratos-comun"],
+    dependsOn:
+      id === "comun"
+        ? dependenciasAdicionales
+        : ["contratos-comun", ...dependenciasAdicionales],
     contracts: [`@reportes/contratos/${id}`],
     routes: [],
     tests: [`packages/contratos/src/${id}/**/*.test.ts`],
@@ -222,7 +230,7 @@ export const catalogoProyecto: CatalogoProyecto = {
         "SDK de Google",
       ],
       publicEntrypoints: ["apps/api/src/nucleo"],
-      dependsOn: [],
+      dependsOn: ["contratos-comun"],
       contracts: [],
       routes: [],
       tests: ["apps/api/src/nucleo/**/*.test.ts"],
@@ -239,8 +247,10 @@ export const catalogoProyecto: CatalogoProyecto = {
       publicEntrypoints: [
         "apps/api/src/plataforma/configuracion/entorno.ts",
         "apps/api/src/plataforma/persistencia/conexion.ts",
+        "apps/api/src/plataforma/persistencia/esquema.ts",
+        "apps/api/src/plataforma/seguridad/servicio-cifrado.ts",
       ],
-      dependsOn: ["api-nucleo"],
+      dependsOn: ["api-nucleo", "api-autenticacion-local", "api-configuracion"],
       contracts: [],
       routes: [],
       tests: ["apps/api/src/plataforma/**/*.test.ts"],
@@ -257,7 +267,13 @@ export const catalogoProyecto: CatalogoProyecto = {
         "límites globales",
       ],
       ["sesiones", "catálogo", "ejecuciones"],
-      ["api-plataforma", "api-usuarios", "contratos-configuracion"],
+      [
+        "api-plataforma",
+        "api-usuarios",
+        "api-nucleo",
+        "contratos-configuracion",
+        "contratos-autenticacion-local",
+      ],
       ["@reportes/contratos/configuracion"],
       ["/api/setup", "/api/admin/configuracion"],
       ["aplicacion/servicio-configuracion.ts", "http/rutas.ts"],
@@ -268,7 +284,7 @@ export const catalogoProyecto: CatalogoProyecto = {
       "Gestiona contraseñas, sesiones y recuperación de acceso.",
       ["credenciales locales", "sesiones", "tokens de recuperación"],
       ["roles", "permisos de catálogo", "configuración SMTP"],
-      ["api-plataforma", "contratos-autenticacion-local"],
+      ["api-plataforma", "api-nucleo", "contratos-autenticacion-local"],
       ["@reportes/contratos/autenticacion-local"],
       ["/api/auth"],
       ["aplicacion/servicio-autenticacion.ts", "http/rutas.ts"],
@@ -279,7 +295,13 @@ export const catalogoProyecto: CatalogoProyecto = {
       "Administra usuarios, roles, límites, activación y estado.",
       ["usuarios", "roles", "límites por usuario", "activación"],
       ["sesiones", "permisos de tablas", "definiciones de reportes"],
-      ["api-plataforma", "contratos-usuarios"],
+      [
+        "api-plataforma",
+        "api-autenticacion-local",
+        "api-nucleo",
+        "contratos-usuarios",
+        "contratos-autenticacion-local",
+      ],
       ["@reportes/contratos/usuarios"],
       ["/api/admin/usuarios"],
       ["aplicacion/servicio-usuarios.ts", "http/rutas.ts"],
@@ -296,10 +318,21 @@ export const catalogoProyecto: CatalogoProyecto = {
         "permisos directos",
       ],
       ["credenciales Google", "universos", "definiciones de reportes"],
-      ["api-configuracion", "api-usuarios", "contratos-catalogo"],
+      [
+        "api-configuracion",
+        "api-usuarios",
+        "api-plataforma",
+        "api-nucleo",
+        "contratos-catalogo",
+        "contratos-autenticacion-local",
+      ],
       ["@reportes/contratos/catalogo"],
       ["/api/catalogo", "/api/admin/catalogo"],
-      ["aplicacion/servicio-catalogo.ts", "http/rutas.ts"],
+      [
+        "aplicacion/servicio-catalogo.ts",
+        "http/rutas.ts",
+        "infraestructura/cliente-bigquery-metadatos.ts",
+      ],
     ),
     api(
       "universos",
@@ -307,10 +340,21 @@ export const catalogoProyecto: CatalogoProyecto = {
       "Agrupa tablas por granularidad y controla su visibilidad por usuario.",
       ["universos", "asignaciones de tablas", "permisos de universos"],
       ["metadatos físicos de BigQuery", "reportes", "ejecuciones"],
-      ["api-catalogo", "api-usuarios", "contratos-universos"],
+      [
+        "api-catalogo",
+        "api-usuarios",
+        "api-plataforma",
+        "api-nucleo",
+        "contratos-universos",
+        "contratos-autenticacion-local",
+      ],
       ["@reportes/contratos/universos"],
       ["/api/universos", "/api/admin/universos"],
-      ["http/rutas.ts", "infraestructura/repositorio-universos-postgres.ts"],
+      [
+        "http/rutas.ts",
+        "infraestructura/repositorio-universos-postgres.ts",
+        "dominio/resolver-tabla-universo.ts",
+      ],
     ),
     api(
       "reportes",
@@ -322,7 +366,15 @@ export const catalogoProyecto: CatalogoProyecto = {
         "selección lógica de origen",
       ],
       ["SQL libre", "presupuesto", "archivos CSV", "ejecución BigQuery"],
-      ["api-catalogo", "api-universos", "api-usuarios", "contratos-reportes"],
+      [
+        "api-catalogo",
+        "api-universos",
+        "api-usuarios",
+        "api-plataforma",
+        "api-nucleo",
+        "contratos-reportes",
+        "contratos-autenticacion-local",
+      ],
       [
         "@reportes/contratos/reportes",
         "@reportes/contratos/catalogo",
@@ -353,7 +405,10 @@ export const catalogoProyecto: CatalogoProyecto = {
         "api-catalogo",
         "api-configuracion",
         "api-plataforma",
+        "api-universos",
+        "api-nucleo",
         "contratos-ejecuciones",
+        "contratos-autenticacion-local",
       ],
       ["@reportes/contratos/ejecuciones"],
       ["/api/ejecuciones", "/api/reportes/:id/ejecutar"],
@@ -386,6 +441,7 @@ export const catalogoProyecto: CatalogoProyecto = {
         "web-catalogo",
         "web-universos",
         "web-usuarios",
+        "contratos-autenticacion-local",
       ],
       contracts: ["@reportes/contratos/autenticacion-local"],
       routes: [
@@ -423,6 +479,7 @@ export const catalogoProyecto: CatalogoProyecto = {
       publicEntrypoints: [
         "apps/web/src/compartido/api/cliente.ts",
         "apps/web/src/compartido/componentes",
+        "apps/web/src/compartido/utiles/fechas.ts",
       ],
       dependsOn: ["contratos-comun"],
       contracts: ["@reportes/contratos/comun"],
@@ -469,7 +526,12 @@ export const catalogoProyecto: CatalogoProyecto = {
       "Administra usuarios, roles, límites y activación.",
       ["pantalla de usuarios", "formularios administrativos"],
       ["autenticación", "persistencia", "permisos de datos"],
-      ["contratos-usuarios", "contratos-autenticacion-local"],
+      [
+        "contratos-usuarios",
+        "contratos-autenticacion-local",
+        "web-catalogo",
+        "web-universos",
+      ],
       [
         "@reportes/contratos/usuarios",
         "@reportes/contratos/autenticacion-local",
@@ -498,7 +560,7 @@ export const catalogoProyecto: CatalogoProyecto = {
       "Administra agrupaciones de tablas y asignaciones por usuario.",
       ["pantalla de universos", "formularios de agrupación"],
       ["tablas físicas", "ejecuciones", "reportes guardados"],
-      ["contratos-universos", "contratos-catalogo"],
+      ["contratos-universos", "contratos-catalogo", "web-catalogo"],
       ["@reportes/contratos/universos", "@reportes/contratos/catalogo"],
       ["/universos"],
       ["pagina-universos.tsx", "api.ts"],
@@ -519,6 +581,8 @@ export const catalogoProyecto: CatalogoProyecto = {
         "contratos-catalogo",
         "contratos-universos",
         "web-ejecuciones",
+        "web-catalogo",
+        "web-universos",
       ],
       [
         "@reportes/contratos/reportes",
@@ -542,7 +606,13 @@ export const catalogoProyecto: CatalogoProyecto = {
       ["contratos-ejecuciones"],
       ["@reportes/contratos/ejecuciones"],
       ["/descargas"],
-      ["pagina-descargas.tsx", "descargador-secuencial.ts", "api.ts"],
+      [
+        "pagina-descargas.tsx",
+        "descargador-secuencial.ts",
+        "api.ts",
+        "componentes/descarga-ejecucion.tsx",
+        "presentacion-ejecucion.ts",
+      ],
     ),
     contrato(
       "comun",
@@ -563,6 +633,7 @@ export const catalogoProyecto: CatalogoProyecto = {
       "usuarios",
       "Contratos de usuarios",
       "Define usuarios, roles, límites y operaciones administrativas.",
+      ["contratos-autenticacion-local"],
     ),
     contrato(
       "catalogo",
@@ -578,6 +649,7 @@ export const catalogoProyecto: CatalogoProyecto = {
       "reportes",
       "Contratos de reportes",
       "Define creación, listado y detalle de definiciones seguras.",
+      ["contratos-universos"],
     ),
     contrato(
       "ejecuciones",

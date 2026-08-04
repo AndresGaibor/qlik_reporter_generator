@@ -19,6 +19,7 @@ publicEntrypoints:
   - "packages/contratos/src/usuarios/index.ts"
 dependsOn:
   - "contratos-comun"
+  - "contratos-autenticacion-local"
 consumers:
   - "api-usuarios"
   - "web-usuarios"

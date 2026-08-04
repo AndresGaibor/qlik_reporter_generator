@@ -24,6 +24,8 @@ Muestra progreso y descarga partes CSV directamente desde GCS.
 - `apps/web/src/modulos/ejecuciones/pagina-descargas.tsx`
 - `apps/web/src/modulos/ejecuciones/descargador-secuencial.ts`
 - `apps/web/src/modulos/ejecuciones/api.ts`
+- `apps/web/src/modulos/ejecuciones/componentes/descarga-ejecucion.tsx`
+- `apps/web/src/modulos/ejecuciones/presentacion-ejecucion.ts`
 
 ## Dependencias
 

@@ -27,7 +27,10 @@ dependsOn:
   - "api-catalogo"
   - "api-configuracion"
   - "api-plataforma"
+  - "api-universos"
+  - "api-nucleo"
   - "contratos-ejecuciones"
+  - "contratos-autenticacion-local"
 consumers: []
 contracts:
   - "@reportes/contratos/ejecuciones"

@@ -15,4 +15,5 @@ lee su `README.md` y `module.yaml`.
 
 - `bun test packages/contratos/src`
 - `bun run --cwd packages/contratos typecheck`
+- `bun run agent:boundaries`
 - `bun run agent:check`

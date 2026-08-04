@@ -26,11 +26,13 @@ Gestiona contraseñas, sesiones y recuperación de acceso.
 ## Dependencias
 
 - `api-plataforma`
+- `api-nucleo`
 - `contratos-autenticacion-local`
 
 ## Consumidores
 
-- Ninguno
+- `api-plataforma`
+- `api-usuarios`
 
 ## Contratos
 

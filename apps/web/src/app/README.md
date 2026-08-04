@@ -34,6 +34,7 @@ Compone router, layout, proveedores y navegación según sesión y rol.
 - `web-catalogo`
 - `web-universos`
 - `web-usuarios`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 

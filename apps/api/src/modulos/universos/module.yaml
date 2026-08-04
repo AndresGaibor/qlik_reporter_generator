@@ -18,11 +18,16 @@ doesNotOwn:
 publicEntrypoints:
   - "apps/api/src/modulos/universos/http/rutas.ts"
   - "apps/api/src/modulos/universos/infraestructura/repositorio-universos-postgres.ts"
+  - "apps/api/src/modulos/universos/dominio/resolver-tabla-universo.ts"
 dependsOn:
   - "api-catalogo"
   - "api-usuarios"
+  - "api-plataforma"
+  - "api-nucleo"
   - "contratos-universos"
+  - "contratos-autenticacion-local"
 consumers:
+  - "api-ejecuciones"
   - "api-reportes"
 contracts:
   - "@reportes/contratos/universos"

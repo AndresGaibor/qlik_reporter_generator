@@ -28,12 +28,15 @@ Gestiona setup, credenciales cifradas, SMTP y límites globales.
 
 - `api-plataforma`
 - `api-usuarios`
+- `api-nucleo`
 - `contratos-configuracion`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 
 - `api-catalogo`
 - `api-ejecuciones`
+- `api-plataforma`
 
 ## Contratos
 

@@ -29,6 +29,7 @@ Define agrupaciones, granularidades y visibilidad.
 ## Consumidores
 
 - `api-universos`
+- `contratos-reportes`
 - `web-reportes`
 - `web-universos`
 

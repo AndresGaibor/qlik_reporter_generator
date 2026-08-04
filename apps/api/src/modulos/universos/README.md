@@ -22,15 +22,20 @@ Agrupa tablas por granularidad y controla su visibilidad por usuario.
 
 - `apps/api/src/modulos/universos/http/rutas.ts`
 - `apps/api/src/modulos/universos/infraestructura/repositorio-universos-postgres.ts`
+- `apps/api/src/modulos/universos/dominio/resolver-tabla-universo.ts`
 
 ## Dependencias
 
 - `api-catalogo`
 - `api-usuarios`
+- `api-plataforma`
+- `api-nucleo`
 - `contratos-universos`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 
+- `api-ejecuciones`
 - `api-reportes`
 
 ## Contratos

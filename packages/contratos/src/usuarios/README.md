@@ -25,6 +25,7 @@ Define usuarios, roles, límites y operaciones administrativas.
 ## Dependencias
 
 - `contratos-comun`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 

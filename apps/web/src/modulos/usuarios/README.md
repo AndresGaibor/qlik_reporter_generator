@@ -27,6 +27,8 @@ Administra usuarios, roles, límites y activación.
 - `web-compartido`
 - `contratos-usuarios`
 - `contratos-autenticacion-local`
+- `web-catalogo`
+- `web-universos`
 
 ## Consumidores
 

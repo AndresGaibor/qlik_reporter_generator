@@ -17,12 +17,19 @@ doesNotOwn:
 publicEntrypoints:
   - "apps/api/src/plataforma/configuracion/entorno.ts"
   - "apps/api/src/plataforma/persistencia/conexion.ts"
+  - "apps/api/src/plataforma/persistencia/esquema.ts"
+  - "apps/api/src/plataforma/seguridad/servicio-cifrado.ts"
 dependsOn:
   - "api-nucleo"
-consumers:
   - "api-autenticacion-local"
   - "api-configuracion"
+consumers:
+  - "api-autenticacion-local"
+  - "api-catalogo"
+  - "api-configuracion"
   - "api-ejecuciones"
+  - "api-reportes"
+  - "api-universos"
   - "api-usuarios"
 contracts: []
 routes: []

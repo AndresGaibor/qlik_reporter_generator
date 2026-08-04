@@ -20,8 +20,11 @@ publicEntrypoints:
   - "apps/api/src/modulos/autenticacion-local/http/rutas.ts"
 dependsOn:
   - "api-plataforma"
+  - "api-nucleo"
   - "contratos-autenticacion-local"
-consumers: []
+consumers:
+  - "api-plataforma"
+  - "api-usuarios"
 contracts:
   - "@reportes/contratos/autenticacion-local"
 routes:

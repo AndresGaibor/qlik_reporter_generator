@@ -25,7 +25,8 @@ bun run project:dependents <id>
 - Verificación afectada: `bun run check:affected --base=origin/main`
 - Verificación completa: `bun run check`
 - Regenerar mapas: `bun run agent:map`
-- Validar mapas: `bun run agent:check`
+- Auditar límites: `bun run agent:boundaries`
+- Validar documentación y límites: `bun run agent:check`
 
 ## Navegación
 
@@ -43,7 +44,8 @@ bun run project:dependents <id>
 3. Consulta dependencias y consumidores.
 4. Localiza contratos y pruebas existentes.
 5. Añade primero una prueba que reproduzca el cambio.
-6. Ejecuta el gate focalizado y después los gates afectados.
+6. Si cambian imports, exports públicos, contratos o rutas, actualiza `scripts/agent/catalog.ts`.
+7. Ejecuta el gate focalizado y después los gates afectados.
 
 ## Reglas
 
@@ -52,6 +54,8 @@ bun run project:dependents <id>
 - La API no transporta CSV; el navegador descarga desde GCS mediante URLs firmadas.
 - No imprimas ni documentes valores de `.env`, credenciales, bases locales o descargas.
 - No edites archivos marcados como generados; modifica `scripts/agent/catalog.ts`.
+- Toda dependencia de producción entre módulos debe aparecer en `dependsOn` y consumir una `publicEntrypoint`.
+- Después de cambiar relaciones o rutas ejecuta `bun run agent:map && bun run agent:check`.
 - No reviertas cambios locales ajenos ni edites migraciones ya aplicadas.
 - No desactives pruebas, lint, typecheck ni validaciones de seguridad.
 

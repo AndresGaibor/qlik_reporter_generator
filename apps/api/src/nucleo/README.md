@@ -24,11 +24,18 @@ Primitivas independientes de proveedor para errores, eventos, HTTP, tiempo e ide
 
 ## Dependencias
 
-- Ninguno
+- `contratos-comun`
 
 ## Consumidores
 
+- `api-autenticacion-local`
+- `api-catalogo`
+- `api-configuracion`
+- `api-ejecuciones`
 - `api-plataforma`
+- `api-reportes`
+- `api-universos`
+- `api-usuarios`
 
 ## Contratos
 

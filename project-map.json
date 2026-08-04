@@ -92,7 +92,9 @@
       "publicEntrypoints": [
         "apps/api/src/nucleo"
       ],
-      "dependsOn": [],
+      "dependsOn": [
+        "contratos-comun"
+      ],
       "contracts": [],
       "routes": [],
       "tests": [
@@ -106,7 +108,14 @@
       ],
       "instructions": "apps/api/AGENTS.md",
       "consumers": [
-        "api-plataforma"
+        "api-autenticacion-local",
+        "api-catalogo",
+        "api-configuracion",
+        "api-ejecuciones",
+        "api-plataforma",
+        "api-reportes",
+        "api-universos",
+        "api-usuarios"
       ]
     },
     {
@@ -126,10 +135,14 @@
       ],
       "publicEntrypoints": [
         "apps/api/src/plataforma/configuracion/entorno.ts",
-        "apps/api/src/plataforma/persistencia/conexion.ts"
+        "apps/api/src/plataforma/persistencia/conexion.ts",
+        "apps/api/src/plataforma/persistencia/esquema.ts",
+        "apps/api/src/plataforma/seguridad/servicio-cifrado.ts"
       ],
       "dependsOn": [
-        "api-nucleo"
+        "api-nucleo",
+        "api-autenticacion-local",
+        "api-configuracion"
       ],
       "contracts": [],
       "routes": [],
@@ -146,8 +159,11 @@
       "instructions": "apps/api/AGENTS.md",
       "consumers": [
         "api-autenticacion-local",
+        "api-catalogo",
         "api-configuracion",
         "api-ejecuciones",
+        "api-reportes",
+        "api-universos",
         "api-usuarios"
       ]
     },
@@ -175,7 +191,9 @@
       "dependsOn": [
         "api-plataforma",
         "api-usuarios",
-        "contratos-configuracion"
+        "api-nucleo",
+        "contratos-configuracion",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/configuracion"
@@ -197,7 +215,8 @@
       "instructions": "apps/api/AGENTS.md",
       "consumers": [
         "api-catalogo",
-        "api-ejecuciones"
+        "api-ejecuciones",
+        "api-plataforma"
       ]
     },
     {
@@ -222,6 +241,7 @@
       ],
       "dependsOn": [
         "api-plataforma",
+        "api-nucleo",
         "contratos-autenticacion-local"
       ],
       "contracts": [
@@ -241,7 +261,10 @@
         "apps/api/src/modulos/autenticacion-local/README.md"
       ],
       "instructions": "apps/api/AGENTS.md",
-      "consumers": []
+      "consumers": [
+        "api-plataforma",
+        "api-usuarios"
+      ]
     },
     {
       "id": "api-usuarios",
@@ -266,7 +289,10 @@
       ],
       "dependsOn": [
         "api-plataforma",
-        "contratos-usuarios"
+        "api-autenticacion-local",
+        "api-nucleo",
+        "contratos-usuarios",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/usuarios"
@@ -312,12 +338,16 @@
       ],
       "publicEntrypoints": [
         "apps/api/src/modulos/catalogo/aplicacion/servicio-catalogo.ts",
-        "apps/api/src/modulos/catalogo/http/rutas.ts"
+        "apps/api/src/modulos/catalogo/http/rutas.ts",
+        "apps/api/src/modulos/catalogo/infraestructura/cliente-bigquery-metadatos.ts"
       ],
       "dependsOn": [
         "api-configuracion",
         "api-usuarios",
-        "contratos-catalogo"
+        "api-plataforma",
+        "api-nucleo",
+        "contratos-catalogo",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/catalogo"
@@ -361,12 +391,16 @@
       ],
       "publicEntrypoints": [
         "apps/api/src/modulos/universos/http/rutas.ts",
-        "apps/api/src/modulos/universos/infraestructura/repositorio-universos-postgres.ts"
+        "apps/api/src/modulos/universos/infraestructura/repositorio-universos-postgres.ts",
+        "apps/api/src/modulos/universos/dominio/resolver-tabla-universo.ts"
       ],
       "dependsOn": [
         "api-catalogo",
         "api-usuarios",
-        "contratos-universos"
+        "api-plataforma",
+        "api-nucleo",
+        "contratos-universos",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/universos"
@@ -387,6 +421,7 @@
       ],
       "instructions": "apps/api/AGENTS.md",
       "consumers": [
+        "api-ejecuciones",
         "api-reportes"
       ]
     },
@@ -415,7 +450,10 @@
         "api-catalogo",
         "api-universos",
         "api-usuarios",
-        "contratos-reportes"
+        "api-plataforma",
+        "api-nucleo",
+        "contratos-reportes",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/reportes",
@@ -469,7 +507,10 @@
         "api-catalogo",
         "api-configuracion",
         "api-plataforma",
-        "contratos-ejecuciones"
+        "api-universos",
+        "api-nucleo",
+        "contratos-ejecuciones",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/ejecuciones"
@@ -520,7 +561,8 @@
         "web-ejecuciones",
         "web-catalogo",
         "web-universos",
-        "web-usuarios"
+        "web-usuarios",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/autenticacion-local"
@@ -572,7 +614,8 @@
       ],
       "publicEntrypoints": [
         "apps/web/src/compartido/api/cliente.ts",
-        "apps/web/src/compartido/componentes"
+        "apps/web/src/compartido/componentes",
+        "apps/web/src/compartido/utiles/fechas.ts"
       ],
       "dependsOn": [
         "contratos-comun"
@@ -757,7 +800,9 @@
       "dependsOn": [
         "web-compartido",
         "contratos-usuarios",
-        "contratos-autenticacion-local"
+        "contratos-autenticacion-local",
+        "web-catalogo",
+        "web-universos"
       ],
       "contracts": [
         "@reportes/contratos/usuarios",
@@ -823,7 +868,10 @@
       ],
       "instructions": "apps/web/AGENTS.md",
       "consumers": [
-        "web-app"
+        "web-app",
+        "web-reportes",
+        "web-universos",
+        "web-usuarios"
       ]
     },
     {
@@ -848,7 +896,8 @@
       "dependsOn": [
         "web-compartido",
         "contratos-universos",
-        "contratos-catalogo"
+        "contratos-catalogo",
+        "web-catalogo"
       ],
       "contracts": [
         "@reportes/contratos/universos",
@@ -869,7 +918,9 @@
       ],
       "instructions": "apps/web/AGENTS.md",
       "consumers": [
-        "web-app"
+        "web-app",
+        "web-reportes",
+        "web-usuarios"
       ]
     },
     {
@@ -900,7 +951,9 @@
         "contratos-reportes",
         "contratos-catalogo",
         "contratos-universos",
-        "web-ejecuciones"
+        "web-ejecuciones",
+        "web-catalogo",
+        "web-universos"
       ],
       "contracts": [
         "@reportes/contratos/reportes",
@@ -947,7 +1000,9 @@
       "publicEntrypoints": [
         "apps/web/src/modulos/ejecuciones/pagina-descargas.tsx",
         "apps/web/src/modulos/ejecuciones/descargador-secuencial.ts",
-        "apps/web/src/modulos/ejecuciones/api.ts"
+        "apps/web/src/modulos/ejecuciones/api.ts",
+        "apps/web/src/modulos/ejecuciones/componentes/descarga-ejecucion.tsx",
+        "apps/web/src/modulos/ejecuciones/presentacion-ejecucion.ts"
       ],
       "dependsOn": [
         "web-compartido",
@@ -1011,6 +1066,7 @@
       ],
       "instructions": "packages/contratos/AGENTS.md",
       "consumers": [
+        "api-nucleo",
         "contratos-autenticacion-local",
         "contratos-catalogo",
         "contratos-configuracion",
@@ -1060,6 +1116,14 @@
       "instructions": "packages/contratos/AGENTS.md",
       "consumers": [
         "api-autenticacion-local",
+        "api-catalogo",
+        "api-configuracion",
+        "api-ejecuciones",
+        "api-reportes",
+        "api-universos",
+        "api-usuarios",
+        "contratos-usuarios",
+        "web-app",
         "web-autenticacion",
         "web-usuarios"
       ]
@@ -1126,7 +1190,8 @@
         "packages/contratos/src/usuarios/index.ts"
       ],
       "dependsOn": [
-        "contratos-comun"
+        "contratos-comun",
+        "contratos-autenticacion-local"
       ],
       "contracts": [
         "@reportes/contratos/usuarios"
@@ -1231,6 +1296,7 @@
       "instructions": "packages/contratos/AGENTS.md",
       "consumers": [
         "api-universos",
+        "contratos-reportes",
         "web-reportes",
         "web-universos"
       ]
@@ -1255,7 +1321,8 @@
         "packages/contratos/src/reportes/index.ts"
       ],
       "dependsOn": [
-        "contratos-comun"
+        "contratos-comun",
+        "contratos-universos"
       ],
       "contracts": [
         "@reportes/contratos/reportes"

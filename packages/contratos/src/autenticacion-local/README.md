@@ -29,6 +29,14 @@ Define sesión pública y payloads de acceso local.
 ## Consumidores
 
 - `api-autenticacion-local`
+- `api-catalogo`
+- `api-configuracion`
+- `api-ejecuciones`
+- `api-reportes`
+- `api-universos`
+- `api-usuarios`
+- `contratos-usuarios`
+- `web-app`
 - `web-autenticacion`
 - `web-usuarios`
 

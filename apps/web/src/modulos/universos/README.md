@@ -27,10 +27,13 @@ Administra agrupaciones de tablas y asignaciones por usuario.
 - `web-compartido`
 - `contratos-universos`
 - `contratos-catalogo`
+- `web-catalogo`
 
 ## Consumidores
 
 - `web-app`
+- `web-reportes`
+- `web-usuarios`
 
 ## Contratos
 

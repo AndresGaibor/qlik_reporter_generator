@@ -31,6 +31,9 @@ Permite sincronizar, publicar y configurar tablas visibles.
 ## Consumidores
 
 - `web-app`
+- `web-reportes`
+- `web-universos`
+- `web-usuarios`
 
 ## Contratos
 

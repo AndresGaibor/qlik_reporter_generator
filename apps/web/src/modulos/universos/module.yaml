@@ -21,8 +21,11 @@ dependsOn:
   - "web-compartido"
   - "contratos-universos"
   - "contratos-catalogo"
+  - "web-catalogo"
 consumers:
   - "web-app"
+  - "web-reportes"
+  - "web-usuarios"
 contracts:
   - "@reportes/contratos/universos"
   - "@reportes/contratos/catalogo"

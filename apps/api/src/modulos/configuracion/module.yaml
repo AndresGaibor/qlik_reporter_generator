@@ -22,10 +22,13 @@ publicEntrypoints:
 dependsOn:
   - "api-plataforma"
   - "api-usuarios"
+  - "api-nucleo"
   - "contratos-configuracion"
+  - "contratos-autenticacion-local"
 consumers:
   - "api-catalogo"
   - "api-ejecuciones"
+  - "api-plataforma"
 contracts:
   - "@reportes/contratos/configuracion"
 routes:

@@ -27,6 +27,8 @@ dependsOn:
   - "contratos-catalogo"
   - "contratos-universos"
   - "web-ejecuciones"
+  - "web-catalogo"
+  - "web-universos"
 consumers:
   - "web-app"
 contracts:

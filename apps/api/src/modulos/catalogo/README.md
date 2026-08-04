@@ -24,12 +24,16 @@ Sincroniza metadatos BigQuery, publica tablas y asigna permisos directos.
 
 - `apps/api/src/modulos/catalogo/aplicacion/servicio-catalogo.ts`
 - `apps/api/src/modulos/catalogo/http/rutas.ts`
+- `apps/api/src/modulos/catalogo/infraestructura/cliente-bigquery-metadatos.ts`
 
 ## Dependencias
 
 - `api-configuracion`
 - `api-usuarios`
+- `api-plataforma`
+- `api-nucleo`
 - `contratos-catalogo`
+- `contratos-autenticacion-local`
 
 ## Consumidores
 

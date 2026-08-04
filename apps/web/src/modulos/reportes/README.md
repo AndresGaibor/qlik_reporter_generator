@@ -33,6 +33,8 @@ Crea, lista y muestra definiciones de reporte sobre orígenes autorizados.
 - `contratos-catalogo`
 - `contratos-universos`
 - `web-ejecuciones`
+- `web-catalogo`
+- `web-universos`
 
 ## Consumidores
 

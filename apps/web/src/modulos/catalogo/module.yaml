@@ -23,6 +23,9 @@ dependsOn:
   - "contratos-catalogo"
 consumers:
   - "web-app"
+  - "web-reportes"
+  - "web-universos"
+  - "web-usuarios"
 contracts:
   - "@reportes/contratos/catalogo"
 routes:

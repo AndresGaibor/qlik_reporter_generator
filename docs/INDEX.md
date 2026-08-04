@@ -16,10 +16,12 @@ bun run project:list
 bun run project:show <id>
 bun run project:dependencies <id>
 bun run project:dependents <id>
+bun run agent:boundaries
 ```
 
 Las tarjetas `README.md` y `module.yaml` de cada módulo se generan desde
-`scripts/agent/catalog.ts` y se verifican con `bun run agent:check`.
+`scripts/agent/catalog.ts`. `bun run agent:check` valida tanto su sincronización
+como los límites inferidos desde imports, exports públicos, contratos y rutas.
 
 ## Historial de implementación
 

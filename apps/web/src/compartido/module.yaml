@@ -19,6 +19,7 @@ doesNotOwn:
 publicEntrypoints:
   - "apps/web/src/compartido/api/cliente.ts"
   - "apps/web/src/compartido/componentes"
+  - "apps/web/src/compartido/utiles/fechas.ts"
 dependsOn:
   - "contratos-comun"
 consumers:

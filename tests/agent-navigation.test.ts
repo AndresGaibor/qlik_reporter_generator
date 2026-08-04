@@ -39,6 +39,7 @@ describe("navegación para agentes", () => {
       "check:affected",
       "check",
       "agent:map",
+      "agent:boundaries",
       "agent:check",
       "project:list",
       "project:show",
@@ -84,6 +85,11 @@ describe("navegación para agentes", () => {
     ]) {
       expect(mapa).not.toContain(prohibido);
     }
+  });
+
+  test("el gate de límites contrasta código y catálogo", () => {
+    const resultado = ejecutar(["agent:boundaries"]);
+    expect(resultado.exitCode, resultado.stderr.toString()).toBe(0);
   });
 
   test("los artefactos generados están sincronizados", () => {
