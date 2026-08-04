@@ -14,6 +14,7 @@ interface Props {
   cargando?: boolean;
   error?: string;
   seleccionadas: string[];
+  obligatorias?: string[];
   busqueda: string;
   onBusqueda: (valor: string) => void;
   onAlternar: (nombre: string) => void;
@@ -40,6 +41,7 @@ export function TablaColumnasReporte({
   cargando = false,
   error,
   seleccionadas,
+  obligatorias = [],
   busqueda,
   onBusqueda,
   onAlternar,
@@ -81,9 +83,9 @@ export function TablaColumnasReporte({
           className="mt-6 shrink-0"
           onClick={() => {
             for (const columna of visibles) {
-              if (!seleccionadas.includes(columna.nombre)) {
+              if (obligatorias.includes(columna.nombre)) continue;
+              if (todasVisibles || !seleccionadas.includes(columna.nombre))
                 onAlternar(columna.nombre);
-              }
             }
           }}
         >
@@ -106,6 +108,7 @@ export function TablaColumnasReporte({
             <tr>
               {visibles.map((columna) => {
                 const seleccionada = seleccionadas.includes(columna.nombre);
+                const obligatoria = obligatorias.includes(columna.nombre);
                 return (
                   <th
                     key={columna.nombre}
@@ -115,6 +118,7 @@ export function TablaColumnasReporte({
                       <input
                         type="checkbox"
                         checked={seleccionada}
+                        disabled={obligatoria}
                         onChange={() => onAlternar(columna.nombre)}
                         aria-label={`Seleccionar ${columna.nombre}`}
                       />
@@ -124,6 +128,7 @@ export function TablaColumnasReporte({
                         </span>
                         <span className="mt-1 block font-sans text-[10px] font-normal uppercase text-ink-400">
                           {columna.tipo}
+                          {obligatoria ? " · Obligatoria" : ""}
                         </span>
                       </span>
                     </label>

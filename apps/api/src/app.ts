@@ -32,12 +32,17 @@ import { RepositorioConfiguracionPostgres } from "./modulos/configuracion/infrae
 import { RepositorioDatasetsPostgres } from "./modulos/configuracion/infraestructura/repositorio-datasets-postgres";
 import { ValidadorDatasetBigQuery } from "./modulos/configuracion/infraestructura/validador-dataset-bigquery";
 import { ConstructorConsultaReportes } from "./modulos/ejecuciones/aplicacion/constructor-consulta-reportes";
+import type {
+  EstadoWorker,
+  ServicioEstadoWorker,
+} from "./modulos/ejecuciones/aplicacion/estado-worker";
 import { ServicioEjecuciones } from "./modulos/ejecuciones/aplicacion/servicio-ejecuciones";
 import { crearRutasEjecuciones } from "./modulos/ejecuciones/http/rutas";
 import { ClienteBigQueryEjecuciones } from "./modulos/ejecuciones/infraestructura/cliente-bigquery";
 import { ClienteGcs } from "./modulos/ejecuciones/infraestructura/cliente-gcs";
 import { FuenteDefinicionPostgres } from "./modulos/ejecuciones/infraestructura/fuente-definicion-postgres";
 import { RepositorioEjecucionesPostgres } from "./modulos/ejecuciones/infraestructura/repositorio-ejecuciones-postgres";
+import { RepositorioEstadoWorkerPostgres } from "./modulos/ejecuciones/infraestructura/repositorio-estado-worker-postgres";
 import { ServicioReportes } from "./modulos/reportes/aplicacion/servicio-reportes";
 import { crearRutasReportes } from "./modulos/reportes/http/rutas";
 import { CatalogoVisiblePostgres } from "./modulos/reportes/infraestructura/catalogo-visible-postgres";
@@ -85,6 +90,7 @@ export interface DependenciasAplicacion {
   servicioReportes?: ServicioReportes;
   servicioUniversos?: ServicioUniversosHttp;
   servicioEjecuciones?: ServicioEjecuciones;
+  servicioEstadoWorker?: ServicioEstadoWorker;
 }
 export async function crearAplicacion(
   dependencias: DependenciasAplicacion = {},
@@ -149,6 +155,9 @@ export async function crearAplicacion(
       ),
       configuracionCostos,
     );
+  const servicioEstadoWorker =
+    dependencias.servicioEstadoWorker ??
+    new RepositorioEstadoWorkerPostgres(conexion);
   const app = new Hono();
   app.use(trimTrailingSlash());
   app.use(
@@ -198,13 +207,24 @@ export async function crearAplicacion(
       );
     return next();
   });
-  app.get("/api/salud", (c) =>
-    responderExito(c, {
+  app.get("/api/salud", async (c) => {
+    let worker: EstadoWorker;
+    try {
+      worker = await servicioEstadoWorker.obtener();
+    } catch {
+      worker = {
+        estado: "caido" as const,
+        ultimoLatido: null,
+        error: "No se pudo consultar el estado del worker.",
+      };
+    }
+    return responderExito(c, {
       estado: "ok",
       arquitectura: "monolito-modular",
       proveedor: "bigquery",
-    }),
-  );
+      worker,
+    });
+  });
   app.route("/api/setup", crearRutasConfiguracion(servicioConfiguracion));
   app.route(
     "/api/auth",

@@ -43,6 +43,7 @@ export class FuenteDefinicionPostgres implements FuenteDefinicionReporte {
               id: tablasCatalogo.id,
               identificador: tablasCatalogo.identificador,
               campoFecha: tablasCatalogo.campoFecha,
+              columnasObligatorias: tablasCatalogo.columnasObligatorias,
             })
             .from(tablasCatalogo)
             .where(eq(tablasCatalogo.id, relacion.tablaId))
@@ -59,6 +60,7 @@ export class FuenteDefinicionPostgres implements FuenteDefinicionReporte {
             id: tabla.id,
             identificador: tabla.identificador,
             campoFecha: tabla.campoFecha,
+            columnasObligatorias: tabla.columnasObligatorias,
             columnas: columnas.map((columna) => columna.nombre),
           },
         });
@@ -93,6 +95,7 @@ export class FuenteDefinicionPostgres implements FuenteDefinicionReporte {
       campoFecha: tabla.campoFecha,
       columnasPermitidas: columnas.map((item) => item.nombre),
       columnasSeleccionadas: reporte.columnas,
+      columnasOrden: tabla.columnasObligatorias,
       desde: reporte.rangoDesde.toISOString().slice(0, 10),
       hasta: reporte.rangoHasta.toISOString().slice(0, 10),
     };

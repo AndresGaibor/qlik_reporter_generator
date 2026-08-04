@@ -112,3 +112,15 @@ test("presenta la estimación actual de datos y costo", () => {
   expect(vista.textContent).toContain("$0,0001");
   expect(vista.textContent).toContain("puede variar");
 });
+
+test("explica cuando el dry-run no leería datos para el periodo", () => {
+  const vista = montar(
+    <EstimacionCostoReporte
+      estimacion={{ bytesEstimados: "0", costoMicros: "0" }}
+      cargando={false}
+    />,
+  );
+  expect(vista.textContent).toContain(
+    "BigQuery no leería datos para el periodo seleccionado",
+  );
+});

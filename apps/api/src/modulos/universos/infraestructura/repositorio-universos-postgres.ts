@@ -182,6 +182,7 @@ export class RepositorioUniversosPostgres {
           orden: universoTablas.orden,
           alias: tablasCatalogo.alias,
           campoFecha: tablasCatalogo.campoFecha,
+          columnasObligatorias: tablasCatalogo.columnasObligatorias,
         })
         .from(universoTablas)
         .innerJoin(
@@ -207,6 +208,7 @@ export class RepositorioUniversosPostgres {
           alias: relacion.alias,
           orden: relacion.orden,
           campoFecha: relacion.campoFecha,
+          columnasObligatorias: relacion.columnasObligatorias,
           columnas: columnas.map((columna) => columna.nombre),
         });
       }

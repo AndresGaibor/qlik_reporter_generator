@@ -60,6 +60,7 @@ export function EstimacionCostoReporte({
       </div>
     );
   if (!estimacion) return null;
+  const sinDatosEstimados = BigInt(estimacion.bytesEstimados) === 0n;
   return (
     <div data-estimacion-costo className="space-y-3">
       <dl className="grid grid-cols-2 gap-3">
@@ -76,6 +77,11 @@ export function EstimacionCostoReporte({
           </dd>
         </div>
       </dl>
+      {sinDatosEstimados && (
+        <p className="text-sm leading-5 text-ink-600">
+          BigQuery no leería datos para el periodo seleccionado.
+        </p>
+      )}
       <p className="text-xs leading-5 text-ink-500">
         Es una referencia obtenida con dry-run; puede variar antes de la
         ejecución.

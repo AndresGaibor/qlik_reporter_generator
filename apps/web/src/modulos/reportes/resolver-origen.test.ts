@@ -6,6 +6,7 @@ const tabla = {
   identificador: "proyecto.dataset.diaria",
   alias: "Diaria",
   campoFecha: "fecha",
+  columnasObligatorias: ["fecha"],
   columnas: [
     {
       nombre: "fecha",
@@ -26,6 +27,7 @@ const universo = {
       alias: "Mensual",
       orden: 0,
       campoFecha: "mes",
+      columnasObligatorias: ["mes"],
       columnas: ["mes", "total"],
     },
   ],

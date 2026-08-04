@@ -93,12 +93,24 @@ export function PaginaNuevoReporte() {
     queryFn: listarUniversosVisibles,
   });
 
-  const origen = resolverOrigenVisual({
-    tipo: tipoOrigen,
-    id: origenId,
-    tablas: catalogo.data ?? [],
-    universos: universos.data ?? [],
-  });
+  const origen = useMemo(
+    () =>
+      resolverOrigenVisual({
+        tipo: tipoOrigen,
+        id: origenId,
+        tablas: catalogo.data ?? [],
+        universos: universos.data ?? [],
+      }),
+    [tipoOrigen, origenId, catalogo.data, universos.data],
+  );
+  const columnasSeleccionadas = useMemo(
+    () =>
+      [...(origen?.columnasObligatorias ?? []), ...columnas].filter(
+        (columna, indice, todas) => todas.indexOf(columna) === indice,
+      ),
+    [origen?.columnasObligatorias, columnas],
+  );
+
   const origenEntrada = origenId
     ? tipoOrigen === "tabla"
       ? { tipo: "tabla" as const, tablaId: origenId }
@@ -128,7 +140,13 @@ export function PaginaNuevoReporte() {
   const totalFuentes =
     fuentesDisponibles.tablas.length + fuentesDisponibles.universos.length;
   const entradaEstimacion = useMemo<GuardarReporteEntrada | null>(() => {
-    if (!origenId || columnas.length === 0 || !desde || !hasta || desde > hasta)
+    if (
+      !origenId ||
+      columnasSeleccionadas.length === 0 ||
+      !desde ||
+      !hasta ||
+      desde > hasta
+    )
       return null;
     return {
       nombre: nombre.trim() || "Estimación temporal",
@@ -137,10 +155,18 @@ export function PaginaNuevoReporte() {
         tipoOrigen === "tabla"
           ? { tipo: "tabla", tablaId: origenId }
           : { tipo: "universo", universoId: origenId },
-      columnas,
+      columnas: columnasSeleccionadas,
       rango: { desde, hasta },
     };
-  }, [columnas, descripcion, desde, hasta, nombre, origenId, tipoOrigen]);
+  }, [
+    columnasSeleccionadas,
+    descripcion,
+    desde,
+    hasta,
+    nombre,
+    origenId,
+    tipoOrigen,
+  ]);
   const [entradaEstimacionDebounced, setEntradaEstimacionDebounced] =
     useState<GuardarReporteEntrada | null>(null);
   useEffect(() => {
@@ -240,7 +266,7 @@ export function PaginaNuevoReporte() {
       origenId,
       desde,
       hasta,
-      columnas,
+      columnas: columnasSeleccionadas,
     });
     setErrores(siguientesErrores);
     if (Object.keys(siguientesErrores).length > 0) {
@@ -262,7 +288,7 @@ export function PaginaNuevoReporte() {
               tipo: "universo",
               universoId: origenId,
             },
-      columnas,
+      columnas: columnasSeleccionadas,
       rango: { desde, hasta },
     };
     crear.mutate(entrada);
@@ -449,9 +475,9 @@ export function PaginaNuevoReporte() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        onClick={() => setColumnas([])}
+                        onClick={() => setColumnas(origen.columnasObligatorias)}
                       >
-                        Limpiar
+                        Limpiar opcionales
                       </Button>
                     </div>
                   )}
@@ -484,10 +510,13 @@ export function PaginaNuevoReporte() {
                       filas={vistaPrevia.data?.filas ?? []}
                       cargando={vistaPrevia.isLoading}
                       error={vistaPrevia.error?.message}
-                      seleccionadas={columnas}
+                      seleccionadas={columnasSeleccionadas}
+                      obligatorias={origen.columnasObligatorias}
                       busqueda={busquedaColumnas}
                       onBusqueda={setBusquedaColumnas}
                       onAlternar={(nombre) => {
+                        if (origen.columnasObligatorias.includes(nombre))
+                          return;
                         setColumnas((actuales) =>
                           actuales.includes(nombre)
                             ? actuales.filter((valor) => valor !== nombre)
@@ -546,7 +575,7 @@ export function PaginaNuevoReporte() {
                   <div>
                     <dt className="text-ink-500">Columnas seleccionadas</dt>
                     <dd className="mt-1 text-2xl font-semibold text-brand-700">
-                      {columnas.length}
+                      {columnasSeleccionadas.length}
                     </dd>
                   </div>
                 </dl>

@@ -5,6 +5,7 @@ export interface OrigenVisualResuelto {
   alias: string;
   campoFecha: string;
   columnas: string[];
+  columnasObligatorias: string[];
 }
 
 export function resolverOrigenVisual(entrada: {
@@ -20,6 +21,9 @@ export function resolverOrigenVisual(entrada: {
           alias: tabla.alias,
           campoFecha: tabla.campoFecha,
           columnas: tabla.columnas.map((columna) => columna.nombre),
+          columnasObligatorias: tabla.columnasObligatorias?.length
+            ? tabla.columnasObligatorias
+            : [tabla.campoFecha],
         }
       : null;
   }
@@ -34,6 +38,9 @@ export function resolverOrigenVisual(entrada: {
         alias: `${universo?.nombre} · ${tabla.alias}`,
         campoFecha: tabla.campoFecha,
         columnas: tabla.columnas,
+        columnasObligatorias: tabla.columnasObligatorias?.length
+          ? tabla.columnasObligatorias
+          : [tabla.campoFecha],
       }
     : null;
 }

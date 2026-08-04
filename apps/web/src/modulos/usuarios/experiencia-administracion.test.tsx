@@ -107,7 +107,7 @@ test("configuración valida límites antes de enviar", () => {
   expect(validarLimitesCosto(10, 100)).toEqual({});
 });
 
-test("configuración explica alcance y seguridad sin secretos", () => {
+test("configuración prioriza fuentes, servicios y límites sin banners decorativos", () => {
   datosPorConsulta.set("configuracion-admin", {
     proyectoId: "proyecto-reportes",
     dataset: "reportes_operativos",
@@ -121,9 +121,27 @@ test("configuración explica alcance y seguridad sin secretos", () => {
     limiteMensualDolares: 100,
   });
   const vista = montar(<PaginaConfiguracion />);
-  expect(vista.textContent).toContain("Credenciales protegidas");
-  expect(vista.textContent).toContain("No se muestran contraseñas");
-  expect(vista.textContent).toContain("Presupuesto máximo");
+  const texto = vista.textContent ?? "";
+  expect(texto.indexOf("Servicios")).toBeLessThan(
+    texto.indexOf("Fuentes de datos"),
+  );
+  expect(texto.indexOf("Fuentes de datos")).toBeLessThan(
+    texto.indexOf("Límites de consumo"),
+  );
+  expect(texto).not.toContain(
+    "Habilita los datasets que podrán incorporarse al catálogo",
+  );
+  expect(texto).not.toContain(
+    "Añadir uno no modifica ni elimina los anteriores",
+  );
+  expect(texto).not.toContain(
+    "Conexiones utilizadas para generar reportes y enviar notificaciones",
+  );
+  expect(texto).not.toContain(
+    "Antes de iniciar un reporte, el sistema comprueba automáticamente",
+  );
+  expect(texto).not.toContain("Credenciales protegidas");
+  expect(texto).not.toContain("Protección activa");
 });
 
 test("configuración permite entrar en edición con controles explicados", () => {
@@ -145,6 +163,7 @@ test("configuración permite entrar en edición con controles explicados", () =>
   );
   act(() => editar?.click());
   expect(vista.querySelector('textarea[name="googleJson"]')).not.toBeNull();
+  expect(vista.querySelector('input[name="dataset"]')).toBeNull();
   expect(vista.textContent).toContain("Cargar archivo .json");
   expect(
     vista

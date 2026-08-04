@@ -22,6 +22,7 @@ import {
   publicarTabla,
   sincronizarCatalogo,
 } from "./api";
+import { FormularioPublicacionTabla } from "./formulario-publicacion-tabla";
 
 const MAX_TABLAS_SINCRONIZACION = 100;
 
@@ -63,13 +64,11 @@ export function PaginaCatalogo() {
   const publicar = useMutation({
     mutationFn: ({
       id,
-      alias,
-      campoFecha,
+      entrada,
     }: {
       id: string;
-      alias: string;
-      campoFecha: string;
-    }) => publicarTabla(id, { alias, campoFecha }),
+      entrada: Parameters<typeof publicarTabla>[1];
+    }) => publicarTabla(id, entrada),
     onSuccess: async () => {
       avisos.mostrarExito("La tabla quedó disponible para crear reportes.");
       await refrescar();
@@ -472,54 +471,13 @@ export function PaginaCatalogo() {
                         </div>
                       </details>
 
-                      <form
-                        className="mt-5 grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-                        onSubmit={(evento) => {
-                          evento.preventDefault();
-                          const datos = new FormData(evento.currentTarget);
-                          publicar.mutate({
-                            id: tabla.id,
-                            alias: String(datos.get("alias")),
-                            campoFecha: String(datos.get("campoFecha")),
-                          });
-                        }}
-                      >
-                        <Campo
-                          etiqueta="Nombre visible"
-                          name="alias"
-                          defaultValue={tabla.alias}
-                          ayuda="Este nombre verá la persona que crea reportes."
-                          required
-                        />
-                        <Selector
-                          etiqueta="Columna de fecha"
-                          name="campoFecha"
-                          defaultValue={tabla.campoFecha ?? ""}
-                          ayuda="Se utilizará para aplicar el rango de fechas."
-                          required
-                        >
-                          <option value="" disabled>
-                            Selecciona una columna…
-                          </option>
-                          {tabla.columnas.map((columna) => (
-                            <option key={columna.nombre} value={columna.nombre}>
-                              {columna.nombre} ({columna.tipo})
-                            </option>
-                          ))}
-                        </Selector>
-                        <div className="flex items-end">
-                          <Button
-                            className="w-full md:w-auto"
-                            disabled={guardandoEsta}
-                          >
-                            {guardandoEsta
-                              ? "Guardando…"
-                              : tabla.publicada
-                                ? "Actualizar publicación"
-                                : "Publicar tabla"}
-                          </Button>
-                        </div>
-                      </form>
+                      <FormularioPublicacionTabla
+                        tabla={tabla}
+                        guardando={guardandoEsta}
+                        onGuardar={(entrada) =>
+                          publicar.mutate({ id: tabla.id, entrada })
+                        }
+                      />
                     </CardContent>
                   </Card>
                 );

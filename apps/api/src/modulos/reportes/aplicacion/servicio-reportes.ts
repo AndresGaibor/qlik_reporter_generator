@@ -23,6 +23,7 @@ export interface OrigenVisibleReporte {
   identificador: string;
   campoFecha: string;
   columnas: string[];
+  columnasObligatorias?: string[];
 }
 export interface CatalogoVisible {
   resolverOrigenVisible(
@@ -58,6 +59,16 @@ export class ServicioReportes {
     );
     if (!origen)
       throw new Error("El usuario no tiene permiso para usar el origen");
+    const obligatorias = origen.columnasObligatorias?.length
+      ? origen.columnasObligatorias
+      : [origen.campoFecha];
+    const configuracionInvalida = obligatorias.find(
+      (columna) => !origen.columnas.includes(columna),
+    );
+    if (configuracionInvalida)
+      throw new Error(
+        `La columna obligatoria ${configuracionInvalida} ya no está autorizada`,
+      );
     const faltantes = datos.columnas.filter(
       (columna) => !origen.columnas.includes(columna),
     );
@@ -65,7 +76,10 @@ export class ServicioReportes {
       throw new Error(`Columnas no autorizadas: ${faltantes.join(", ")}`);
     if (!origen.columnas.includes(origen.campoFecha))
       throw new Error("El origen no tiene un campo de fecha válido");
-    return { datos, origen };
+    const columnas = [...obligatorias, ...datos.columnas].filter(
+      (columna, indice, todas) => todas.indexOf(columna) === indice,
+    );
+    return { datos: { ...datos, columnas }, origen };
   }
   async crear(usuarioId: string, entrada: GuardarReporteEntrada) {
     const { datos } = await this.validar(usuarioId, entrada);

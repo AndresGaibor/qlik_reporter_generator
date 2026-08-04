@@ -315,6 +315,7 @@ export const catalogoProyecto: CatalogoProyecto = {
         "columnas",
         "alias",
         "campo de fecha",
+        "columnas obligatorias y orden de exportación",
         "permisos directos",
       ],
       ["credenciales Google", "universos", "definiciones de reportes"],
@@ -553,6 +554,7 @@ export const catalogoProyecto: CatalogoProyecto = {
       [
         "pantalla de catálogo",
         "selección de campo de fecha",
+        "columnas obligatorias y orden de exportación",
         "permisos directos",
       ],
       ["consulta BigQuery", "credenciales", "universos"],
@@ -618,6 +620,7 @@ export const catalogoProyecto: CatalogoProyecto = {
         "descargador-secuencial.ts",
         "api.ts",
         "componentes/descarga-ejecucion.tsx",
+        "componentes/dialogo-script-sql.tsx",
         "presentacion-ejecucion.ts",
       ],
     ),
@@ -645,7 +648,7 @@ export const catalogoProyecto: CatalogoProyecto = {
     contrato(
       "catalogo",
       "Contratos de catálogo",
-      "Define tablas, columnas, publicación y permisos directos.",
+      "Define tablas, columnas obligatorias, publicación y permisos directos.",
     ),
     contrato(
       "universos",

@@ -25,7 +25,14 @@ export interface ExportadorReporte {
   exportar(
     ejecucionId: string,
     consulta: ConsultaAutorizada,
-    opciones: { maximoFilasPorArchivo: number },
+    opciones: {
+      maximoFilasPorArchivo: number;
+      alCrearScript?: (script: string) => Promise<void>;
+      alCrearTrabajo?: (referencia: {
+        id: string;
+        ubicacion?: string | null;
+      }) => Promise<boolean | undefined>;
+    },
   ): Promise<{ filas: bigint; archivos: ArchivoExportado[] }>;
 }
 export interface RegistroArchivos {
@@ -33,6 +40,12 @@ export interface RegistroArchivos {
     ejecucionId: string,
     archivos: ArchivoExportado[],
   ): Promise<void>;
+  guardarScript?(id: string, script: string): Promise<void>;
+  registrarTrabajoBigquery?(
+    id: string,
+    referencia: { id: string; ubicacion?: string | null },
+  ): Promise<boolean>;
+  finalizarCancelacion?(id: string): Promise<void>;
 }
 export class ProcesadorEjecuciones {
   constructor(
@@ -51,16 +64,25 @@ export class ProcesadorEjecuciones {
       );
       const resultado = await this.exportador.exportar(trabajo.id, consulta, {
         maximoFilasPorArchivo: 1_000_000,
+        alCrearScript: (script) =>
+          this.archivos.guardarScript?.(trabajo.id, script) ??
+          Promise.resolve(),
+        alCrearTrabajo: (referencia) =>
+          this.archivos.registrarTrabajoBigquery?.(trabajo.id, referencia) ??
+          Promise.resolve(true),
       });
       await this.archivos.registrarArchivos(trabajo.id, resultado.archivos);
       await this.cola.completar(trabajo.id, { filas: resultado.filas });
     } catch (error) {
-      await this.cola.fallar(
-        trabajo.id,
-        error instanceof Error
-          ? error.message
-          : "Fallo desconocido de exportación",
-      );
+      if (error instanceof Error && error.message === "Ejecución cancelada")
+        await this.archivos.finalizarCancelacion?.(trabajo.id);
+      else
+        await this.cola.fallar(
+          trabajo.id,
+          error instanceof Error
+            ? error.message
+            : "Fallo desconocido de exportación",
+        );
     }
     return true;
   }

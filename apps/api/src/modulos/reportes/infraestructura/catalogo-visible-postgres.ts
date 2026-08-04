@@ -54,6 +54,7 @@ export class CatalogoVisiblePostgres implements CatalogoVisible {
       id,
       identificador: tabla.identificador,
       campoFecha: tabla.campoFecha,
+      columnasObligatorias: tabla.columnasObligatorias,
       columnas: columnas.map((c) => c.nombre),
     };
   }

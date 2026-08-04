@@ -29,6 +29,7 @@ import {
   EnlaceNavegacion,
   debeRedirigirRutaAdmin,
   esRutaActiva,
+  mensajeEstadoWorker,
 } from "./layout-principal";
 
 (
@@ -80,4 +81,9 @@ test("espera la sesión antes de proteger rutas administrativas", () => {
   expect(debeRedirigirRutaAdmin(undefined, "/catalogo")).toBe(false);
   expect(debeRedirigirRutaAdmin("admin", "/catalogo")).toBe(false);
   expect(debeRedirigirRutaAdmin("usuario", "/catalogo")).toBe(true);
+});
+
+test("describe cuando el worker no está disponible", () => {
+  expect(mensajeEstadoWorker("activo", null)).toBeNull();
+  expect(mensajeEstadoWorker("caido", null)).toContain("no está disponible");
 });

@@ -1,5 +1,6 @@
 import { clienteApi } from "@/compartido/api/cliente";
 import type {
+  PublicarTablaEntrada,
   TablaAdministrable,
   TablaOrigen,
   TablaPublicada,
@@ -14,10 +15,7 @@ export const sincronizarCatalogo = (identificadores: string[]) =>
   clienteApi.post<{ tablas: number }>("/admin/catalogo/sincronizar", {
     identificadores,
   });
-export const publicarTabla = (
-  id: string,
-  entrada: { alias: string; campoFecha: string },
-) =>
+export const publicarTabla = (id: string, entrada: PublicarTablaEntrada) =>
   clienteApi.patch<TablaPublicada>(`/admin/catalogo/${id}/publicar`, entrada);
 
 export const asignarTablas = (usuarioId: string, tablaIds: string[]) =>

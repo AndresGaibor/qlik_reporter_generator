@@ -35,7 +35,13 @@ export function SelectorRangoFechas({ desde, hasta, onChange, error }: Props) {
   const elegir = (rango: DateRange | undefined) => {
     if (!rango?.from) return;
     onChange({ desde: aIso(rango.from), hasta: aIso(rango.to ?? rango.from) });
-    if (rango.to) setAbierto(false);
+    if (
+      rango?.from &&
+      rango?.to &&
+      rango.from.getTime() !== rango.to.getTime()
+    ) {
+      setAbierto(false);
+    }
   };
   return (
     <div className="relative space-y-2">
@@ -68,6 +74,7 @@ export function SelectorRangoFechas({ desde, hasta, onChange, error }: Props) {
             min={1}
             selected={seleccionado}
             onSelect={elegir}
+            defaultMonth={aFecha(desde)}
             showOutsideDays
             formatters={{
               formatCaption: (mes) =>

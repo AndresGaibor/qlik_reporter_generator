@@ -1,4 +1,5 @@
 import type {
+  PublicarTablaEntrada,
   TablaAdministrable,
   TablaPublicada,
 } from "@reportes/contratos/catalogo";
@@ -95,12 +96,13 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
       .where(eq(columnasCatalogo.tablaId, id));
     return { id, columnas };
   }
-  async publicar(id: string, entrada: { alias: string; campoFecha: string }) {
+  async publicar(id: string, entrada: PublicarTablaEntrada) {
     await this.db
       .update(tablasCatalogo)
       .set({
         alias: entrada.alias,
         campoFecha: entrada.campoFecha,
+        columnasObligatorias: entrada.columnasObligatorias,
         publicada: true,
         actualizadaEn: new Date(),
       })
@@ -142,6 +144,7 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
         identificador: tabla.identificador,
         alias: tabla.alias,
         campoFecha,
+        columnasObligatorias: tabla.columnasObligatorias,
         columnas,
       });
     }
@@ -157,6 +160,7 @@ export class RepositorioCatalogoPostgres implements RepositorioCatalogo {
         dataset: tabla.dataset,
         alias: tabla.alias,
         campoFecha: tabla.campoFecha,
+        columnasObligatorias: tabla.columnasObligatorias,
         publicada: tabla.publicada,
         columnas: await this.db
           .select({

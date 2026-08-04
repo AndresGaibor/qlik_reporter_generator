@@ -330,6 +330,7 @@
         "columnas",
         "alias",
         "campo de fecha",
+        "columnas obligatorias y orden de exportación",
         "permisos directos"
       ],
       "doesNotOwn": [
@@ -841,6 +842,7 @@
       "owns": [
         "pantalla de catálogo",
         "selección de campo de fecha",
+        "columnas obligatorias y orden de exportación",
         "permisos directos"
       ],
       "doesNotOwn": [
@@ -1008,6 +1010,7 @@
         "apps/web/src/modulos/ejecuciones/descargador-secuencial.ts",
         "apps/web/src/modulos/ejecuciones/api.ts",
         "apps/web/src/modulos/ejecuciones/componentes/descarga-ejecucion.tsx",
+        "apps/web/src/modulos/ejecuciones/componentes/dialogo-script-sql.tsx",
         "apps/web/src/modulos/ejecuciones/presentacion-ejecucion.ts"
       ],
       "dependsOn": [
@@ -1227,7 +1230,7 @@
       "name": "Contratos de catálogo",
       "kind": "contracts",
       "path": "packages/contratos/src/catalogo",
-      "purpose": "Define tablas, columnas, publicación y permisos directos.",
+      "purpose": "Define tablas, columnas obligatorias, publicación y permisos directos.",
       "owns": [
         "schemas Zod",
         "tipos públicos",

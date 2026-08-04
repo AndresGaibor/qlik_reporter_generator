@@ -62,7 +62,6 @@ function FormularioConfiguracionGeneral({
   const avisos = useNotificaciones();
   const [editando, setEditando] = useState(false);
   const [proyectoId, setProyectoId] = useState(datos.proyectoId);
-  const [dataset, setDataset] = useState(datos.dataset);
   const [bucket, setBucket] = useState(datos.bucket);
   const [googleJson, setGoogleJson] = useState("");
   const [smtpHost, setSmtpHost] = useState(datos.smtpHost);
@@ -96,7 +95,7 @@ function FormularioConfiguracionGeneral({
     try {
       const res = await validarGoogleConfiguracion({
         proyectoId,
-        dataset,
+        dataset: datos.dataset,
         googleJson: googleJson.trim() ? googleJson.trim() : undefined,
       });
       if (res.valido) {
@@ -151,7 +150,6 @@ function FormularioConfiguracionGeneral({
 
   const alCancelar = () => {
     setProyectoId(datos.proyectoId);
-    setDataset(datos.dataset);
     setBucket(datos.bucket);
     setGoogleJson("");
     setSmtpHost(datos.smtpHost);
@@ -169,7 +167,6 @@ function FormularioConfiguracionGeneral({
     const nuevosErrores: Record<string, string | undefined> = {};
     if (!proyectoId.trim())
       nuevosErrores.proyectoId = "El proyecto es requerido.";
-    if (!dataset.trim()) nuevosErrores.dataset = "El dataset es requerido.";
     if (!bucket.trim()) nuevosErrores.bucket = "El bucket es requerido.";
     if (!smtpHost.trim())
       nuevosErrores.smtpHost = "El servidor SMTP es requerido.";
@@ -198,7 +195,7 @@ function FormularioConfiguracionGeneral({
 
     onGuardar({
       proyectoId,
-      dataset,
+      dataset: datos.dataset,
       bucket,
       googleJson: googleJson.trim() ? googleJson.trim() : undefined,
       smtpHost,
@@ -213,9 +210,10 @@ function FormularioConfiguracionGeneral({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h3 className="text-lg font-bold text-ink-900">
-          Parámetros Operativos
-        </h3>
+        <div>
+          <h2 className="text-lg font-semibold text-ink-900">Servicios</h2>
+          <p className="mt-1 text-sm text-ink-500">Google Cloud y correo.</p>
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button
             type="button"
@@ -223,10 +221,9 @@ function FormularioConfiguracionGeneral({
             onClick={probarAmbas}
             disabled={probandoGoogle || probandoSmtp}
           >
-            <Icon name="zap" size="sm" className="mr-2" />
             {probandoGoogle || probandoSmtp
-              ? "Probando conexiones…"
-              : "Probar ambas conexiones"}
+              ? "Comprobando servicios…"
+              : "Comprobar servicios"}
           </Button>
 
           {!editando ? (
@@ -262,8 +259,8 @@ function FormularioConfiguracionGeneral({
                   </span>
                   <div>
                     <CardTitle>Google Cloud</CardTitle>
-                    <p className="mt-1 text-sm leading-6 text-ink-500">
-                      Destino de consultas y archivos temporales.
+                    <p className="mt-1 text-sm text-ink-500">
+                      Acceso y almacenamiento.
                     </p>
                   </div>
                 </div>
@@ -284,11 +281,6 @@ function FormularioConfiguracionGeneral({
                   <DatoConfiguracion
                     etiqueta="Proyecto"
                     valor={datos.proyectoId}
-                    mono
-                  />
-                  <DatoConfiguracion
-                    etiqueta="Dataset"
-                    valor={datos.dataset}
                     mono
                   />
                   <div className="sm:col-span-2">
@@ -313,17 +305,6 @@ function FormularioConfiguracionGeneral({
                     required
                   />
                   <Campo
-                    etiqueta="Dataset"
-                    name="dataset"
-                    value={dataset}
-                    onChange={(e) => {
-                      setDataset(e.target.value);
-                      setErrores((a) => ({ ...a, dataset: undefined }));
-                    }}
-                    error={errores.dataset}
-                    required
-                  />
-                  <Campo
                     etiqueta="Bucket privado"
                     name="bucket"
                     value={bucket}
@@ -332,7 +313,7 @@ function FormularioConfiguracionGeneral({
                       setErrores((a) => ({ ...a, bucket: undefined }));
                     }}
                     placeholder="ej. bkt_dwh/POCs/TalendDescargados"
-                    ayuda="Acepta el bucket solo o una ruta interna donde se guardarán las exportaciones."
+                    ayuda="Bucket o ruta interna para las exportaciones."
                     error={errores.bucket}
                     required
                   />
@@ -386,8 +367,8 @@ function FormularioConfiguracionGeneral({
                   </span>
                   <div>
                     <CardTitle>Correo saliente</CardTitle>
-                    <p className="mt-1 text-sm leading-6 text-ink-500">
-                      Se utiliza para activaciones y recuperación de acceso.
+                    <p className="mt-1 text-sm text-ink-500">
+                      Activaciones y recuperación.
                     </p>
                   </div>
                 </div>
@@ -552,7 +533,7 @@ function FormularioLimites({
 
   return (
     <form
-      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
+      className="space-y-5"
       aria-busy={guardando}
       onSubmit={(evento) => {
         evento.preventDefault();
@@ -567,7 +548,7 @@ function FormularioLimites({
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo
-          etiqueta="Máximo por ejecución"
+          etiqueta="Máximo por reporte (USD)"
           name="limiteEjecucionDolares"
           type="number"
           min="0"
@@ -577,12 +558,12 @@ function FormularioLimites({
             setEjecucion(Number(evento.target.value));
             setErrores((actual) => ({ ...actual, ejecucion: undefined }));
           }}
-          ayuda="La ejecución se rechaza antes de encolarse si su costo estimado supera este valor."
+          ayuda="Bloquea reportes que superen este valor."
           error={errores.ejecucion}
           required
         />
         <Campo
-          etiqueta="Máximo mensual"
+          etiqueta="Máximo mensual (USD)"
           name="limiteMensualDolares"
           type="number"
           min="0"
@@ -592,7 +573,7 @@ function FormularioLimites({
             setMensual(Number(evento.target.value));
             setErrores((actual) => ({ ...actual, mensual: undefined }));
           }}
-          ayuda="Incluye costos ya consumidos y reservas de ejecuciones en proceso."
+          ayuda="Incluye consumo y reportes en proceso."
           error={errores.mensual}
           required
         />
@@ -607,24 +588,6 @@ function FormularioLimites({
           </Button>
         </div>
       </div>
-
-      <aside className="rounded-xl border border-blue-200 bg-blue-50 p-5">
-        <div className="flex items-start gap-3">
-          <Icon
-            name="search"
-            size="sm"
-            className="mt-0.5 shrink-0 text-blue-700"
-          />
-          <div>
-            <h3 className="font-semibold text-blue-900">Cómo se aplican</h3>
-            <ul className="mt-2 space-y-2 text-sm leading-6 text-blue-800">
-              <li>1. BigQuery estima los bytes antes de ejecutar.</li>
-              <li>2. La API calcula el costo con precisión de microdólares.</li>
-              <li>3. Solo se encola si existen saldos suficientes.</li>
-            </ul>
-          </div>
-        </div>
-      </aside>
     </form>
   );
 }
@@ -670,29 +633,8 @@ export function PaginaConfiguracion() {
     <PageLayout>
       <PageHeader
         title="Configuración"
-        description="Consulta y edita las referencias operativas de esta instalación y controla el presupuesto máximo de BigQuery."
+        description="Administra conexiones, datasets y límites."
       />
-
-      <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
-        <div className="flex items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-            <Icon name="check" size="sm" />
-          </span>
-          <div>
-            <h2 className="font-semibold text-emerald-950">
-              Credenciales protegidas
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-emerald-800">
-              No se muestran contraseñas ni claves privadas. Puedes editar las
-              referencias operativas, cargar nuevos archivos JSON de Google o
-              validar las conexiones en vivo.
-            </p>
-          </div>
-        </div>
-        <BadgeEstado estado="activo" etiqueta="Cifrado activo" />
-      </section>
-
-      <SeccionDatasets />
 
       <FormularioConfiguracionGeneral
         key={JSON.stringify(datos)}
@@ -701,6 +643,8 @@ export function PaginaConfiguracion() {
         onGuardar={(entrada) => actualizarGeneral.mutate(entrada)}
       />
 
+      <SeccionDatasets proyectoId={datos.proyectoId} />
+
       <Card>
         <CardHeader>
           <div className="flex items-start gap-3">
@@ -708,10 +652,9 @@ export function PaginaConfiguracion() {
               <Icon name="zap" size="sm" />
             </span>
             <div>
-              <CardTitle>Presupuesto máximo</CardTitle>
-              <p className="mt-1 text-sm leading-6 text-ink-500">
-                Estos límites globales se aplican antes de reservar y encolar
-                cada ejecución.
+              <CardTitle>Límites de consumo</CardTitle>
+              <p className="mt-1 text-sm text-ink-500">
+                Control por reporte y por mes.
               </p>
             </div>
           </div>

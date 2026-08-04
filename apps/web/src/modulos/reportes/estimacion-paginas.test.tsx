@@ -120,10 +120,13 @@ test("nuevo reporte muestra el costo estimado de la definición", () => {
   expect(vista.textContent).toContain("$0,0001");
 });
 
-test("detalle muestra una estimación actual separada de ejecuciones", () => {
+test("detalle separa la muestra gratuita de la estimación por periodo", () => {
   const vista = montar(
     <PaginaDetalleReporte id="22222222-2222-4222-8222-222222222222" />,
   );
+  expect(vista.textContent).toContain("Muestra de la fuente");
+  expect(vista.textContent).toContain("Primeras 10 filas");
+  expect(vista.textContent).toContain("no aplica el periodo");
   expect(vista.textContent).toContain("Estimación actual");
   expect(vista.textContent).toContain("$0,0001");
   expect(vista.textContent).toContain("Última ejecución");

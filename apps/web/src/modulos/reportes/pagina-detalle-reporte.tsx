@@ -19,11 +19,14 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+  cancelarEjecucion,
   ejecutarReporte,
   listarEjecuciones,
   obtenerEjecucion,
+  obtenerScriptEjecucion,
 } from "../ejecuciones/api";
 import { DescargaEjecucion } from "../ejecuciones/componentes/descarga-ejecucion";
+import { DialogoScriptSql } from "../ejecuciones/componentes/dialogo-script-sql";
 import {
   formatearBytes,
   formatearCostoMicros,
@@ -82,17 +85,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     queryFn: () => obtenerReporte(id),
   });
   const vistaPrevia = useQuery({
-    queryKey: ["reporte-preview", id],
+    queryKey: ["reporte-preview", id, reporte.data?.actualizadoEn],
     queryFn: async () => {
       if (!reporte.data) throw new Error("No hay datos del reporte");
       const datos = reporte.data;
-      const origen =
+      return obtenerVistaPrevia(
         datos.origenTipo === "tabla"
-          ? { tipo: "tabla" as const, tablaId: datos.tablaId ?? "" }
-          : { tipo: "universo" as const, universoId: datos.universoId ?? "" };
-      return obtenerVistaPrevia(origen);
+          ? { tipo: "tabla", tablaId: datos.tablaId ?? "" }
+          : { tipo: "universo", universoId: datos.universoId ?? "" },
+      );
     },
     enabled: Boolean(reporte.data),
+    retry: false,
   });
   const estimacionCosto = useQuery({
     queryKey: [
@@ -138,7 +142,9 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     onSuccess: (resultado) => {
       listaEjecuciones.refetch();
       avisos.mostrarExito(
-        "La ejecución fue aceptada. Se actualizará automáticamente.",
+        resultado.reutilizada
+          ? "Ya existe una ejecución vigente. No se generaron archivos nuevos."
+          : "La ejecución fue aceptada. Se actualizará automáticamente.",
       );
     },
     onError: (error: Error) => avisos.mostrarError(error.message),
@@ -152,6 +158,9 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     onError: (error: Error) => avisos.mostrarError(error.message),
   });
   const [mostrarEliminar, setMostrarEliminar] = useState(false);
+  const [mostrarCancelar, setMostrarCancelar] = useState(false);
+  const [mostrarScript, setMostrarScript] = useState(false);
+  const [scriptSql, setScriptSql] = useState<string | null>(null);
   const ejecucion = useQuery({
     queryKey: ["ejecucion", ultimaEjecucionId],
     queryFn: () => {
@@ -161,8 +170,34 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     enabled: Boolean(ultimaEjecucionId),
     refetchInterval: (consulta) => {
       const estado = consulta.state.data?.estado;
-      return estado === "completada" || estado === "fallida" ? false : 1500;
+      return ["completada", "fallida", "cancelada"].includes(estado ?? "")
+        ? false
+        : 1500;
     },
+  });
+  const cancelar = useMutation({
+    mutationFn: () => {
+      if (!ultimaEjecucionId) throw new Error("Ejecución no seleccionada");
+      return cancelarEjecucion(ultimaEjecucionId);
+    },
+    onSuccess: async () => {
+      setMostrarCancelar(false);
+      await listaEjecuciones.refetch();
+      await ejecucion.refetch();
+      avisos.mostrarExito("Se solicitó la cancelación de la ejecución.");
+    },
+    onError: (error: Error) => avisos.mostrarError(error.message),
+  });
+  const cargarScript = useMutation({
+    mutationFn: () => {
+      if (!ultimaEjecucionId) throw new Error("Ejecución no seleccionada");
+      return obtenerScriptEjecucion(ultimaEjecucionId);
+    },
+    onSuccess: ({ script }) => {
+      setScriptSql(script);
+      setMostrarScript(true);
+    },
+    onError: (error: Error) => avisos.mostrarError(error.message),
   });
 
   if (reporte.isLoading)
@@ -181,7 +216,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     [];
   const ejecucionActiva =
     ejecucion.data &&
-    ["pendiente", "procesando"].includes(ejecucion.data.estado);
+    ["pendiente", "procesando", "cancelando"].includes(ejecucion.data.estado);
   const presentacion = ejecucion.data
     ? presentarEstadoEjecucion(ejecucion.data.estado)
     : null;
@@ -197,7 +232,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         title={datos.nombre}
         description={
           datos.descripcion ??
-          "Definición guardada. Puedes ejecutarla cuando necesites una versión actualizada."
+          "Definición guardada. Los archivos existentes se reutilizan mientras sigan disponibles."
         }
         actions={
           <>
@@ -291,10 +326,16 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
                 </div>
               </dl>
               <div className="mt-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-ink-900">
-                    Vista previa del resultado
-                  </h2>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-ink-900">
+                      Muestra de la fuente
+                    </h2>
+                    <p className="mt-1 text-xs leading-5 text-ink-500">
+                      Primeras 10 filas disponibles; no aplica el periodo del
+                      reporte.
+                    </p>
+                  </div>
                   <span className="text-xs font-medium text-ink-500">
                     {datos.columnas.length} columnas
                   </span>
@@ -345,8 +386,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
                                 colSpan={columnasPrevia.length}
                                 className="px-4 py-8 text-center text-sm text-ink-500"
                               >
-                                BigQuery no devolvió filas para esta vista
-                                previa.
+                                La fuente no devolvió filas para la muestra.
                               </td>
                             </tr>
                           )}
@@ -389,12 +429,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               </span>
               <div>
                 <h2 className="font-semibold text-ink-900">
-                  El costo se comprueba antes de encolar
+                  Reutilización de archivos
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-ink-500">
-                  Al ejecutar, BigQuery estima los bytes que leerá. La
-                  plataforma compara ese costo con los límites disponibles antes
-                  de iniciar el trabajo.
+                  Si los CSV siguen en Storage, se reutilizan y sus enlaces se
+                  renuevan al preparar la descarga. Solo se ejecuta otra vez si
+                  los archivos ya no existen o cambia la definición.
                 </p>
               </div>
             </CardContent>
@@ -463,6 +503,33 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
                   </output>
                 )}
 
+                {(ejecucion.data.estado === "pendiente" ||
+                  ejecucion.data.estado === "procesando") && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full text-danger-600 hover:bg-red-50 hover:text-danger-700"
+                    disabled={cancelar.isPending}
+                    onClick={() => setMostrarCancelar(true)}
+                  >
+                    Cancelar ejecución
+                  </Button>
+                )}
+
+                {ejecucion.data.scriptDisponible && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={cargarScript.isPending}
+                    onClick={() => cargarScript.mutate()}
+                  >
+                    {cargarScript.isPending
+                      ? "Cargando script…"
+                      : "Ver script SQL"}
+                  </Button>
+                )}
+
                 {ejecucion.data.error && (
                   <div
                     role="alert"
@@ -517,6 +584,25 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         }}
         onCancel={() => setMostrarEliminar(false)}
       />
+      <ConfirmDialog
+        open={mostrarCancelar}
+        titulo="Cancelar ejecución"
+        mensaje="¿Cancelar esta ejecución de BigQuery? Si ya empezó, también se cancelará el job remoto."
+        confirmText={cancelar.isPending ? "Cancelando…" : "Cancelar ejecución"}
+        variant="danger"
+        onConfirm={() => cancelar.mutate()}
+        onCancel={() => setMostrarCancelar(false)}
+      />
+      {mostrarScript && scriptSql && (
+        <DialogoScriptSql
+          script={scriptSql}
+          onCerrar={() => setMostrarScript(false)}
+          onCopiar={() => {
+            void navigator.clipboard.writeText(scriptSql);
+            avisos.mostrarExito("Script copiado al portapapeles.");
+          }}
+        />
+      )}
     </PageLayout>
   );
 }

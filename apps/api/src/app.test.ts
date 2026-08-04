@@ -30,6 +30,28 @@ const servicioAutenticacion = {
   obtenerSesion: async () => null,
 };
 describe("aplicación de reportes", () => {
+  test("expone el estado del worker en salud", async () => {
+    const app = await crearAplicacion({
+      configuracion,
+      servicioEstadoWorker: {
+        registrar: async () => undefined,
+        obtener: async () => ({
+          estado: "degradado" as const,
+          ultimoLatido: new Date("2026-08-04T18:00:00.000Z"),
+          error: "Permisos insuficientes para configurar ciclo de vida",
+        }),
+      },
+    });
+
+    const respuesta = await app.request("/api/salud");
+    const cuerpo = (await respuesta.json()) as {
+      datos: { worker: { estado: string; error: string } };
+    };
+
+    expect(cuerpo.datos.worker.estado).toBe("degradado");
+    expect(cuerpo.datos.worker.error).toContain("Permisos");
+  });
+
   test("expone salud sin referencias Qlik", async () => {
     const app = await crearAplicacion({
       configuracion,
@@ -94,6 +116,14 @@ describe("aplicación de reportes", () => {
             rol: "usuario" as const,
           },
           expiraEn: new Date(Date.now() + 10_000).toISOString(),
+        }),
+      },
+      servicioEstadoWorker: {
+        registrar: async () => undefined,
+        obtener: async () => ({
+          estado: "activo" as const,
+          ultimoLatido: new Date(),
+          error: null,
         }),
       },
       servicioUniversos: {

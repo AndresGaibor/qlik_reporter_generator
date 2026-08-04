@@ -18,11 +18,11 @@ describe("destino GCS de ejecuciones", () => {
     });
   });
 
-  test("construye el objeto bajo la ejecución", () => {
+  test("construye el objeto bajo el reporte y la ejecución", () => {
     const destino = resolverDestinoGcs("gs://bkt_dwh/POCs/TalendDescargados/");
 
-    expect(construirObjetoReporte(destino, "e1", "parte-001.csv")).toBe(
-      "POCs/TalendDescargados/reportes/e1/parte-001.csv",
+    expect(construirObjetoReporte(destino, "r1", "e1", "parte-001.csv")).toBe(
+      "POCs/TalendDescargados/reportes/r1/e1/parte-001.csv",
     );
   });
 });

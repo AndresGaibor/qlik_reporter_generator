@@ -2,6 +2,8 @@ import { z } from "zod";
 export const esquemaEstadoEjecucion = z.enum([
   "pendiente",
   "procesando",
+  "cancelando",
+  "cancelada",
   "completada",
   "fallida",
 ]);
@@ -21,6 +23,7 @@ export const esquemaEjecucionPublica = z.object({
   filas: z.string().nullable(),
   archivos: z.array(esquemaArchivoEjecucion),
   error: z.string().nullable(),
+  scriptDisponible: z.boolean().optional(),
   creadaEn: z.string().datetime(),
 });
 export type EjecucionPublica = z.infer<typeof esquemaEjecucionPublica>;
@@ -35,6 +38,7 @@ export const esquemaEjecucionResumen = z.object({
   filas: z.string().nullable(),
   archivos: z.array(esquemaArchivoEjecucion),
   error: z.string().nullable(),
+  scriptDisponible: z.boolean().optional(),
   creadaEn: z.string().datetime(),
 });
 export type EjecucionResumen = z.infer<typeof esquemaEjecucionResumen>;

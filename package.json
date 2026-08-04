@@ -5,9 +5,10 @@
   "scripts": {
     "setup": "bun install --frozen-lockfile",
     "doctor": "bun run scripts/doctor.ts",
-    "dev": "bun run --parallel dev:api dev:web",
+    "dev": "bun run --parallel dev:api dev:web dev:worker",
     "dev:api": "bun run --cwd apps/api dev",
     "dev:web": "bun run --cwd apps/web dev",
+    "dev:worker": "bun run --cwd apps/api dev:worker",
     "build": "bun run --cwd packages/contratos build && bun run --cwd apps/api build && bun run --cwd apps/web build",
     "test": "bun test tests apps/api/src packages/contratos/src && bun run --cwd apps/web test:run",
     "typecheck": "bun run --cwd packages/contratos typecheck && bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck",

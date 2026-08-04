@@ -29,14 +29,16 @@ describe("ConstructorConsultaReportes", () => {
         campoFecha: "fecha",
         columnasPermitidas: ["fecha", "cliente", "total"],
         columnasSeleccionadas: ["fecha", "total"],
+        columnasOrden: ["fecha", "cliente"],
         desde: "2026-08-01",
         hasta: "2026-08-03",
       }),
     });
     const consulta = await creador.construirConsultaAutorizada("u1", "r1");
     expect(consulta.sql).toBe(
-      "SELECT `fecha`, `total` FROM `proyecto.ventas.diarias` WHERE `fecha` BETWEEN @desde AND @hasta",
+      "SELECT `fecha`, `cliente`, `total` FROM `proyecto.ventas.diarias` WHERE `fecha` BETWEEN @desde AND @hasta",
     );
+    expect(consulta.columnasOrden).toEqual(["fecha", "cliente"]);
     expect(consulta.parametros).toEqual({
       desde: "2026-08-01",
       hasta: "2026-08-03",

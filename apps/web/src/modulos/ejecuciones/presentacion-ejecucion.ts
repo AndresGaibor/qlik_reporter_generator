@@ -12,6 +12,8 @@ export function presentarEstadoEjecucion(estado: EstadoEjecucion): {
   > = {
     pendiente: { etiqueta: "En espera", tono: "advertencia" },
     procesando: { etiqueta: "Generando archivos", tono: "info" },
+    cancelando: { etiqueta: "Cancelando ejecución", tono: "advertencia" },
+    cancelada: { etiqueta: "Cancelada", tono: "neutral" },
     completada: { etiqueta: "Lista para descargar", tono: "exito" },
     fallida: { etiqueta: "No se pudo completar", tono: "error" },
   };

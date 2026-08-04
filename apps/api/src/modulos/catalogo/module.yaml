@@ -12,6 +12,7 @@ owns:
   - "columnas"
   - "alias"
   - "campo de fecha"
+  - "columnas obligatorias y orden de exportación"
   - "permisos directos"
 doesNotOwn:
   - "credenciales Google"

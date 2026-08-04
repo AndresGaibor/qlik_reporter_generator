@@ -1,4 +1,5 @@
 import type {
+  PublicarTablaEntrada,
   TablaAdministrable,
   TablaPublicada,
 } from "@reportes/contratos/catalogo";
@@ -32,7 +33,7 @@ export interface RepositorioCatalogo {
   ): Promise<{ id: string; columnas: ColumnaMetadata[] } | null>;
   publicar(
     id: string,
-    entrada: { alias: string; campoFecha: string },
+    entrada: PublicarTablaEntrada,
   ): Promise<TablaPublicada | null>;
   listarPublicadas(usuarioId?: string): Promise<TablaPublicada[]>;
   listarAdministrables(): Promise<TablaAdministrable[]>;
@@ -58,14 +59,29 @@ export class ServicioCatalogo {
     );
     return { tablas: tablas.length };
   }
-  async publicar(id: string, entrada: { alias: string; campoFecha: string }) {
+  async publicar(id: string, entrada: PublicarTablaEntrada) {
     const tabla = await this.repositorio.obtener(id);
     if (!tabla) throw new Error("Tabla no encontrada");
-    if (
-      !tabla.columnas.some((columna) => columna.nombre === entrada.campoFecha)
-    )
+    const disponibles = new Set(
+      tabla.columnas.map((columna) => columna.nombre),
+    );
+    if (!disponibles.has(entrada.campoFecha))
       throw new Error("El campo de fecha no existe en la tabla");
-    const publicada = await this.repositorio.publicar(id, entrada);
+    const columnasObligatorias = [
+      entrada.campoFecha,
+      ...entrada.columnasObligatorias,
+    ].filter((columna, indice, todas) => todas.indexOf(columna) === indice);
+    const inexistente = columnasObligatorias.find(
+      (columna) => !disponibles.has(columna),
+    );
+    if (inexistente)
+      throw new Error(
+        `La columna obligatoria ${inexistente} no existe en la tabla`,
+      );
+    const publicada = await this.repositorio.publicar(id, {
+      ...entrada,
+      columnasObligatorias,
+    });
     if (!publicada) throw new Error("Tabla no encontrada");
     return publicada;
   }

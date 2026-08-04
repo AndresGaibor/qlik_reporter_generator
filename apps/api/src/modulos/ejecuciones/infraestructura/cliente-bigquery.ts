@@ -2,11 +2,14 @@ import { BigQuery, type Query } from "@google-cloud/bigquery";
 import type { ServicioCifrado } from "../../../plataforma/seguridad/servicio-cifrado";
 import type { RepositorioConfiguracion } from "../../configuracion/aplicacion/servicio-configuracion";
 import type {
+  ClienteCancelacionBigQuery,
   ClienteDryRun,
   ConsultaAutorizada,
 } from "../aplicacion/servicio-ejecuciones";
 
-export class ClienteBigQueryEjecuciones implements ClienteDryRun {
+export class ClienteBigQueryEjecuciones
+  implements ClienteDryRun, ClienteCancelacionBigQuery
+{
   constructor(
     private readonly configuracion: RepositorioConfiguracion,
     private readonly cifrado: ServicioCifrado,
@@ -38,10 +41,19 @@ export class ClienteBigQueryEjecuciones implements ClienteDryRun {
       dryRun: true,
       useLegacySql: false,
     } as Query);
-    const [metadata] = await trabajo.getMetadata();
+    const metadata = trabajo.metadata;
     return {
-      bytesEstimados: BigInt(metadata.statistics?.totalBytesProcessed ?? "0"),
+      bytesEstimados: BigInt(
+        metadata.statistics?.query?.totalBytesProcessed ?? "0",
+      ),
     };
+  }
+
+  async cancelarTrabajo(referencia: { id: string; ubicacion?: string | null }) {
+    const { cliente } = await this.crearCliente();
+    await cliente
+      .job(referencia.id, { location: referencia.ubicacion ?? undefined })
+      .cancel();
   }
 
   async obtenerVistaPrevia(identificador: string, limite = 10) {

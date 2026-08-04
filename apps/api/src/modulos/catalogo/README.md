@@ -12,6 +12,7 @@ Sincroniza metadatos BigQuery, publica tablas y asigna permisos directos.
 - `columnas`
 - `alias`
 - `campo de fecha`
+- `columnas obligatorias y orden de exportación`
 - `permisos directos`
 
 ## No posee

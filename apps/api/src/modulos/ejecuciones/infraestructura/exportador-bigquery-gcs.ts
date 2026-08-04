@@ -34,6 +34,48 @@ function limpiarSqlFuente(sql: string): string {
   return limpio;
 }
 
+export function renderizarLiteralSql(
+  valor: string | number | boolean | null,
+): string {
+  if (valor === null) return "NULL";
+  if (typeof valor === "boolean") return valor ? "TRUE" : "FALSE";
+  if (typeof valor === "number") {
+    if (!Number.isFinite(valor)) throw new Error("Parámetro numérico inválido");
+    return String(valor);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return `DATE '${valor}'`;
+  return `'${valor.replaceAll("'", "\\'")}'`;
+}
+
+export function construirScriptExportacionAutocontenido(entrada: {
+  sql: string;
+  parametros: Record<string, string | number | boolean | null>;
+  uriBase: string;
+  maximoFilasPorArchivo: number;
+  columnasOrden?: string[];
+}): string {
+  let script = construirScriptExportacionCsv({
+    sql: entrada.sql,
+    uriBase: entrada.uriBase,
+    maximoFilasPorArchivo: entrada.maximoFilasPorArchivo,
+    columnasOrden: entrada.columnasOrden,
+  });
+  const parametros = {
+    ...entrada.parametros,
+    [PARAMETRO_MAXIMO_FILAS]: entrada.maximoFilasPorArchivo,
+  };
+  for (const [nombre, valor] of Object.entries(parametros)) {
+    script = script.replaceAll(`@${nombre}`, renderizarLiteralSql(valor));
+  }
+  return script;
+}
+
+function identificarColumnaOrden(valor: string): string {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(valor))
+    throw new Error(`Columna de orden inválida: ${valor}`);
+  return `\`${valor}\``;
+}
+
 function normalizarUriBase(uriBase: string): string {
   const normalizada = uriBase.trim().replace(/\/+$/, "");
   if (!/^gs:\/\/[^/]+\/.+/.test(normalizada))
@@ -47,11 +89,18 @@ export function construirScriptExportacionCsv(entrada: {
   sql: string;
   uriBase: string;
   maximoFilasPorArchivo?: number;
+  columnasOrden?: string[];
 }): string {
   if (entrada.maximoFilasPorArchivo !== undefined)
     validarMaximoFilasPorArchivo(entrada.maximoFilasPorArchivo);
   const sqlFuente = limpiarSqlFuente(entrada.sql);
   const uriBase = normalizarUriBase(entrada.uriBase);
+  const columnasOrden = (entrada.columnasOrden ?? []).map(
+    identificarColumnaOrden,
+  );
+  const ventanaOrden = columnasOrden.length
+    ? `ORDER BY ${columnasOrden.join(", ")}`
+    : "";
 
   return `
 DECLARE max_rows INT64 DEFAULT @${PARAMETRO_MAXIMO_FILAS};
@@ -67,7 +116,7 @@ WITH source AS (
 numbered AS (
   SELECT
     source.*,
-    ROW_NUMBER() OVER () AS ${COLUMNA_NUMERO_FILA}
+    ROW_NUMBER() OVER (${ventanaOrden}) AS ${COLUMNA_NUMERO_FILA}
   FROM source
 )
 SELECT
@@ -85,11 +134,12 @@ SET num_parts = DIV(total_rows + max_rows - 1, max_rows);
 WHILE current_part < num_parts DO
   EXECUTE IMMEDIATE FORMAT("""
     EXPORT DATA OPTIONS(
-      uri = '${uriBase}/parte-%s-*.csv',
+      uri = '${uriBase}/parte-%s-*.csv.gz',
       format = 'CSV',
+      compression = 'GZIP',
       overwrite = true,
       header = true,
-      field_delimiter = ','
+      field_delimiter = '|'
     ) AS
     SELECT * EXCEPT (${COLUMNA_NUMERO_FILA}, ${COLUMNA_PARTE})
     FROM _SESSION.export_rows
@@ -120,7 +170,7 @@ function bigintDesdeBigQuery(valor: unknown): bigint {
 }
 
 function obtenerParte(nombre: string): number | null {
-  const coincidencia = nombre.match(/\/parte-(\d+)-\d{12}\.csv$/);
+  const coincidencia = nombre.match(/\/parte-(\d+)-\d{12}\.csv(?:\.gz)?$/);
   if (!coincidencia?.[1]) return null;
   const parte = Number(coincidencia[1]);
   return Number.isSafeInteger(parte) && parte > 0 ? parte : null;
@@ -172,7 +222,14 @@ export class ExportadorBigQueryGcs implements ExportadorReporte {
   async exportar(
     ejecucionId: string,
     consulta: ConsultaAutorizada,
-    opciones: { maximoFilasPorArchivo: number },
+    opciones: {
+      maximoFilasPorArchivo: number;
+      alCrearScript?: (script: string) => Promise<void>;
+      alCrearTrabajo?: (referencia: {
+        id: string;
+        ubicacion?: string | null;
+      }) => Promise<boolean | undefined>;
+    },
   ) {
     const maximoFilasPorArchivo = validarMaximoFilasPorArchivo(
       opciones.maximoFilasPorArchivo,
@@ -184,7 +241,12 @@ export class ExportadorBigQueryGcs implements ExportadorReporte {
 
     const { cliente } = await this.bigquery.crearCliente();
     const { bucket, ...destino } = await this.gcs.obtener();
-    const prefijoEjecucion = construirObjetoReporte(destino, ejecucionId, "");
+    const prefijoEjecucion = construirObjetoReporte(
+      destino,
+      consulta.reporteId,
+      ejecucionId,
+      "",
+    );
     const prefijoObjetos = `${prefijoEjecucion}/`;
     const uriBase = construirUriGcs(destino, prefijoEjecucion);
 
@@ -201,7 +263,17 @@ export class ExportadorBigQueryGcs implements ExportadorReporte {
       sql: consulta.sql,
       uriBase,
       maximoFilasPorArchivo,
+      columnasOrden: consulta.columnasOrden,
     });
+    await opciones.alCrearScript?.(
+      construirScriptExportacionAutocontenido({
+        sql: consulta.sql,
+        parametros: consulta.parametros,
+        uriBase,
+        maximoFilasPorArchivo,
+        columnasOrden: consulta.columnasOrden,
+      }),
+    );
     const [trabajo] = await cliente.createQueryJob({
       query: script,
       params: {
@@ -210,6 +282,18 @@ export class ExportadorBigQueryGcs implements ExportadorReporte {
       },
       useLegacySql: false,
     });
+    const referencia = trabajo.metadata.jobReference;
+    const trabajoActivo = await opciones.alCrearTrabajo?.({
+      id: String(referencia?.jobId ?? trabajo.id),
+      ubicacion: referencia?.location ? String(referencia.location) : null,
+    });
+    if (trabajoActivo === false) {
+      await this.bigquery.cancelarTrabajo({
+        id: String(referencia?.jobId ?? trabajo.id),
+        ubicacion: referencia?.location ? String(referencia.location) : null,
+      });
+      throw new Error("Ejecución cancelada");
+    }
     const [filasResumen] = await trabajo.getQueryResults();
     const resumen = filasResumen[0] as
       | { total_filas?: unknown; bloques_exportados?: unknown }
@@ -225,7 +309,10 @@ export class ExportadorBigQueryGcs implements ExportadorReporte {
     });
     const objetos = await Promise.all(
       objetosGenerados
-        .filter((archivo) => archivo.name.endsWith(".csv"))
+        .filter(
+          (archivo) =>
+            archivo.name.endsWith(".csv") || archivo.name.endsWith(".csv.gz"),
+        )
         .map(async (archivo) => {
           const [metadata] = await archivo.getMetadata();
           return {

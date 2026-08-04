@@ -9,6 +9,7 @@ export interface DefinicionConsultaReporte {
   campoFecha: string;
   columnasPermitidas: string[];
   columnasSeleccionadas: string[];
+  columnasOrden?: string[];
   desde: string;
   hasta: string;
 }
@@ -35,12 +36,27 @@ export class ConstructorConsultaReportes implements PuertoConstructor {
       throw new Error(`La columna ${faltantes[0]} ya no está autorizada`);
     if (!reporte.columnasPermitidas.includes(reporte.campoFecha))
       throw new Error("El campo de fecha ya no está autorizado");
+    const columnasOrden = reporte.columnasOrden?.length
+      ? reporte.columnasOrden
+      : [reporte.campoFecha];
+    const ordenInvalido = columnasOrden.find(
+      (columna) => !reporte.columnasPermitidas.includes(columna),
+    );
+    if (ordenInvalido)
+      throw new Error(
+        `La columna obligatoria ${ordenInvalido} ya no está autorizada`,
+      );
+    const columnasSeleccionadas = [
+      ...columnasOrden,
+      ...reporte.columnasSeleccionadas,
+    ].filter((columna, indice, todas) => todas.indexOf(columna) === indice);
     return {
       reporteId,
+      columnasOrden,
       ...construirConsultaDefinicion({
         identificador: reporte.identificador,
         campoFecha: reporte.campoFecha,
-        columnasSeleccionadas: reporte.columnasSeleccionadas,
+        columnasSeleccionadas,
         desde: reporte.desde,
         hasta: reporte.hasta,
       }),

@@ -16,6 +16,7 @@ export const esquemaUniversoVisible = z.object({
       alias: z.string(),
       orden: z.number().int().nonnegative(),
       campoFecha: z.string(),
+      columnasObligatorias: z.array(z.string()),
       columnas: z.array(z.string()),
     }),
   ),

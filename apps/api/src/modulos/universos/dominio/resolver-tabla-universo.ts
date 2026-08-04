@@ -5,6 +5,7 @@ interface TablaCandidata {
     identificador: string;
     columnas: string[];
     campoFecha: string;
+    columnasObligatorias?: string[];
   };
 }
 export function resolverTablaUniverso(

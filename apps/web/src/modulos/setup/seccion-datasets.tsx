@@ -30,6 +30,9 @@ export function ListaDatasets({
   guardando: boolean;
   onActualizar: (id: string, entrada: ActualizarDatasetDatos) => void;
 }) {
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [nombreEditado, setNombreEditado] = useState("");
+
   if (datasets.length === 0)
     return (
       <p className="rounded-xl border border-dashed border-line-300 p-5 text-sm text-ink-500">
@@ -43,7 +46,6 @@ export function ListaDatasets({
         <thead className="bg-app text-xs uppercase tracking-wide text-ink-500">
           <tr>
             <th className="px-4 py-3 font-semibold">Fuente</th>
-            <th className="px-4 py-3 font-semibold">Ubicación</th>
             <th className="px-4 py-3 font-semibold">Estado</th>
             <th className="px-4 py-3 text-right font-semibold">Acciones</th>
           </tr>
@@ -52,15 +54,30 @@ export function ListaDatasets({
           {datasets.map((dataset) => (
             <tr key={dataset.id}>
               <td className="px-4 py-4">
-                <p className="font-semibold text-ink-900">
-                  {dataset.nombreVisible}
-                </p>
-                <p className="mt-1 font-mono text-xs text-ink-500">
-                  {dataset.proyectoId} · {dataset.dataset}
-                </p>
-              </td>
-              <td className="px-4 py-4 text-ink-700">
-                {dataset.ubicacion ?? "Sin determinar"}
+                {editandoId === dataset.id ? (
+                  <div className="max-w-md">
+                    <Campo
+                      etiqueta="Nombre de la fuente"
+                      value={nombreEditado}
+                      onChange={(evento) =>
+                        setNombreEditado(evento.target.value)
+                      }
+                      required
+                    />
+                    <p className="mt-2 font-mono text-xs text-ink-500">
+                      {dataset.proyectoId} · {dataset.dataset}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="font-semibold text-ink-900">
+                      {dataset.nombreVisible}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-ink-500">
+                      {dataset.proyectoId} · {dataset.dataset}
+                    </p>
+                  </>
+                )}
               </td>
               <td className="px-4 py-4">
                 <div className="flex flex-wrap gap-2">
@@ -74,34 +91,82 @@ export function ListaDatasets({
                 </div>
               </td>
               <td className="px-4 py-4 text-right">
-                <div className="flex justify-end gap-2">
-                  {!dataset.predeterminado && dataset.activo && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={guardando}
-                      onClick={() =>
-                        onActualizar(dataset.id, { predeterminado: true })
-                      }
-                    >
-                      Usar por defecto
-                    </Button>
-                  )}
-                  {!dataset.predeterminado && (
+                {editandoId === dataset.id ? (
+                  <div className="flex justify-end gap-2">
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
                       disabled={guardando}
-                      onClick={() =>
-                        onActualizar(dataset.id, { activo: !dataset.activo })
-                      }
+                      onClick={() => {
+                        setEditandoId(null);
+                        setNombreEditado("");
+                      }}
                     >
-                      {dataset.activo ? "Desactivar" : "Activar"}
+                      Cancelar
                     </Button>
-                  )}
-                </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={guardando || !nombreEditado.trim()}
+                      onClick={() => {
+                        onActualizar(dataset.id, {
+                          nombreVisible: nombreEditado.trim(),
+                        });
+                        setEditandoId(null);
+                        setNombreEditado("");
+                      }}
+                    >
+                      Guardar nombre
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={guardando}
+                      onClick={() => {
+                        setEditandoId(dataset.id);
+                        setNombreEditado(dataset.nombreVisible);
+                      }}
+                    >
+                      Editar nombre
+                    </Button>
+                    {!dataset.predeterminado && dataset.activo && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={guardando}
+                        onClick={() =>
+                          onActualizar(dataset.id, { predeterminado: true })
+                        }
+                      >
+                        Usar como principal
+                      </Button>
+                    )}
+                    {!dataset.predeterminado && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={guardando}
+                        onClick={() =>
+                          onActualizar(dataset.id, { activo: !dataset.activo })
+                        }
+                      >
+                        {dataset.activo ? "Desactivar" : "Activar"}
+                      </Button>
+                    )}
+                    {dataset.predeterminado && (
+                      <span className="self-center text-sm font-medium text-ink-500">
+                        Dataset principal
+                      </span>
+                    )}
+                  </div>
+                )}
               </td>
             </tr>
           ))}
@@ -111,13 +176,11 @@ export function ListaDatasets({
   );
 }
 
-export function SeccionDatasets() {
+export function SeccionDatasets({ proyectoId }: { proyectoId: string }) {
   const avisos = useNotificaciones();
   const cliente = useQueryClient();
   const [mostrandoFormulario, setMostrandoFormulario] = useState(false);
-  const [proyectoId, setProyectoId] = useState("");
   const [dataset, setDataset] = useState("");
-  const [nombreVisible, setNombreVisible] = useState("");
   const consulta = useQuery({
     queryKey: ["datasets-datos"],
     queryFn: listarDatasetsDatos,
@@ -128,9 +191,7 @@ export function SeccionDatasets() {
     mutationFn: crearDatasetDatos,
     onSuccess: async () => {
       avisos.mostrarExito("Fuente de datos añadida.");
-      setProyectoId("");
       setDataset("");
-      setNombreVisible("");
       setMostrandoFormulario(false);
       await refrescar();
     },
@@ -156,13 +217,7 @@ export function SeccionDatasets() {
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <CardTitle>Fuentes de datos</CardTitle>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-500">
-              Habilita los datasets que podrán incorporarse al catálogo. Añadir
-              uno no modifica ni elimina los anteriores.
-            </p>
-          </div>
+          <CardTitle>Fuentes de datos</CardTitle>
           <Button
             type="button"
             variant="outline"
@@ -175,31 +230,26 @@ export function SeccionDatasets() {
       <CardContent>
         {mostrandoFormulario && (
           <form
-            className="mb-6 grid gap-4 rounded-xl border border-line-200 bg-app p-4 md:grid-cols-3"
+            className="mb-6 flex flex-col gap-4 rounded-xl border border-line-200 bg-app p-4 sm:flex-row sm:items-end"
             onSubmit={(evento) => {
               evento.preventDefault();
-              crear.mutate({ proyectoId, dataset, nombreVisible });
+              crear.mutate({
+                proyectoId,
+                dataset,
+                nombreVisible: dataset,
+              });
             }}
           >
-            <Campo
-              etiqueta="Proyecto de Google Cloud"
-              value={proyectoId}
-              onChange={(evento) => setProyectoId(evento.target.value)}
-              required
-            />
-            <Campo
-              etiqueta="Dataset"
-              value={dataset}
-              onChange={(evento) => setDataset(evento.target.value)}
-              required
-            />
-            <Campo
-              etiqueta="Nombre visible"
-              value={nombreVisible}
-              onChange={(evento) => setNombreVisible(evento.target.value)}
-              required
-            />
-            <div className="md:col-span-3 flex justify-end">
+            <div className="min-w-0 flex-1">
+              <Campo
+                etiqueta="Dataset"
+                value={dataset}
+                onChange={(evento) => setDataset(evento.target.value)}
+                placeholder="ej. EDWH_REP"
+                required
+              />
+            </div>
+            <div className="flex justify-end">
               <Button disabled={crear.isPending}>
                 {crear.isPending ? "Validando acceso…" : "Validar y añadir"}
               </Button>

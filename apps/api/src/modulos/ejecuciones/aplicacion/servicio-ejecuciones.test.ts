@@ -14,6 +14,7 @@ describe("ServicioEjecuciones", () => {
       },
       { dryRun: async () => ({ bytesEstimados: 1_000_000_000_000n }) },
       {
+        buscarReutilizable: async () => null,
         reservarYCrear: async (entrada) => {
           llamadas.push(`${entrada.usuarioId}:${entrada.costoMicros}`);
           return { id: "e1" };
@@ -27,8 +28,91 @@ describe("ServicioEjecuciones", () => {
       },
       { precioPorTbMicros: 6_250_000n },
     );
-    expect(await servicio.ejecutar("u1", "r1")).toEqual({ id: "e1" });
+    expect(await servicio.ejecutar("u1", "r1")).toEqual({
+      id: "e1",
+      reutilizada: false,
+    });
     expect(llamadas).toEqual(["u1:6250000"]);
+  });
+
+  test("reutiliza la ejecución cuando los archivos de la misma consulta siguen disponibles", async () => {
+    let dryRuns = 0;
+    let reservas = 0;
+    const servicio = new ServicioEjecuciones(
+      {
+        construirConsultaAutorizada: async () => ({
+          sql: "SELECT 1",
+          parametros: { desde: "2026-06-01" },
+          reporteId: "r1",
+        }),
+      },
+      {
+        dryRun: async () => {
+          dryRuns += 1;
+          return { bytesEstimados: 10n };
+        },
+      },
+      {
+        buscarReutilizable: async ({ consultaHash }) => {
+          expect(consultaHash).toHaveLength(64);
+          return { id: "e-existente" };
+        },
+        reservarYCrear: async () => {
+          reservas += 1;
+          return { id: "e-nueva" };
+        },
+        obtener: async () => null,
+        listar: async () => [],
+        crearManifiesto: async () => ({
+          descargaId: crypto.randomUUID(),
+          archivos: [],
+        }),
+      },
+      { precioPorTbMicros: 6_250_000n },
+    );
+
+    expect(await servicio.ejecutar("u1", "r1")).toEqual({
+      id: "e-existente",
+      reutilizada: true,
+    });
+    expect(dryRuns).toBe(0);
+    expect(reservas).toBe(0);
+  });
+
+  test("crea otra ejecución cuando Storage ya no conserva los archivos", async () => {
+    let dryRuns = 0;
+    const servicio = new ServicioEjecuciones(
+      {
+        construirConsultaAutorizada: async () => ({
+          sql: "SELECT 1",
+          parametros: {},
+          reporteId: "r1",
+        }),
+      },
+      {
+        dryRun: async () => {
+          dryRuns += 1;
+          return { bytesEstimados: 10n };
+        },
+      },
+      {
+        buscarReutilizable: async () => null,
+        reservarYCrear: async () => ({ id: "e-nueva" }),
+        obtener: async () => null,
+        listar: async () => [],
+        crearManifiesto: async () => ({
+          descargaId: crypto.randomUUID(),
+          archivos: [],
+        }),
+      },
+      { precioPorTbMicros: 6_250_000n },
+    );
+
+    expect(await servicio.ejecutar("u1", "r1")).toEqual({
+      id: "e-nueva",
+      reutilizada: false,
+    });
+    expect(dryRuns).toBe(1);
   });
 
   test("no reserva si el dry-run supera el límite", async () => {
@@ -43,6 +127,7 @@ describe("ServicioEjecuciones", () => {
       },
       { dryRun: async () => ({ bytesEstimados: 2_000_000_000_000n }) },
       {
+        buscarReutilizable: async () => null,
         reservarYCrear: async () => {
           reservado = true;
           throw new Error("no debe llamarse");
@@ -69,6 +154,7 @@ describe("ServicioEjecuciones", () => {
       },
       { dryRun: async () => ({ bytesEstimados: 0n }) },
       {
+        buscarReutilizable: async () => null,
         reservarYCrear: async () => ({ id: "e1" }),
         obtener: async () => ({
           id: "e1",
@@ -112,6 +198,7 @@ describe("ServicioEjecuciones", () => {
       },
       { dryRun: async () => ({ bytesEstimados: 0n }) },
       {
+        buscarReutilizable: async () => null,
         reservarYCrear: async () => ({ id: "e1" }),
         obtener: async () => ({
           id: "e1",
@@ -149,6 +236,7 @@ describe("ServicioEjecuciones", () => {
       },
       { dryRun: async () => ({ bytesEstimados: 0n }) },
       {
+        buscarReutilizable: async () => null,
         reservarYCrear: async () => ({ id: "e1" }),
         obtener: async () => null,
         listar: async (usuarioId?: string) => {
@@ -177,6 +265,7 @@ describe("ServicioEjecuciones", () => {
       },
       { dryRun: async () => ({ bytesEstimados: 0n }) },
       {
+        buscarReutilizable: async () => null,
         reservarYCrear: async () => ({ id: "e1" }),
         obtener: async () => ({
           id: "e1",

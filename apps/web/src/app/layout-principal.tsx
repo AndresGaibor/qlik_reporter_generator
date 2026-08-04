@@ -15,7 +15,17 @@ import type { Rol } from "@reportes/contratos/autenticacion-local";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { obtenerSalud } from "./api";
 import { type RutaNav, navegacionParaRol } from "./navegacion";
+
+export function mensajeEstadoWorker(
+  estado: "activo" | "degradado" | "caido",
+  error: string | null,
+): string | null {
+  if (estado === "activo") return null;
+  if (error) return `El worker no está disponible. ${error}`;
+  return "El worker no está disponible. Las ejecuciones permanecerán en espera.";
+}
 
 export function esRutaActiva(to: RutaNav, pathname: string): boolean {
   if (to === "/") return pathname === "/";
@@ -104,13 +114,21 @@ export function LayoutPrincipal() {
   const setup = useQuery({
     queryKey: ["setup-status"],
     queryFn: obtenerEstadoSetup,
-    retry: false,
+    retry: 5,
+    retryDelay: (intento) => Math.min(1000 * 2 ** intento, 5000),
   });
   const sesion = useQuery({
     queryKey: ["sesion"],
     queryFn: obtenerSesion,
     retry: false,
     enabled: setup.data?.configurada === true && !publica,
+  });
+  const salud = useQuery({
+    queryKey: ["salud-aplicacion"],
+    queryFn: obtenerSalud,
+    enabled: setup.data?.configurada === true && !publica,
+    retry: 2,
+    refetchInterval: 10_000,
   });
 
   useEffect(() => {
@@ -167,6 +185,7 @@ export function LayoutPrincipal() {
     return (
       <div className="ambient flex min-h-screen items-center justify-center bg-app px-4">
         <EstadoError
+          tipo="servidor"
           mensaje="No pudimos verificar la configuración de esta instalación."
           onReintentar={() => setup.refetch()}
         />
@@ -182,6 +201,9 @@ export function LayoutPrincipal() {
 
   const usuario = sesion.data.usuario;
   const navegacion = navegacionParaRol(usuario.rol);
+  const avisoWorker = salud.data
+    ? mensajeEstadoWorker(salud.data.worker.estado, salud.data.worker.error)
+    : null;
   return (
     <div className="ambient min-h-screen overflow-x-hidden bg-app text-ink-900">
       <IconSprite />
@@ -248,6 +270,16 @@ export function LayoutPrincipal() {
             <Icon name={movil ? "x" : "rows"} size="sm" />
           </button>
         </header>
+
+        {avisoWorker && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="border-b border-warning-200 bg-warning-50 px-4 py-3 text-center text-sm font-medium text-warning-800 sm:px-6 lg:px-8"
+          >
+            {avisoWorker}
+          </div>
+        )}
 
         {movil && (
           <div className="fixed inset-0 top-16 z-30 xl:hidden">

@@ -1,5 +1,6 @@
 import type { SesionPublica } from "@reportes/contratos/autenticacion-local";
 import {
+  type PublicarTablaEntrada,
   type TablaAdministrable,
   type TablaOrigen,
   type TablaPublicada,
@@ -11,10 +12,7 @@ import { responderExito } from "../../../nucleo/http/respuestas";
 export interface ServicioCatalogoHttp {
   listarTablasOrigen(): Promise<TablaOrigen[]>;
   sincronizar(identificadores: string[]): Promise<{ tablas: number }>;
-  publicar(
-    id: string,
-    entrada: { alias: string; campoFecha: string },
-  ): Promise<TablaPublicada>;
+  publicar(id: string, entrada: PublicarTablaEntrada): Promise<TablaPublicada>;
   listarPublicadas(usuarioId?: string): Promise<TablaPublicada[]>;
   listarAdministrables(): Promise<TablaAdministrable[]>;
   asignarUsuario(usuarioId: string, tablaIds: string[]): Promise<void>;

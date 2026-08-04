@@ -11,6 +11,7 @@ export const esquemaTablaPublicada = z.object({
   identificador: z.string(),
   alias: z.string(),
   campoFecha: z.string(),
+  columnasObligatorias: z.array(z.string()),
   columnas: z.array(esquemaColumnaCatalogo),
 });
 export type ColumnaCatalogo = z.infer<typeof esquemaColumnaCatalogo>;
@@ -18,7 +19,10 @@ export type TablaPublicada = z.infer<typeof esquemaTablaPublicada>;
 export const esquemaPublicarTabla = z.object({
   alias: z.string().trim().min(1).max(120),
   campoFecha: z.string().trim().min(1),
+  columnasObligatorias: z.array(z.string().trim().min(1)).default([]),
 });
+
+export type PublicarTablaEntrada = z.infer<typeof esquemaPublicarTabla>;
 
 export const esquemaTablaAdministrable = z.object({
   id: z.string().uuid(),
@@ -27,6 +31,7 @@ export const esquemaTablaAdministrable = z.object({
   dataset: z.string(),
   alias: z.string(),
   campoFecha: z.string().nullable(),
+  columnasObligatorias: z.array(z.string()),
   publicada: z.boolean(),
   columnas: z.array(esquemaColumnaCatalogo),
 });

@@ -10,6 +10,7 @@ Permite sincronizar, publicar y configurar tablas visibles.
 
 - `pantalla de catálogo`
 - `selección de campo de fecha`
+- `columnas obligatorias y orden de exportación`
 - `permisos directos`
 
 ## No posee

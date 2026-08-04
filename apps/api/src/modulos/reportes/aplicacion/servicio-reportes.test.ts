@@ -38,6 +38,39 @@ describe("ServicioReportes", () => {
     expect(guardado).toBe(true);
   });
 
+  test("añade columnas obligatorias antes de guardar", async () => {
+    let columnasGuardadas: string[] = [];
+    const servicio = new ServicioReportes(
+      {
+        crear: async (_usuarioId, datos) => {
+          columnasGuardadas = datos.columnas;
+          return { id: "r1" };
+        },
+        actualizar: async () => null,
+        listar: async () => [],
+        obtener: async () => null,
+      },
+      {
+        resolverOrigenVisible: async () => ({
+          tipo: "tabla",
+          id: entrada.origen.tablaId,
+          identificador: "p.d.t",
+          campoFecha: "fecha",
+          columnas: ["fecha", "COD_UOP", "Codigo_de_Barras", "total"],
+          columnasObligatorias: ["fecha", "COD_UOP", "Codigo_de_Barras"],
+        }),
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      },
+    );
+    await servicio.crear("u1", { ...entrada, columnas: ["total"] });
+    expect(columnasGuardadas).toEqual([
+      "fecha",
+      "COD_UOP",
+      "Codigo_de_Barras",
+      "total",
+    ]);
+  });
+
   test("estima costo con dry-run sin guardar ni crear una ejecución", async () => {
     let consultas = 0;
     let guardados = 0;

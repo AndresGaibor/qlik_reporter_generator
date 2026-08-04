@@ -101,6 +101,13 @@ export const configuracion = pgTable(
   }),
 );
 
+export const estadoWorker = pgTable("estado_worker", {
+  id: integer("id").primaryKey(),
+  estado: text("estado").notNull().default("activo"),
+  ultimoLatido: timestamp("ultimo_latido", { withTimezone: true }),
+  error: text("error"),
+});
+
 export const datasetsDatos = pgTable(
   "datasets_datos",
   {
@@ -211,6 +218,10 @@ export const tablasCatalogo = pgTable("tablas_catalogo", {
   alias: text("alias").notNull(),
   descripcion: text("descripcion"),
   campoFecha: text("campo_fecha"),
+  columnasObligatorias: jsonb("columnas_obligatorias")
+    .$type<string[]>()
+    .notNull()
+    .default([]),
   publicada: boolean("publicada").notNull().default(false),
   sincronizadaEn: timestamp("sincronizada_en", { withTimezone: true })
     .notNull()
@@ -362,6 +373,8 @@ export const ejecuciones = pgTable(
     reservaMicros: bigint("reserva_micros", { mode: "bigint" }).notNull(),
     consultaHash: text("consulta_hash").notNull(),
     trabajoBigqueryId: text("trabajo_bigquery_id"),
+    trabajoBigqueryUbicacion: text("trabajo_bigquery_ubicacion"),
+    scriptSql: text("script_sql"),
     tablaTemporal: text("tabla_temporal"),
     filas: bigint("filas", { mode: "bigint" }),
     intentos: integer("intentos").notNull().default(0),
@@ -381,7 +394,7 @@ export const ejecuciones = pgTable(
     ),
     estadoValido: check(
       "ejecuciones_estado_check",
-      sql`${t.estado} IN ('pendiente', 'procesando', 'completada', 'fallida')`,
+      sql`${t.estado} IN ('pendiente', 'procesando', 'cancelando', 'cancelada', 'completada', 'fallida')`,
     ),
   }),
 );

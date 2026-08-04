@@ -6,7 +6,7 @@ id: "contratos-catalogo"
 name: "Contratos de catálogo"
 kind: "contracts"
 path: "packages/contratos/src/catalogo"
-purpose: "Define tablas, columnas, publicación y permisos directos."
+purpose: "Define tablas, columnas obligatorias, publicación y permisos directos."
 owns:
   - "schemas Zod"
   - "tipos públicos"

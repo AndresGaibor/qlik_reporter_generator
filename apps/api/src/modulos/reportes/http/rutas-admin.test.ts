@@ -41,6 +41,30 @@ describe("consulta administrativa de reportes", () => {
   });
 });
 
+test("no expone una vista previa que ejecute consultas", async () => {
+  const rutas = crearRutasReportes(
+    {
+      crear: async () => ({ id: "r1" }),
+      actualizar: async () => ({ id: "r1" }),
+      listar: async () => [],
+      obtener: async () => ({ id: "r1" }),
+      obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      estimar: async () => ({ bytesEstimados: "0", costoMicros: "0" }),
+    },
+    async () => sesionAdmin,
+  );
+
+  expect(
+    (
+      await rutas.request("/preview-definicion", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+    ).status,
+  ).toBe(404);
+});
+
 test("expone una estimación autenticada sin crear el reporte", async () => {
   let llamadas = 0;
   const rutas = crearRutasReportes(

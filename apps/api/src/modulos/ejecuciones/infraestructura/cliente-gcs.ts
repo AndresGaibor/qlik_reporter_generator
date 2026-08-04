@@ -26,10 +26,11 @@ export function resolverDestinoGcs(valor: string): DestinoGcs {
 
 export function construirObjetoReporte(
   destino: DestinoGcs,
+  reporteId: string,
   ejecucionId: string,
   nombre: string,
 ): string {
-  return unirSegmentos(destino.prefijoReportes, ejecucionId, nombre);
+  return unirSegmentos(destino.prefijoReportes, reporteId, ejecucionId, nombre);
 }
 
 export function construirUriGcs(destino: DestinoGcs, objeto: string): string {
@@ -64,6 +65,12 @@ export class ClienteGcs {
     };
   }
 
+  async existe(objeto: string) {
+    const { bucket } = await this.obtener();
+    const [existe] = await bucket.file(objeto).exists();
+    return existe;
+  }
+
   async firmar(objeto: string, minutos = 15) {
     const { bucket } = await this.obtener();
     const [url] = await bucket.file(objeto).getSignedUrl({
@@ -73,30 +80,5 @@ export class ClienteGcs {
       responseDisposition: `attachment; filename="${objeto.split("/").at(-1) ?? "reporte.csv"}"`,
     });
     return url;
-  }
-
-  async asegurarCicloVida() {
-    const { bucket, prefijoReportes } = await this.obtener();
-    const prefijoCicloVida = `${prefijoReportes}/`;
-    const [metadata] = await bucket.getMetadata();
-    const reglas = metadata.lifecycle?.rule ?? [];
-    const existe = reglas.some(
-      (regla) =>
-        regla.action?.type === "Delete" &&
-        regla.condition?.age === 1 &&
-        regla.condition?.matchesPrefix?.includes(prefijoCicloVida),
-    );
-    if (!existe)
-      await bucket.setMetadata({
-        lifecycle: {
-          rule: [
-            ...reglas,
-            {
-              action: { type: "Delete" },
-              condition: { age: 1, matchesPrefix: [prefijoCicloVida] },
-            },
-          ],
-        },
-      });
   }
 }

@@ -11,6 +11,7 @@ describe("catálogo administrativo y permisos", () => {
         dataset: "d",
         alias: "pendiente",
         campoFecha: null,
+        columnasObligatorias: [],
         publicada: false,
         columnas: [],
       },
@@ -44,6 +45,7 @@ describe("catálogo administrativo y permisos", () => {
             identificador: "p.d.t1",
             alias: "T1",
             campoFecha: "fecha",
+            columnasObligatorias: ["fecha"],
             columnas: [],
           },
           {
@@ -51,6 +53,7 @@ describe("catálogo administrativo y permisos", () => {
             identificador: "p.d.t2",
             alias: "T2",
             campoFecha: "fecha",
+            columnasObligatorias: ["fecha"],
             columnas: [],
           },
         ],

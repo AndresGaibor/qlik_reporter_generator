@@ -36,6 +36,8 @@ describe("Task 1.1: Configurar raíz del monorepo", () => {
     );
     expect(pkg.scripts).toHaveProperty("dev");
     expect(pkg.scripts).toHaveProperty("dev:api");
+    expect(pkg.scripts["dev:worker"]).toBe("bun run --cwd apps/api dev:worker");
+    expect(pkg.scripts.dev).toContain("dev:worker");
     expect(pkg.scripts).toHaveProperty("build");
     expect(pkg.scripts).toHaveProperty("test");
     expect(pkg.scripts).toHaveProperty("lint");

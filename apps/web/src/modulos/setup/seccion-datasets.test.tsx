@@ -52,5 +52,8 @@ test("muestra proyecto, dataset, nombre visible y estado predeterminado", () => 
   expect(container.textContent).toContain("Ventas");
   expect(container.textContent).toContain("p · ventas");
   expect(container.textContent).toContain("Predeterminado");
+  expect(container.textContent).toContain("Dataset principal");
+  expect(container.textContent).toContain("Editar nombre");
   expect(container.textContent).toContain("Desactivado");
+  expect(container.textContent).toContain("Activar");
 });

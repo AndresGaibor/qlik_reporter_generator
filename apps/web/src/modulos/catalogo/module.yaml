@@ -10,6 +10,7 @@ purpose: "Permite sincronizar, publicar y configurar tablas visibles."
 owns:
   - "pantalla de catálogo"
   - "selección de campo de fecha"
+  - "columnas obligatorias y orden de exportación"
   - "permisos directos"
 doesNotOwn:
   - "consulta BigQuery"

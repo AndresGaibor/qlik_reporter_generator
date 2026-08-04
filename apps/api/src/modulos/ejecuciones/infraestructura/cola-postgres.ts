@@ -61,13 +61,13 @@ export class ColaEjecucionesPostgres implements ColaEjecuciones {
       WITH candidata AS (
         SELECT id FROM ejecuciones
         WHERE estado = 'pendiente'
-           OR (estado = 'procesando' AND reclamada_en < ${new Date(ahora.getTime() - 60_000)})
+           OR (estado = 'procesando' AND reclamada_en < ${new Date(ahora.getTime() - 60_000).toISOString()})
         ORDER BY creada_en
         FOR UPDATE SKIP LOCKED
         LIMIT 1
       )
       UPDATE ejecuciones e
-      SET estado = 'procesando', reclamada_en = ${ahora}, iniciada_en = COALESCE(iniciada_en, ${ahora}), intentos = intentos + 1
+       SET estado = 'procesando', reclamada_en = ${ahora.toISOString()}, iniciada_en = COALESCE(iniciada_en, ${ahora.toISOString()}), intentos = intentos + 1
       FROM candidata
       WHERE e.id = candidata.id
       RETURNING e.id, e.reporte_id AS "reporteId", e.usuario_id AS "usuarioId", e.estado, e.intentos, e.reclamada_en AS "reclamadaEn", e.reserva_micros AS "reservaMicros"

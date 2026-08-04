@@ -4,7 +4,7 @@
 
 ## Propósito
 
-Define tablas, columnas, publicación y permisos directos.
+Define tablas, columnas obligatorias, publicación y permisos directos.
 
 ## Posee
 

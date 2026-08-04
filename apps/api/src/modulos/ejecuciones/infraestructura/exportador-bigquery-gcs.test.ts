@@ -10,15 +10,20 @@ describe("script nativo de exportación BigQuery", () => {
     const script = construirScriptExportacionCsv({
       sql: "SELECT Fecha, Venta FROM `proyecto.dataset.ventas` WHERE Fecha = @fecha;",
       uriBase: "gs://bkt_dwh/POCs/TalendDescargados/reportes/ejecucion-1",
+      columnasOrden: ["Fecha", "COD_UOP", "Codigo_de_Barras"],
     });
 
     expect(script).toContain("CREATE TEMP TABLE export_rows");
-    expect(script).toContain("ROW_NUMBER() OVER ()");
+    expect(script).toContain(
+      "ROW_NUMBER() OVER (ORDER BY `Fecha`, `COD_UOP`, `Codigo_de_Barras`)",
+    );
     expect(script).toContain("DIV(__reportes_export_row_number - 1, max_rows)");
     expect(script).toContain("WHILE current_part < num_parts DO");
     expect(script).toContain(
-      "uri = 'gs://bkt_dwh/POCs/TalendDescargados/reportes/ejecucion-1/parte-%s-*.csv'",
+      "uri = 'gs://bkt_dwh/POCs/TalendDescargados/reportes/ejecucion-1/parte-%s-*.csv.gz'",
     );
+    expect(script).toContain("compression = 'GZIP'");
+    expect(script).toContain("field_delimiter = '|'");
     expect(script).toContain("header = true");
     expect(script).toContain(
       "SELECT * EXCEPT (__reportes_export_row_number, __reportes_export_part)",
