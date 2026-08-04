@@ -27,6 +27,10 @@ describe("consulta administrativa de reportes", () => {
           return { id: "r1" };
         },
         obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+        estimar: async () => ({
+          bytesEstimados: "1000",
+          costoMicros: "7",
+        }),
       },
       async () => sesionAdmin,
     );
@@ -35,4 +39,43 @@ describe("consulta administrativa de reportes", () => {
     expect((await rutas.request("/r1")).status).toBe(200);
     expect(alcances).toEqual([true, true]);
   });
+});
+
+test("expone una estimación autenticada sin crear el reporte", async () => {
+  let llamadas = 0;
+  const rutas = crearRutasReportes(
+    {
+      crear: async () => ({ id: "r1" }),
+      actualizar: async () => ({ id: "r1" }),
+      listar: async () => [],
+      obtener: async () => ({ id: "r1" }),
+      obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      estimar: async (_usuarioId, definicion) => {
+        llamadas += 1;
+        expect(definicion.nombre).toBe("Ventas");
+        return { bytesEstimados: "1000", costoMicros: "7" };
+      },
+    },
+    async () => sesionAdmin,
+  );
+  const respuesta = await rutas.request("/estimar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      nombre: "Ventas",
+      descripcion: null,
+      origen: {
+        tipo: "tabla",
+        tablaId: "22222222-2222-4222-8222-222222222222",
+      },
+      columnas: ["fecha", "total"],
+      rango: { desde: "2026-08-01", hasta: "2026-08-03" },
+    }),
+  });
+  expect(respuesta.status).toBe(200);
+  expect((await respuesta.json()).datos).toEqual({
+    bytesEstimados: "1000",
+    costoMicros: "7",
+  });
+  expect(llamadas).toBe(1);
 });

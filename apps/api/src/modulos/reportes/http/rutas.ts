@@ -18,6 +18,7 @@ interface ServicioReportesHttp {
     usuarioId: string,
     origen: GuardarReporteEntrada["origen"],
   ): Promise<unknown>;
+  estimar(usuarioId: string, entrada: GuardarReporteEntrada): Promise<unknown>;
 }
 export function crearRutasReportes(
   servicio: ServicioReportesHttp,
@@ -48,6 +49,15 @@ export function crearRutasReportes(
         c.get("sesion").usuario.id,
         esquemaGuardarReporte.pick({ origen: true }).parse(await c.req.json())
           .origen,
+      ),
+    ),
+  );
+  rutas.post("/estimar", async (c) =>
+    responderExito(
+      c,
+      await servicio.estimar(
+        c.get("sesion").usuario.id,
+        esquemaGuardarReporte.parse(await c.req.json()),
       ),
     ),
   );

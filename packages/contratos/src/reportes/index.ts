@@ -16,6 +16,13 @@ export const esquemaGuardarReporte = z.object({
   rango: esquemaRangoReporte,
 });
 export type GuardarReporteEntrada = z.infer<typeof esquemaGuardarReporte>;
+export const esquemaEstimacionCostoReporte = z.object({
+  bytesEstimados: z.string().regex(/^\d+$/),
+  costoMicros: z.string().regex(/^\d+$/),
+});
+export type EstimacionCostoReporte = z.infer<
+  typeof esquemaEstimacionCostoReporte
+>;
 export const esquemaReporteDuplicado = z.object({
   nombre: z.string(),
   descripcion: z.string().nullable(),

@@ -24,6 +24,7 @@ import {
   presentarEstadoEjecucion,
 } from "../ejecuciones/presentacion-ejecucion";
 import { PaginaInicio } from "../inicio/pagina-inicio";
+import { EstimacionCostoReporte } from "./componentes/estimacion-costo-reporte";
 import { validarFormularioReporte } from "./formulario-reporte";
 import { PaginaReportes } from "./pagina-reportes";
 
@@ -93,4 +94,21 @@ test("formatea costos exactos y tamaños con convenciones legibles", () => {
 
 test("formatea fechas ISO sin desplazarlas por zona horaria", () => {
   expect(formatearFechaIso("2026-07-01")).toBe("1 jul 2026");
+});
+
+test("presenta la estimación actual de datos y costo", () => {
+  const vista = montar(
+    <EstimacionCostoReporte
+      estimacion={{
+        bytesEstimados: "1048576",
+        costoMicros: "100",
+      }}
+      cargando={false}
+    />,
+  );
+  expect(vista.textContent).toContain("Datos estimados");
+  expect(vista.textContent).toContain("1.0 MiB");
+  expect(vista.textContent).toContain("Costo estimado");
+  expect(vista.textContent).toContain("$0,0001");
+  expect(vista.textContent).toContain("puede variar");
 });

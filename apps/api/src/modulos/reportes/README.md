@@ -22,6 +22,8 @@ Guarda definiciones seguras de reportes y resuelve orígenes visibles.
 ## Entradas públicas
 
 - `apps/api/src/modulos/reportes/aplicacion/servicio-reportes.ts`
+- `apps/api/src/modulos/reportes/aplicacion/construir-consulta-reporte.ts`
+- `apps/api/src/modulos/reportes/dominio/costo-estimado.ts`
 - `apps/api/src/modulos/reportes/http/rutas.ts`
 
 ## Dependencias

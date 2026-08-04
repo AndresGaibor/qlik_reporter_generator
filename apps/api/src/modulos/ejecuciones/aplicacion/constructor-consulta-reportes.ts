@@ -17,16 +17,8 @@ export interface FuenteDefinicionReporte {
     reporteId: string,
   ): Promise<DefinicionConsultaReporte | null>;
 }
-const identificador = (valor: string) => {
-  if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_]+\.[A-Za-z0-9_$-]+$/.test(valor))
-    throw new Error("Identificador de catálogo inválido");
-  return `\`${valor.replaceAll("`", "")}\``;
-};
-const columna = (valor: string) => {
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(valor))
-    throw new Error("Columna de catálogo inválida");
-  return `\`${valor}\``;
-};
+import { construirConsultaDefinicion } from "../../reportes/aplicacion/construir-consulta-reporte";
+export { construirConsultaDefinicion } from "../../reportes/aplicacion/construir-consulta-reporte";
 export class ConstructorConsultaReportes implements PuertoConstructor {
   constructor(private readonly fuente: FuenteDefinicionReporte) {}
   async construirConsultaAutorizada(
@@ -45,8 +37,13 @@ export class ConstructorConsultaReportes implements PuertoConstructor {
       throw new Error("El campo de fecha ya no está autorizado");
     return {
       reporteId,
-      sql: `SELECT ${reporte.columnasSeleccionadas.map(columna).join(", ")} FROM ${identificador(reporte.identificador)} WHERE ${columna(reporte.campoFecha)} BETWEEN @desde AND @hasta`,
-      parametros: { desde: reporte.desde, hasta: reporte.hasta },
+      ...construirConsultaDefinicion({
+        identificador: reporte.identificador,
+        campoFecha: reporte.campoFecha,
+        columnasSeleccionadas: reporte.columnasSeleccionadas,
+        desde: reporte.desde,
+        hasta: reporte.hasta,
+      }),
     };
   }
 }

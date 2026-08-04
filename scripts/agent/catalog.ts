@@ -382,7 +382,12 @@ export const catalogoProyecto: CatalogoProyecto = {
         "@reportes/contratos/universos",
       ],
       ["/api/reportes"],
-      ["aplicacion/servicio-reportes.ts", "http/rutas.ts"],
+      [
+        "aplicacion/servicio-reportes.ts",
+        "aplicacion/construir-consulta-reporte.ts",
+        "dominio/costo-estimado.ts",
+        "http/rutas.ts",
+      ],
     ),
     api(
       "ejecuciones",

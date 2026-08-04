@@ -1,7 +1,25 @@
 import { describe, expect, test } from "bun:test";
-import { ConstructorConsultaReportes } from "./constructor-consulta-reportes";
+import {
+  ConstructorConsultaReportes,
+  construirConsultaDefinicion,
+} from "./constructor-consulta-reportes";
 
 describe("ConstructorConsultaReportes", () => {
+  test("construye una consulta para una definición todavía no guardada", () => {
+    expect(
+      construirConsultaDefinicion({
+        identificador: "proyecto.ventas.diarias",
+        campoFecha: "fecha",
+        columnasSeleccionadas: ["fecha", "total"],
+        desde: "2026-08-01",
+        hasta: "2026-08-03",
+      }),
+    ).toEqual({
+      sql: "SELECT `fecha`, `total` FROM `proyecto.ventas.diarias` WHERE `fecha` BETWEEN @desde AND @hasta",
+      parametros: { desde: "2026-08-01", hasta: "2026-08-03" },
+    });
+  });
+
   test("construye SQL parametrizado solo con identificadores del repositorio", async () => {
     const creador = new ConstructorConsultaReportes({
       obtenerDefinicion: async () => ({

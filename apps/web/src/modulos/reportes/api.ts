@@ -1,5 +1,8 @@
 import { clienteApi } from "@/compartido/api/cliente";
-import type { GuardarReporteEntrada } from "@reportes/contratos/reportes";
+import type {
+  EstimacionCostoReporte,
+  GuardarReporteEntrada,
+} from "@reportes/contratos/reportes";
 export interface ReporteResumen {
   id: string;
   nombre: string;
@@ -23,6 +26,8 @@ export const obtenerReporte = (id: string) =>
   clienteApi.get<ReporteResumen>(`/reportes/${id}`);
 export const crearReporte = (entrada: GuardarReporteEntrada) =>
   clienteApi.post<{ id: string }>("/reportes", entrada);
+export const estimarCostoReporte = (entrada: GuardarReporteEntrada) =>
+  clienteApi.post<EstimacionCostoReporte>("/reportes/estimar", entrada);
 export const actualizarReporte = (id: string, entrada: GuardarReporteEntrada) =>
   clienteApi.patch<{ id: string }>(`/reportes/${id}`, entrada);
 export const eliminarReporte = (id: string) =>

@@ -24,7 +24,8 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listarCatalogoVisible } from "../catalogo/api";
 import { listarUniversosVisibles } from "../universos/api";
-import { crearReporte, obtenerVistaPrevia } from "./api";
+import { crearReporte, estimarCostoReporte, obtenerVistaPrevia } from "./api";
+import { EstimacionCostoReporte } from "./componentes/estimacion-costo-reporte";
 import { SelectorRangoFechas } from "./componentes/selector-rango-fechas";
 import { TablaColumnasReporte } from "./componentes/tabla-columnas-reporte";
 import {
@@ -126,6 +127,43 @@ export function PaginaNuevoReporte() {
   }, [catalogo.data, universos.data]);
   const totalFuentes =
     fuentesDisponibles.tablas.length + fuentesDisponibles.universos.length;
+  const entradaEstimacion = useMemo<GuardarReporteEntrada | null>(() => {
+    if (!origenId || columnas.length === 0 || !desde || !hasta || desde > hasta)
+      return null;
+    return {
+      nombre: nombre.trim() || "Estimación temporal",
+      descripcion: descripcion.trim() || null,
+      origen:
+        tipoOrigen === "tabla"
+          ? { tipo: "tabla", tablaId: origenId }
+          : { tipo: "universo", universoId: origenId },
+      columnas,
+      rango: { desde, hasta },
+    };
+  }, [columnas, descripcion, desde, hasta, nombre, origenId, tipoOrigen]);
+  const [entradaEstimacionDebounced, setEntradaEstimacionDebounced] =
+    useState<GuardarReporteEntrada | null>(null);
+  useEffect(() => {
+    if (!entradaEstimacion) {
+      setEntradaEstimacionDebounced(null);
+      return;
+    }
+    const temporizador = window.setTimeout(
+      () => setEntradaEstimacionDebounced(entradaEstimacion),
+      400,
+    );
+    return () => window.clearTimeout(temporizador);
+  }, [entradaEstimacion]);
+  const estimacionCosto = useQuery({
+    queryKey: ["estimacion-costo-reporte", entradaEstimacionDebounced],
+    queryFn: () => {
+      if (!entradaEstimacionDebounced)
+        throw new Error("La definición del reporte está incompleta");
+      return estimarCostoReporte(entradaEstimacionDebounced);
+    },
+    enabled: Boolean(entradaEstimacionDebounced),
+    retry: false,
+  });
 
   const crear = useMutation({
     mutationFn: crearReporte,
@@ -512,6 +550,27 @@ export function PaginaNuevoReporte() {
                     </dd>
                   </div>
                 </dl>
+                <div className="mt-5 border-t border-line-200 pt-5">
+                  <p className="mb-3 text-sm font-semibold text-ink-900">
+                    Estimación de la consulta
+                  </p>
+                  <EstimacionCostoReporte
+                    estimacion={estimacionCosto.data}
+                    cargando={
+                      Boolean(entradaEstimacion) &&
+                      (!entradaEstimacionDebounced ||
+                        estimacionCosto.isLoading ||
+                        estimacionCosto.isFetching)
+                    }
+                    incompleta={!entradaEstimacion}
+                    error={
+                      estimacionCosto.isError
+                        ? (estimacionCosto.error as Error).message
+                        : undefined
+                    }
+                    onReintentar={() => estimacionCosto.refetch()}
+                  />
+                </div>
                 <div className="mt-5 rounded-xl border border-line-200 bg-app p-4 text-xs leading-5 text-ink-500">
                   Guardar este reporte no genera archivos. Podrás ejecutarlo
                   cuando lo necesites.

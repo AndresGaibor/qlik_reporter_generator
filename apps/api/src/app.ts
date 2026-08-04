@@ -127,11 +127,14 @@ export async function crearAplicacion(
     dependencias.servicioUniversos ??
     new RepositorioUniversosPostgres(conexion);
   const clienteBigQuery = new ClienteBigQueryEjecuciones(repoConfig, cifrado);
+  const configuracionCostos = { precioPorTbMicros: 6_250_000n };
   const servicioReportes =
     dependencias.servicioReportes ??
     new ServicioReportes(
       new RepositorioReportesPostgres(conexion),
       new CatalogoVisiblePostgres(conexion, clienteBigQuery),
+      clienteBigQuery,
+      configuracionCostos,
     );
   const gcs = new ClienteGcs(repoConfig, cifrado);
   const servicioEjecuciones =
@@ -144,7 +147,7 @@ export async function crearAplicacion(
         gcs,
         config?.GOOGLE_SIGNED_URL_MINUTOS ?? 15,
       ),
-      { precioPorTbMicros: 6_250_000n },
+      configuracionCostos,
     );
   const app = new Hono();
   app.use(trimTrailingSlash());

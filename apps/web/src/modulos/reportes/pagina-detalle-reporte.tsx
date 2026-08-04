@@ -33,9 +33,11 @@ import {
 import {
   crearReporte,
   eliminarReporte,
+  estimarCostoReporte,
   obtenerReporte,
   obtenerVistaPrevia,
 } from "./api";
+import { EstimacionCostoReporte } from "./componentes/estimacion-costo-reporte";
 
 function Metrica({
   etiqueta,
@@ -91,6 +93,34 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       return obtenerVistaPrevia(origen);
     },
     enabled: Boolean(reporte.data),
+  });
+  const estimacionCosto = useQuery({
+    queryKey: [
+      "estimacion-costo-reporte",
+      "detalle",
+      id,
+      reporte.data?.actualizadoEn,
+    ],
+    queryFn: () => {
+      if (!reporte.data) throw new Error("No hay datos del reporte");
+      const datos = reporte.data;
+      const normalizarFecha = (valor: string) => valor.slice(0, 10);
+      return estimarCostoReporte({
+        nombre: datos.nombre,
+        descripcion: datos.descripcion,
+        origen:
+          datos.origenTipo === "tabla"
+            ? { tipo: "tabla", tablaId: datos.tablaId ?? "" }
+            : { tipo: "universo", universoId: datos.universoId ?? "" },
+        columnas: datos.columnas,
+        rango: {
+          desde: normalizarFecha(datos.rangoDesde),
+          hasta: normalizarFecha(datos.rangoHasta),
+        },
+      });
+    },
+    enabled: Boolean(reporte.data),
+    retry: false,
   });
   const listaEjecuciones = useQuery({
     queryKey: ["ejecuciones"],
@@ -325,6 +355,30 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
                   </div>
                 )}
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Estimación actual</CardTitle>
+              <p className="mt-1 text-sm leading-6 text-ink-500">
+                Calculada con la definición guardada y los datos disponibles
+                ahora. No crea una ejecución.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <EstimacionCostoReporte
+                estimacion={estimacionCosto.data}
+                cargando={
+                  estimacionCosto.isLoading || estimacionCosto.isFetching
+                }
+                error={
+                  estimacionCosto.isError
+                    ? (estimacionCosto.error as Error).message
+                    : undefined
+                }
+                onReintentar={() => estimacionCosto.refetch()}
+              />
             </CardContent>
           </Card>
 

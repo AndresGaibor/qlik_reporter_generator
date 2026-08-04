@@ -38,6 +38,51 @@ describe("ServicioReportes", () => {
     expect(guardado).toBe(true);
   });
 
+  test("estima costo con dry-run sin guardar ni crear una ejecución", async () => {
+    let consultas = 0;
+    let guardados = 0;
+    const servicio = new ServicioReportes(
+      {
+        crear: async () => {
+          guardados += 1;
+          return { id: "r1" };
+        },
+        actualizar: async () => null,
+        listar: async () => [],
+        obtener: async () => null,
+      },
+      {
+        resolverOrigenVisible: async () => ({
+          tipo: "tabla",
+          id: entrada.origen.tablaId,
+          identificador: "proyecto.dataset.tabla",
+          campoFecha: "fecha",
+          columnas: ["fecha", "total"],
+        }),
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      },
+      {
+        dryRun: async (consulta) => {
+          consultas += 1;
+          expect(consulta.sql).toContain("SELECT `fecha`, `total`");
+          expect(consulta.parametros).toEqual({
+            desde: "2026-08-01",
+            hasta: "2026-08-03",
+          });
+          return { bytesEstimados: 1_000_000_000_000n };
+        },
+      },
+      { precioPorTbMicros: 6_250_000n },
+    );
+
+    expect(await servicio.estimar("u1", entrada)).toEqual({
+      bytesEstimados: "1000000000000",
+      costoMicros: "6250000",
+    });
+    expect(consultas).toBe(1);
+    expect(guardados).toBe(0);
+  });
+
   test("deniega actualizar después de revocar permiso", async () => {
     const servicio = new ServicioReportes(
       {
