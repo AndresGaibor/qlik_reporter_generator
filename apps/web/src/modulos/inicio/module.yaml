@@ -17,6 +17,7 @@ publicEntrypoints:
   - "apps/web/src/modulos/inicio/pagina-inicio.tsx"
 dependsOn:
   - "web-compartido"
+  - "web-ejecuciones"
 consumers:
   - "web-app"
 contracts: []

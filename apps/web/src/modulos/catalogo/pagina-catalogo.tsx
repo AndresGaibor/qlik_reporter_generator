@@ -213,15 +213,27 @@ export function PaginaCatalogo() {
             />
           ) : (
             <>
-              <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+              <div className="mb-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem_auto] md:items-end">
                 <Campo
                   etiqueta="Buscar tablas en BigQuery"
                   value={busquedaOrigen}
                   onChange={(evento) => setBusquedaOrigen(evento.target.value)}
-                  placeholder="Buscar en BigQuery"
+                  placeholder="Buscar por nombre"
                   ayuda="Filtra por nombre de tabla o identificador completo."
                 />
-                <div className="rounded-xl border border-line-200 bg-app px-4 py-3 text-sm sm:min-w-44">
+                <Selector
+                  etiqueta="Dataset"
+                  value={datasetOrigen}
+                  onChange={(evento) => setDatasetOrigen(evento.target.value)}
+                >
+                  <option value="todos">Todos los datasets</option>
+                  {datasetsOrigen.map((dataset) => (
+                    <option key={dataset} value={dataset}>
+                      {dataset}
+                    </option>
+                  ))}
+                </Selector>
+                <div className="rounded-xl border border-line-200 bg-app px-4 py-3 text-sm md:min-w-44">
                   <p className="font-semibold text-ink-900">
                     {seleccionadas.length} tabla
                     {seleccionadas.length === 1
@@ -278,6 +290,9 @@ export function PaginaCatalogo() {
                           <span className="block text-sm font-semibold text-ink-900">
                             {origen.tabla}
                           </span>
+                          <span className="mt-1 block text-xs font-medium text-brand-700">
+                            {origen.datasetNombre} · {origen.dataset}
+                          </span>
                           <span className="mt-1 block break-all font-mono text-xs leading-5 text-ink-500">
                             {origen.identificador}
                           </span>
@@ -288,6 +303,11 @@ export function PaginaCatalogo() {
                 </div>
               )}
 
+              {avisoSeleccionParcial && (
+                <output className="mt-3 block text-sm font-medium text-amber-700">
+                  {avisoSeleccionParcial}
+                </output>
+              )}
               {limiteAlcanzado && (
                 <output className="mt-3 block text-sm font-medium text-amber-700">
                   Alcanzaste el máximo de {MAX_TABLAS_SINCRONIZACION} tablas.
@@ -352,13 +372,25 @@ export function PaginaCatalogo() {
           </section>
 
           <Card>
-            <CardContent className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
+            <CardContent className="grid gap-4 md:grid-cols-[minmax(0,1fr)_14rem_14rem]">
               <Campo
                 etiqueta="Buscar tabla"
                 value={busqueda}
                 onChange={(evento) => setBusqueda(evento.target.value)}
                 placeholder="Nombre visible o identificador técnico"
               />
+              <Selector
+                etiqueta="Dataset"
+                value={datasetCatalogo}
+                onChange={(evento) => setDatasetCatalogo(evento.target.value)}
+              >
+                <option value="todos">Todos los datasets</option>
+                {datasetsCatalogo.map((dataset) => (
+                  <option key={dataset} value={dataset}>
+                    {dataset}
+                  </option>
+                ))}
+              </Selector>
               <Selector
                 etiqueta="Estado"
                 value={estado}
@@ -389,6 +421,7 @@ export function PaginaCatalogo() {
                   variant="outline"
                   onClick={() => {
                     setBusqueda("");
+                    setDatasetCatalogo("todos");
                     setEstado("todas");
                   }}
                 >
@@ -407,6 +440,9 @@ export function PaginaCatalogo() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <CardTitle>{tabla.alias}</CardTitle>
+                          <p className="mt-1 text-sm font-medium text-brand-700">
+                            {tabla.proyectoId} · {tabla.dataset}
+                          </p>
                           <p className="mt-1 break-all font-mono text-xs leading-5 text-ink-500">
                             {tabla.identificador}
                           </p>

@@ -20,7 +20,9 @@ publicEntrypoints:
 dependsOn:
   - "contratos-comun"
 consumers:
+  - "api-catalogo"
   - "api-configuracion"
+  - "api-ejecuciones"
   - "web-setup"
 contracts:
   - "@reportes/contratos/configuracion"

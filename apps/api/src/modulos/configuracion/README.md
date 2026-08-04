@@ -46,6 +46,7 @@ Gestiona setup, credenciales cifradas, SMTP y límites globales.
 
 - `/api/setup`
 - `/api/admin/configuracion`
+- `/api/admin/datasets`
 
 ## Pruebas
 

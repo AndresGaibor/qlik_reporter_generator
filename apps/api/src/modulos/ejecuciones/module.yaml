@@ -30,6 +30,7 @@ dependsOn:
   - "api-universos"
   - "api-nucleo"
   - "contratos-ejecuciones"
+  - "contratos-configuracion"
   - "contratos-autenticacion-local"
 consumers: []
 contracts:

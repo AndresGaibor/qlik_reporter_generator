@@ -35,6 +35,7 @@ Muestra progreso y descarga partes CSV directamente desde GCS.
 ## Consumidores
 
 - `web-app`
+- `web-inicio`
 - `web-reportes`
 
 ## Contratos

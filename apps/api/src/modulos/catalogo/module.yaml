@@ -27,6 +27,7 @@ dependsOn:
   - "api-plataforma"
   - "api-nucleo"
   - "contratos-catalogo"
+  - "contratos-configuracion"
   - "contratos-autenticacion-local"
 consumers:
   - "api-ejecuciones"

@@ -200,7 +200,8 @@
       ],
       "routes": [
         "/api/setup",
-        "/api/admin/configuracion"
+        "/api/admin/configuracion",
+        "/api/admin/datasets"
       ],
       "tests": [
         "apps/api/src/modulos/configuracion/**/*.test.ts"
@@ -347,6 +348,7 @@
         "api-plataforma",
         "api-nucleo",
         "contratos-catalogo",
+        "contratos-configuracion",
         "contratos-autenticacion-local"
       ],
       "contracts": [
@@ -510,6 +512,7 @@
         "api-universos",
         "api-nucleo",
         "contratos-ejecuciones",
+        "contratos-configuracion",
         "contratos-autenticacion-local"
       ],
       "contracts": [
@@ -757,7 +760,8 @@
         "apps/web/src/modulos/inicio/pagina-inicio.tsx"
       ],
       "dependsOn": [
-        "web-compartido"
+        "web-compartido",
+        "web-ejecuciones"
       ],
       "contracts": [],
       "routes": [
@@ -1027,6 +1031,7 @@
       "instructions": "apps/web/AGENTS.md",
       "consumers": [
         "web-app",
+        "web-inicio",
         "web-reportes"
       ]
     },
@@ -1166,7 +1171,9 @@
       ],
       "instructions": "packages/contratos/AGENTS.md",
       "consumers": [
+        "api-catalogo",
         "api-configuracion",
+        "api-ejecuciones",
         "web-setup"
       ]
     },

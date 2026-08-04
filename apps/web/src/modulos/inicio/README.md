@@ -23,6 +23,7 @@ Resume accesos principales y orienta al usuario autenticado.
 ## Dependencias
 
 - `web-compartido`
+- `web-ejecuciones`
 
 ## Consumidores
 

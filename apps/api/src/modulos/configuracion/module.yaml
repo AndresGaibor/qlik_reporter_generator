@@ -34,6 +34,7 @@ contracts:
 routes:
   - "/api/setup"
   - "/api/admin/configuracion"
+  - "/api/admin/datasets"
 tests:
   - "apps/api/src/modulos/configuracion/**/*.test.ts"
 instructions: "apps/api/AGENTS.md"

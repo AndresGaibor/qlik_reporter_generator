@@ -27,6 +27,7 @@ dependsOn:
   - "contratos-ejecuciones"
 consumers:
   - "web-app"
+  - "web-inicio"
   - "web-reportes"
 contracts:
   - "@reportes/contratos/ejecuciones"

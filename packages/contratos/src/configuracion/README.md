@@ -28,7 +28,9 @@ Define setup, estado público y límites globales.
 
 ## Consumidores
 
+- `api-catalogo`
 - `api-configuracion`
+- `api-ejecuciones`
 - `web-setup`
 
 ## Contratos

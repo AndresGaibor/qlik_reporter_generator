@@ -33,6 +33,7 @@ Sincroniza metadatos BigQuery, publica tablas y asigna permisos directos.
 - `api-plataforma`
 - `api-nucleo`
 - `contratos-catalogo`
+- `contratos-configuracion`
 - `contratos-autenticacion-local`
 
 ## Consumidores
