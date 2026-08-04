@@ -50,7 +50,7 @@ function montar(elemento: React.ReactNode) {
 
 test("inicio ofrece acciones principales y explica el flujo", () => {
   const vista = montar(<PaginaInicio />);
-  expect(vista.textContent).toContain("Crear nuevo reporte");
+  expect(vista.textContent).toContain("Crear reporte");
   expect(vista.textContent).toContain("Ver descargas");
   expect(vista.textContent).toContain("1. Elige una fuente");
 });
@@ -92,5 +92,5 @@ test("formatea costos exactos y tamaños con convenciones legibles", () => {
 });
 
 test("formatea fechas ISO sin desplazarlas por zona horaria", () => {
-  expect(formatearFechaIso("2026-07-01")).toBe("1/7/2026");
+  expect(formatearFechaIso("2026-07-01")).toBe("1 jul 2026");
 });

@@ -1,7 +1,6 @@
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
 import { Campo } from "@/compartido/componentes/formulario/campos";
 import { Button } from "@/compartido/componentes/ui/button";
-import { Card, CardContent } from "@/compartido/componentes/ui/card";
 import { Icon, IconSprite } from "@/compartido/componentes/ui/icon";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -22,69 +21,35 @@ export function MarcoAutenticacion({
   children: ReactNode;
 }) {
   return (
-    <main className="ambient flex min-h-screen items-center justify-center overflow-x-hidden bg-app px-4 py-8 sm:px-6 lg:py-12">
+    <main className="flex min-h-screen items-center justify-center bg-app px-4 py-8 sm:px-6 lg:py-12">
       <IconSprite />
-      <div className="grid w-full max-w-5xl items-stretch gap-6 lg:grid-cols-[1fr_28rem]">
-        <section className="hidden rounded-3xl border border-brand-100 bg-brand-700 p-10 text-white shadow-panel lg:flex lg:flex-col lg:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10">
-                <Icon name="brand" size="lg" />
-              </span>
-              <p className="font-display text-xl font-semibold">
-                Reportes BigQuery
-              </p>
-            </div>
-            <h2 className="mt-14 max-w-md font-display text-4xl font-semibold leading-tight">
-              Reportes seguros, costos controlados y descargas privadas.
-            </h2>
-            <p className="mt-5 max-w-lg text-sm leading-7 text-white/75">
-              Consulta únicamente fuentes autorizadas, revisa el costo antes de
-              ejecutar y conserva los archivos dentro de Google Cloud.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-5 text-sm leading-6 text-white/80">
-            <p className="font-semibold text-white">
-              Tus datos permanecen en esta instalación.
-            </p>
-            <p className="mt-1">
-              La aplicación no muestra nuevamente credenciales ni contraseñas
-              después de guardarlas.
-            </p>
-          </div>
-        </section>
-
-        <Card className="overflow-hidden rounded-2xl shadow-panel">
-          <CardContent className="p-6 sm:p-8">
-            <div className="mb-7 flex items-center gap-3 lg:hidden">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700">
-                <Icon name="brand" size="md" />
-              </span>
-              <p className="font-display text-lg font-semibold text-ink-900">
-                Reportes BigQuery
-              </p>
-            </div>
-            <span className="inline-flex rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-              Acceso seguro
+      <div className="w-full max-w-[440px]">
+        <div className="rounded-xl border border-line-200 bg-surface px-6 py-8 shadow-card sm:px-8 sm:py-10">
+          <div className="mb-8 flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700">
+              <Icon name="brand" size="md" />
             </span>
-            <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-ink-900">
-              {titulo}
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-ink-500">{descripcion}</p>
-            <div className="mt-7">{children}</div>
-            <div className="mt-7 flex items-start gap-3 rounded-xl border border-line-200 bg-app p-4 text-xs leading-5 text-ink-500 lg:hidden">
-              <Icon
-                name="check"
-                size="sm"
-                className="mt-0.5 shrink-0 text-brand-600"
-              />
-              <p>
-                Tus datos permanecen en esta instalación y se transmiten por una
-                sesión protegida.
+            <div>
+              <p className="font-display text-lg font-semibold text-ink-900">
+                Portal de reportes
+              </p>
+              <p className="text-xs text-ink-500">
+                Empresa ABC · Entorno de producción
               </p>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-900">
+            {titulo}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-ink-500">{descripcion}</p>
+
+          <div className="mt-7">{children}</div>
+
+          <p className="mt-6 text-center text-xs text-ink-400">
+            Acceso exclusivo para usuarios autorizados.
+          </p>
+        </div>
       </div>
     </main>
   );
@@ -107,8 +72,8 @@ export function PaginaLogin() {
   });
   return (
     <MarcoAutenticacion
-      titulo="Iniciar sesión"
-      descripcion="Accede a tus reportes, ejecuciones y descargas con la cuenta creada para esta instalación."
+      titulo="Inicia sesión"
+      descripcion="Usa tu correo corporativo para consultar y descargar reportes."
     >
       <form
         className="space-y-5"
@@ -123,11 +88,10 @@ export function PaginaLogin() {
         }}
       >
         <Campo
-          etiqueta="Correo"
+          etiqueta="Correo corporativo"
           name="correo"
           type="email"
           placeholder="nombre@empresa.com"
-          ayuda="Usa el correo con el que activaste tu cuenta."
           required
           autoFocus
           autoComplete="email"
@@ -139,9 +103,10 @@ export function PaginaLogin() {
           placeholder="Ingresa tu contraseña"
           required
           autoComplete="current-password"
+          mostrasContrasena
         />
         <Button className="w-full" size="lg" disabled={mutacion.isPending}>
-          {mutacion.isPending ? "Verificando acceso…" : "Ingresar"}
+          {mutacion.isPending ? "Verificando acceso…" : "Iniciar sesión"}
         </Button>
         <div className="text-center">
           <Link to="/recuperar" className={enlaceSecundario}>
@@ -162,22 +127,24 @@ export function PaginaRecuperar() {
   return (
     <MarcoAutenticacion
       titulo="Recuperar acceso"
-      descripcion="Escribe tu correo. Si existe una cuenta, enviaremos un enlace de recuperación."
+      descripcion="Escribe tu correo corporativo. Si existe una cuenta, enviaremos un enlace para restablecer tu contraseña."
     >
       {mutacion.isSuccess ? (
-        <output className="block rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-            <Icon name="check" size="sm" />
-          </span>
-          <h2 className="mt-4 font-semibold text-ink-900">Revisa tu correo</h2>
-          <p className="mt-2 text-sm leading-6 text-ink-600">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+              <Icon name="check" size="sm" />
+            </span>
+            <h2 className="font-semibold text-ink-900">Revisa tu correo</h2>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-ink-600">
             Si la cuenta existe, recibirás instrucciones para crear una nueva
             contraseña. El enlace solo puede usarse una vez.
           </p>
           <Button asChild variant="outline" className="mt-5 w-full">
             <Link to="/login">Volver al inicio de sesión</Link>
           </Button>
-        </output>
+        </div>
       ) : (
         <form
           className="space-y-5"
@@ -190,11 +157,11 @@ export function PaginaRecuperar() {
           }}
         >
           <Campo
-            etiqueta="Correo"
+            etiqueta="Correo corporativo"
             name="correo"
             type="email"
             placeholder="nombre@empresa.com"
-            ayuda="Por seguridad, la respuesta será la misma aunque el correo no exista."
+            ayuda="Por seguridad, la respuesta será la misma aunque el correo no exista en el sistema."
             required
             autoFocus
             autoComplete="email"
@@ -227,8 +194,8 @@ export function PaginaRestablecer() {
   });
   return (
     <MarcoAutenticacion
-      titulo="Crear una nueva contraseña"
-      descripcion="Elige una contraseña larga y única. El enlace dejará de funcionar después de guardarla."
+      titulo="Crear nueva contraseña"
+      descripcion="Elige una contraseña segura y única. El enlace de recuperación dejará de funcionar después de guardarla."
     >
       <form
         className="space-y-5"
@@ -252,7 +219,8 @@ export function PaginaRestablecer() {
           required
           autoFocus
           autoComplete="new-password"
-          ayuda="Combina una frase larga con números o símbolos y no reutilices una contraseña personal."
+          ayuda="Combina letras, números y símbolos. No reutilices contraseñas de otros servicios."
+          mostrasContrasena
         />
         <Button className="w-full" size="lg" disabled={mutacion.isPending}>
           {mutacion.isPending ? "Guardando…" : "Guardar contraseña"}

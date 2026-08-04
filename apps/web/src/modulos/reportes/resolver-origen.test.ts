@@ -24,7 +24,6 @@ const universo = {
     {
       tablaId: "t2",
       alias: "Mensual",
-      granularidad: "mensual" as const,
       orden: 0,
       campoFecha: "mes",
       columnas: ["mes", "total"],
@@ -38,27 +37,24 @@ describe("resolverOrigenVisual", () => {
       resolverOrigenVisual({
         tipo: "tabla",
         id: "t1",
-        granularidad: "diaria",
         tablas: [tabla],
         universos: [],
       })?.columnas,
     ).toEqual(["fecha"]));
-  test("resuelve la tabla física del universo por granularidad", () =>
+  test("resuelve la tabla física más detallada del universo", () =>
     expect(
       resolverOrigenVisual({
         tipo: "universo",
         id: "u1",
-        granularidad: "mensual",
         tablas: [],
         universos: [universo],
       }),
     ).toMatchObject({ campoFecha: "mes", columnas: ["mes", "total"] }));
-  test("devuelve null si falta granularidad", () =>
+  test("devuelve null si falta el universo", () =>
     expect(
       resolverOrigenVisual({
         tipo: "universo",
-        id: "u1",
-        granularidad: "diaria",
+        id: "desconocido",
         tablas: [],
         universos: [universo],
       }),

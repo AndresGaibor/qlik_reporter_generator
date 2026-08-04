@@ -4,7 +4,7 @@ export function formatearFechaSeguro(
   if (!fecha) return "—";
   const d = typeof fecha === "string" ? new Date(fecha) : fecha;
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("es-ES", {
+  return d.toLocaleDateString("es-EC", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -17,7 +17,7 @@ export function formatearFechaYHora(
   if (!fecha) return "—";
   const d = typeof fecha === "string" ? new Date(fecha) : fecha;
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("es-ES", {
+  return d.toLocaleString("es-EC", {
     day: "2-digit",
     month: "short",
     year: "numeric",

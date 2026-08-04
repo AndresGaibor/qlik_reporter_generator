@@ -108,18 +108,19 @@ export async function crearAplicacion(
   const servicioUniversos =
     dependencias.servicioUniversos ??
     new RepositorioUniversosPostgres(conexion);
+  const clienteBigQuery = new ClienteBigQueryEjecuciones(repoConfig, cifrado);
   const servicioReportes =
     dependencias.servicioReportes ??
     new ServicioReportes(
       new RepositorioReportesPostgres(conexion),
-      new CatalogoVisiblePostgres(conexion),
+      new CatalogoVisiblePostgres(conexion, clienteBigQuery),
     );
   const gcs = new ClienteGcs(repoConfig, cifrado);
   const servicioEjecuciones =
     dependencias.servicioEjecuciones ??
     new ServicioEjecuciones(
       new ConstructorConsultaReportes(new FuenteDefinicionPostgres(conexion)),
-      new ClienteBigQueryEjecuciones(repoConfig, cifrado),
+      clienteBigQuery,
       new RepositorioEjecucionesPostgres(
         conexion,
         gcs,

@@ -19,7 +19,6 @@ export interface ItemNavegacion {
 export const NAVEGACION: readonly ItemNavegacion[] = [
   { to: "/", etiqueta: "Inicio", icono: "home" },
   { to: "/reportes", etiqueta: "Reportes", icono: "file-text" },
-  { to: "/reportes/nuevo", etiqueta: "Nueva consulta", icono: "plus" },
   { to: "/descargas", etiqueta: "Descargas", icono: "cloud" },
   { to: "/catalogo", etiqueta: "Catálogo", icono: "db", admin: true },
   { to: "/universos", etiqueta: "Universos", icono: "grid", admin: true },

@@ -31,9 +31,9 @@ test("marco de autenticación explica el producto y protege la confianza", () =>
     ),
   );
   expect(container.querySelector("main")).not.toBeNull();
-  expect(container.textContent).toContain("Reportes BigQuery");
+  expect(container.textContent).toContain("Portal de reportes");
   expect(container.textContent).toContain(
-    "Tus datos permanecen en esta instalación",
+    "Acceso exclusivo para usuarios autorizados",
   );
   expect(
     container.querySelector('input[placeholder="nombre@empresa.com"]'),

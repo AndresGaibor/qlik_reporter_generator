@@ -1,8 +1,5 @@
 import type { TablaPublicada } from "@reportes/contratos/catalogo";
-import type {
-  Granularidad,
-  UniversoVisible,
-} from "@reportes/contratos/universos";
+import type { UniversoVisible } from "@reportes/contratos/universos";
 
 export interface OrigenVisualResuelto {
   alias: string;
@@ -13,7 +10,6 @@ export interface OrigenVisualResuelto {
 export function resolverOrigenVisual(entrada: {
   tipo: "tabla" | "universo";
   id: string;
-  granularidad: Granularidad;
   tablas: TablaPublicada[];
   universos: UniversoVisible[];
 }): OrigenVisualResuelto | null {
@@ -28,9 +24,11 @@ export function resolverOrigenVisual(entrada: {
       : null;
   }
   const universo = entrada.universos.find((item) => item.id === entrada.id);
-  const tabla = universo?.tablas.find(
-    (item) => item.granularidad === entrada.granularidad,
-  );
+  const tabla = universo?.tablas
+    .slice()
+    .sort(
+      (a, b) => b.columnas.length - a.columnas.length || a.orden - b.orden,
+    )[0];
   return tabla
     ? {
         alias: `${universo?.nombre} · ${tabla.alias}`,

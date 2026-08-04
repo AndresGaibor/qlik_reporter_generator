@@ -27,9 +27,11 @@ describe("ServicioReportes", () => {
         resolverOrigenVisible: async () => ({
           tipo: "tabla",
           id: entrada.origen.tablaId,
+          identificador: "proyecto.dataset.tabla",
           campoFecha: "fecha",
           columnas: ["fecha", "total"],
         }),
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
       },
     );
     expect(await servicio.crear("u1", entrada)).toEqual({ id: "r1" });
@@ -44,7 +46,10 @@ describe("ServicioReportes", () => {
         listar: async () => [],
         obtener: async () => ({ id: "r1", propietarioId: "u1" }),
       },
-      { resolverOrigenVisible: async () => null },
+      {
+        resolverOrigenVisible: async () => null,
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      },
     );
     await expect(servicio.actualizar("u1", "r1", entrada)).rejects.toThrow(
       "permiso",
@@ -63,7 +68,10 @@ describe("ServicioReportes", () => {
         },
         obtener: async () => null,
       },
-      { resolverOrigenVisible: async () => null },
+      {
+        resolverOrigenVisible: async () => null,
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      },
     );
     await servicio.listar("u2");
     expect(propietario).toBe("u2");
@@ -80,7 +88,10 @@ describe("ServicioReportes", () => {
         },
         obtener: async () => ({ id: "r1", propietarioId: "u1" }),
       },
-      { resolverOrigenVisible: async () => null },
+      {
+        resolverOrigenVisible: async () => null,
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
+      },
     );
 
     await servicio.listar("admin", true);

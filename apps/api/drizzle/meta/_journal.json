@@ -8,6 +8,13 @@
       "when": 1785775438643,
       "tag": "0000_regular_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1785793009543,
+      "tag": "0001_clammy_bedlam",
+      "breakpoints": true
     }
   ]
 }

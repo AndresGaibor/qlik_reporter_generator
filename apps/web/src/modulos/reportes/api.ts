@@ -8,6 +8,8 @@ export interface ReporteResumen {
   origenTipo: "tabla" | "universo";
   tablaId: string | null;
   universoId: string | null;
+  tablaNombre: string | null;
+  universoNombre: string | null;
   granularidad: "diaria" | "semanal" | "mensual" | null;
   columnas: string[];
   rangoDesde: string;
@@ -23,3 +25,10 @@ export const crearReporte = (entrada: GuardarReporteEntrada) =>
   clienteApi.post<{ id: string }>("/reportes", entrada);
 export const actualizarReporte = (id: string, entrada: GuardarReporteEntrada) =>
   clienteApi.patch<{ id: string }>(`/reportes/${id}`, entrada);
+export const eliminarReporte = (id: string) =>
+  clienteApi.delete<void>(`/reportes/${id}`);
+export const obtenerVistaPrevia = (origen: GuardarReporteEntrada["origen"]) =>
+  clienteApi.post<{
+    columnas: string[];
+    filas: Array<Record<string, unknown>>;
+  }>("/reportes/preview", { origen });

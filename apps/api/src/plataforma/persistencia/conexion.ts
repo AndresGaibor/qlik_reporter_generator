@@ -12,6 +12,7 @@ class ContenedorBaseDatos {
       this.clienteInterno = postgres(
         process.env.DATABASE_URL ??
           "postgresql://reportes:reportes@localhost:5432/reportes_bigquery",
+        { onnotice: manejarAvisoPostgres },
       );
     return this.clienteInterno;
   }
@@ -32,4 +33,12 @@ export type ConexionDb = typeof db;
 export const cerrarConexion = () => dbHolder.cerrar();
 export async function asegurarEsquemaTablas(): Promise<void> {
   await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
+}
+
+const avisosConocidos = new Set(["42P06", "42P07"]);
+function manejarAvisoPostgres(aviso: { code?: string; message?: string }) {
+  if (avisosConocidos.has(aviso.code ?? "")) return;
+  console.info(
+    `[postgres] ${aviso.message ?? aviso.code ?? "aviso desconocido"}`,
+  );
 }

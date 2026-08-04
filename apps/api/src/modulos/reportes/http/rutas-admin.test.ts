@@ -26,6 +26,7 @@ describe("consulta administrativa de reportes", () => {
           alcances.push(esAdmin);
           return { id: "r1" };
         },
+        obtenerVistaPrevia: async () => ({ columnas: [], filas: [] }),
       },
       async () => sesionAdmin,
     );

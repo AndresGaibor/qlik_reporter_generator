@@ -18,48 +18,65 @@ import { Icon } from "@/compartido/componentes/ui/icon";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import type { GuardarReporteEntrada } from "@reportes/contratos/reportes";
-import type { Granularidad } from "@reportes/contratos/universos";
+import type { ReporteDuplicado } from "@reportes/contratos/reportes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listarCatalogoVisible } from "../catalogo/api";
 import { listarUniversosVisibles } from "../universos/api";
-import { crearReporte } from "./api";
+import { crearReporte, obtenerVistaPrevia } from "./api";
+import { SelectorRangoFechas } from "./componentes/selector-rango-fechas";
+import { TablaColumnasReporte } from "./componentes/tabla-columnas-reporte";
 import {
   type ErroresFormularioReporte,
   validarFormularioReporte,
 } from "./formulario-reporte";
 import { resolverOrigenVisual } from "./resolver-origen";
 
-function fechaIso(fecha: Date): string {
-  return fecha.toISOString().slice(0, 10);
+function fechaLocalIso(fecha: Date): string {
+  const anio = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, "0");
+  const dia = String(fecha.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
 }
 
 function rangoInicial() {
   const hasta = new Date();
   const desde = new Date(hasta);
-  desde.setUTCDate(desde.getUTCDate() - 30);
-  return { desde: fechaIso(desde), hasta: fechaIso(hasta) };
-}
-
-function NumeroSeccion({ numero }: { numero: number }) {
-  return (
-    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-600 text-sm font-bold text-white">
-      {numero}
-    </span>
-  );
+  desde.setDate(desde.getDate() - 30);
+  return { desde: fechaLocalIso(desde), hasta: fechaLocalIso(hasta) };
 }
 
 export function PaginaNuevoReporte() {
+  const ubicacion = useLocation();
+  const params = new URLSearchParams(ubicacion.search);
+  const duplicarData: ReporteDuplicado | null = params.has("nombre")
+    ? {
+        nombre: params.get("nombre") ?? "",
+        descripcion: params.get("descripcion"),
+        origenTipo:
+          (params.get("origenTipo") as "tabla" | "universo") ?? "tabla",
+        origenId: params.get("origenId") ?? "",
+        columnas: params.get("columnas")?.split(",").filter(Boolean) ?? [],
+        rangoDesde: params.get("rangoDesde") ?? "",
+        rangoHasta: params.get("rangoHasta") ?? "",
+      }
+    : null;
   const fechas = useMemo(rangoInicial, []);
-  const [tipoOrigen, setTipoOrigen] = useState<"tabla" | "universo">("tabla");
-  const [origenId, setOrigenId] = useState("");
-  const [granularidad, setGranularidad] = useState<Granularidad>("diaria");
-  const [columnas, setColumnas] = useState<string[]>([]);
-  const [nombre, setNombre] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [desde, setDesde] = useState(fechas.desde);
-  const [hasta, setHasta] = useState(fechas.hasta);
+  const [tipoOrigen, setTipoOrigen] = useState<"tabla" | "universo">(
+    duplicarData?.origenTipo ?? "tabla",
+  );
+  const [origenId, setOrigenId] = useState(duplicarData?.origenId ?? "");
+  const [columnas, setColumnas] = useState<string[]>(
+    duplicarData?.columnas ?? [],
+  );
+  const [busquedaColumnas, setBusquedaColumnas] = useState("");
+  const [nombre, setNombre] = useState(duplicarData?.nombre ?? "");
+  const [descripcion, setDescripcion] = useState(
+    duplicarData?.descripcion ?? "",
+  );
+  const [desde, setDesde] = useState(duplicarData?.rangoDesde ?? fechas.desde);
+  const [hasta, setHasta] = useState(duplicarData?.rangoHasta ?? fechas.hasta);
   const [errores, setErrores] = useState<ErroresFormularioReporte>({});
   const formularioRef = useRef<HTMLFormElement>(null);
   const navegar = useNavigate();
@@ -78,20 +95,22 @@ export function PaginaNuevoReporte() {
   const origen = resolverOrigenVisual({
     tipo: tipoOrigen,
     id: origenId,
-    granularidad,
     tablas: catalogo.data ?? [],
     universos: universos.data ?? [],
   });
-  const universoSeleccionado = universos.data?.find(
-    (universo) => universo.id === origenId,
-  );
-  const granularidades = universoSeleccionado
-    ? [
-        ...new Set(
-          universoSeleccionado.tablas.map((tabla) => tabla.granularidad),
-        ),
-      ]
-    : [];
+  const origenEntrada = origenId
+    ? tipoOrigen === "tabla"
+      ? { tipo: "tabla" as const, tablaId: origenId }
+      : { tipo: "universo" as const, universoId: origenId }
+    : null;
+  const vistaPrevia = useQuery({
+    queryKey: ["reporte-preview", tipoOrigen, origenId],
+    queryFn: () => {
+      if (!origenEntrada) throw new Error("Selecciona una fuente");
+      return obtenerVistaPrevia(origenEntrada);
+    },
+    enabled: Boolean(origenEntrada),
+  });
   const fuentesDisponibles = useMemo(() => {
     const tablasEnUniversos = new Set(
       (universos.data ?? []).flatMap((universo) =>
@@ -119,6 +138,25 @@ export function PaginaNuevoReporte() {
     },
     onError: (error: Error) => avisos.mostrarError(error.message),
   });
+
+  const hayCambiosSinGuardar =
+    nombre.trim() !== "" ||
+    descripcion.trim() !== "" ||
+    origenId !== "" ||
+    columnas.length > 0 ||
+    desde !== fechas.desde ||
+    hasta !== fechas.hasta;
+
+  useEffect(() => {
+    if (!hayCambiosSinGuardar) return;
+    const manejarAntesDeSalir = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", manejarAntesDeSalir);
+    return () =>
+      window.removeEventListener("beforeunload", manejarAntesDeSalir);
+  }, [hayCambiosSinGuardar]);
 
   if (catalogo.isLoading || universos.isLoading)
     return <EstadoCarga mensaje="Cargando fuentes autorizadas…" />;
@@ -156,12 +194,6 @@ export function PaginaNuevoReporte() {
     setColumnas([]);
     limpiarError("origenId");
     limpiarError("columnas");
-    if (tipo === "universo") {
-      const seleccionado = universos.data?.find(
-        (universo) => universo.id === id,
-      );
-      setGranularidad(seleccionado?.tablas[0]?.granularidad ?? "diaria");
-    }
   };
 
   const enviar = () => {
@@ -191,7 +223,6 @@ export function PaginaNuevoReporte() {
           : {
               tipo: "universo",
               universoId: origenId,
-              granularidad,
             },
       columnas,
       rango: { desde, hasta },
@@ -203,10 +234,18 @@ export function PaginaNuevoReporte() {
     <PageLayout>
       <PageHeader
         title="Nuevo reporte"
-        description="Define qué información necesitas. Guardar esta configuración no ejecuta BigQuery ni consume presupuesto."
+        description="Define qué información necesitas. Podrás ejecutarlo cuando lo desees."
         actions={
-          <Button asChild variant="outline">
-            <Link to="/reportes">Volver a reportes</Link>
+          <Button
+            variant="outline"
+            onClick={() =>
+              hayCambiosSinGuardar
+                ? confirm("¿Salir sin guardar los cambios?") &&
+                  navegar({ to: "/reportes" })
+                : navegar({ to: "/reportes" })
+            }
+          >
+            Volver a reportes
           </Button>
         }
       />
@@ -217,8 +256,16 @@ export function PaginaNuevoReporte() {
           titulo="No tienes fuentes disponibles"
           descripcion="Pide a un administrador que publique una tabla o te asigne un universo antes de crear reportes."
           secundario={
-            <Button asChild variant="outline">
-              <Link to="/reportes">Volver a reportes</Link>
+            <Button
+              variant="outline"
+              onClick={() =>
+                hayCambiosSinGuardar
+                  ? confirm("¿Salir sin guardar los cambios?") &&
+                    navegar({ to: "/reportes" })
+                  : navegar({ to: "/reportes" })
+              }
+            >
+              Volver a reportes
             </Button>
           }
         />
@@ -236,7 +283,6 @@ export function PaginaNuevoReporte() {
             <Card>
               <CardHeader>
                 <div className="flex items-start gap-3">
-                  <NumeroSeccion numero={1} />
                   <div>
                     <CardTitle>Nombre y fuente</CardTitle>
                     <p className="mt-1 text-sm leading-6 text-ink-500">
@@ -287,24 +333,6 @@ export function PaginaNuevoReporte() {
                     ))}
                   </optgroup>
                 </Selector>
-                {tipoOrigen === "universo" && origenId && (
-                  <Selector
-                    etiqueta="Nivel de detalle"
-                    value={granularidad}
-                    onChange={(evento) => {
-                      setGranularidad(evento.target.value as Granularidad);
-                      setColumnas([]);
-                      limpiarError("columnas");
-                    }}
-                    ayuda="Diaria muestra más detalle; mensual resume más información."
-                  >
-                    {granularidades.map((nivel) => (
-                      <option key={nivel} value={nivel}>
-                        {nivel.charAt(0).toUpperCase() + nivel.slice(1)}
-                      </option>
-                    ))}
-                  </Selector>
-                )}
                 <div className="md:col-span-2">
                   <AreaTexto
                     etiqueta="Descripción"
@@ -322,7 +350,6 @@ export function PaginaNuevoReporte() {
             <Card>
               <CardHeader>
                 <div className="flex items-start gap-3">
-                  <NumeroSeccion numero={2} />
                   <div>
                     <CardTitle>Rango de fechas</CardTitle>
                     <p className="mt-1 text-sm leading-6 text-ink-500">
@@ -332,36 +359,18 @@ export function PaginaNuevoReporte() {
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <Campo
-                    etiqueta="Desde"
-                    name="desde"
-                    type="date"
-                    value={desde}
-                    onChange={(evento) => {
-                      setDesde(evento.target.value);
-                      limpiarError("desde");
-                      limpiarError("rango");
-                    }}
-                    ayuda="Fecha inicial incluida."
-                    error={errores.desde}
-                    required
-                  />
-                  <Campo
-                    etiqueta="Hasta"
-                    name="hasta"
-                    type="date"
-                    value={hasta}
-                    onChange={(evento) => {
-                      setHasta(evento.target.value);
-                      limpiarError("hasta");
-                      limpiarError("rango");
-                    }}
-                    ayuda="Fecha final incluida."
-                    error={errores.hasta}
-                    required
-                  />
-                </div>
+                <SelectorRangoFechas
+                  desde={desde}
+                  hasta={hasta}
+                  onChange={(rango) => {
+                    setDesde(rango.desde);
+                    setHasta(rango.hasta);
+                    limpiarError("desde");
+                    limpiarError("hasta");
+                    limpiarError("rango");
+                  }}
+                  error={errores.rango || errores.desde || errores.hasta}
+                />
                 {errores.rango && (
                   <p
                     role="alert"
@@ -377,7 +386,6 @@ export function PaginaNuevoReporte() {
               <CardHeader>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <NumeroSeccion numero={3} />
                     <div>
                       <CardTitle>Columnas del resultado</CardTitle>
                       <p className="mt-1 text-sm leading-6 text-ink-500">
@@ -430,42 +438,26 @@ export function PaginaNuevoReporte() {
                         Campo de fecha: <code>{origen.campoFecha}</code>
                       </p>
                     </div>
-                    <div
-                      data-error-columnas={
-                        errores.columnas ? "true" : undefined
-                      }
-                      tabIndex={errores.columnas ? -1 : undefined}
-                      className={`grid max-h-[28rem] gap-2 overflow-y-auto rounded-xl p-1 sm:grid-cols-2 lg:grid-cols-3 ${errores.columnas ? "ring-2 ring-red-100" : ""}`}
-                    >
-                      {origen.columnas.map((columna) => {
-                        const seleccionada = columnas.includes(columna);
-                        return (
-                          <label
-                            key={columna}
-                            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition ${seleccionada ? "border-brand-300 bg-brand-50 text-brand-800" : "border-line-200 bg-surface text-ink-700 hover:border-line-300 hover:bg-hover"}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={seleccionada}
-                              onChange={(evento) => {
-                                setColumnas((actuales) =>
-                                  evento.target.checked
-                                    ? [...actuales, columna]
-                                    : actuales.filter(
-                                        (valor) => valor !== columna,
-                                      ),
-                                );
-                                limpiarError("columnas");
-                              }}
-                              className="h-4 w-4 accent-[var(--color-brand-600)]"
-                            />
-                            <span className="min-w-0 break-all font-mono text-xs">
-                              {columna}
-                            </span>
-                          </label>
+                    <TablaColumnasReporte
+                      columnas={origen.columnas.map((nombre) => ({
+                        nombre,
+                        tipo: "BigQuery",
+                      }))}
+                      filas={vistaPrevia.data?.filas ?? []}
+                      cargando={vistaPrevia.isLoading}
+                      error={vistaPrevia.error?.message}
+                      seleccionadas={columnas}
+                      busqueda={busquedaColumnas}
+                      onBusqueda={setBusquedaColumnas}
+                      onAlternar={(nombre) => {
+                        setColumnas((actuales) =>
+                          actuales.includes(nombre)
+                            ? actuales.filter((valor) => valor !== nombre)
+                            : [...actuales, nombre],
                         );
-                      })}
-                    </div>
+                        limpiarError("columnas");
+                      }}
+                    />
                     {errores.columnas && (
                       <p
                         role="alert"
@@ -521,13 +513,13 @@ export function PaginaNuevoReporte() {
                   </div>
                 </dl>
                 <div className="mt-5 rounded-xl border border-line-200 bg-app p-4 text-xs leading-5 text-ink-500">
-                  Guardar la definición no ejecuta BigQuery. El costo se
-                  revisará cuando pulses “Ejecutar reporte”.
+                  Guardar este reporte no genera archivos. Podrás ejecutarlo
+                  cuando lo necesites.
                 </div>
               </CardContent>
             </Card>
             <Button size="lg" className="w-full" disabled={crear.isPending}>
-              {crear.isPending ? "Guardando definición…" : "Guardar definición"}
+              {crear.isPending ? "Guardando reporte…" : "Guardar reporte"}
             </Button>
           </aside>
         </form>

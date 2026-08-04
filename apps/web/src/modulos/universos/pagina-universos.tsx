@@ -1,10 +1,6 @@
 import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
-import {
-  AreaTexto,
-  Campo,
-  Selector,
-} from "@/compartido/componentes/formulario/campos";
+import { AreaTexto, Campo } from "@/compartido/componentes/formulario/campos";
 import { BadgeEstado } from "@/compartido/componentes/ui/badge-estado";
 import { Button } from "@/compartido/componentes/ui/button";
 import {
@@ -18,45 +14,15 @@ import { EstadoVacio } from "@/compartido/componentes/ui/estado-vacio";
 import { Icon } from "@/compartido/componentes/ui/icon";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
-import type { Granularidad } from "@reportes/contratos/universos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { listarCatalogoAdmin } from "../catalogo/api";
 import { crearUniverso, listarUniversos } from "./api";
 
-const granularidades: Array<{
-  id: Granularidad;
-  etiqueta: string;
-  descripcion: string;
-}> = [
-  {
-    id: "diaria",
-    etiqueta: "Detalle diario",
-    descripcion: "Una fila o agregado por día.",
-  },
-  {
-    id: "semanal",
-    etiqueta: "Resumen semanal",
-    descripcion: "Datos consolidados por semana.",
-  },
-  {
-    id: "mensual",
-    etiqueta: "Resumen mensual",
-    descripcion: "Datos consolidados por mes.",
-  },
-];
-
-const seleccionVacia: Record<Granularidad, string> = {
-  diaria: "",
-  semanal: "",
-  mensual: "",
-};
-
 export function PaginaUniversos() {
   const formularioRef = useRef<HTMLFormElement>(null);
-  const [seleccion, setSeleccion] =
-    useState<Record<Granularidad, string>>(seleccionVacia);
+  const [seleccion, setSeleccion] = useState<string[]>([]);
   const avisos = useNotificaciones();
   const consultas = useQueryClient();
   const lista = useQuery({ queryKey: ["universos"], queryFn: listarUniversos });
@@ -70,7 +36,7 @@ export function PaginaUniversos() {
       avisos.mostrarExito(
         "Universo creado. Ya puedes asignarlo a personas usuarias.",
       );
-      setSeleccion(seleccionVacia);
+      setSeleccion([]);
       formularioRef.current?.reset();
       await consultas.invalidateQueries({ queryKey: ["universos"] });
     },
@@ -93,9 +59,27 @@ export function PaginaUniversos() {
   const tablasPublicadas =
     catalogo.data?.filter((tabla) => tabla.publicada) ?? [];
   const universos = lista.data ?? [];
-  const nivelesSeleccionados = granularidades.filter(
-    ({ id }) => seleccion[id],
-  ).length;
+  const columnasCalculadas = useMemo(() => {
+    const conjuntos = tablasPublicadas
+      .filter((tabla) => seleccion.includes(tabla.id))
+      .map((tabla) => new Set(tabla.columnas.map((columna) => columna.nombre)));
+    const comunes =
+      tablasPublicadas
+        .find((tabla) => seleccion.includes(tabla.id))
+        ?.columnas.map((columna) => columna.nombre)
+        .filter((nombre) =>
+          conjuntos.every((conjunto) => conjunto.has(nombre)),
+        ) ?? [];
+    const comunesSet = new Set(comunes);
+    const distintivas = tablasPublicadas
+      .filter((tabla) => seleccion.includes(tabla.id))
+      .flatMap((tabla) =>
+        tabla.columnas
+          .map((columna) => columna.nombre)
+          .filter((nombre) => !comunesSet.has(nombre)),
+      );
+    return { comunes, distintivas: [...new Set(distintivas)] };
+  }, [tablasPublicadas, seleccion]);
 
   return (
     <PageLayout>
@@ -142,21 +126,9 @@ export function PaginaUniversos() {
               onSubmit={(evento) => {
                 evento.preventDefault();
                 const datos = new FormData(evento.currentTarget);
-                const tablas = granularidades.flatMap(
-                  ({ id: granularidad }, orden) =>
-                    seleccion[granularidad]
-                      ? [
-                          {
-                            tablaId: seleccion[granularidad],
-                            granularidad,
-                            orden,
-                          },
-                        ]
-                      : [],
-                );
-                if (!tablas.length) {
+                if (seleccion.length < 2) {
                   avisos.mostrarError(
-                    "Selecciona al menos una tabla para crear el universo.",
+                    "Selecciona al menos dos tablas para crear el universo.",
                   );
                   return;
                 }
@@ -164,11 +136,7 @@ export function PaginaUniversos() {
                   nombre: String(datos.get("nombre")),
                   descripcion:
                     String(datos.get("descripcion") || "").trim() || null,
-                  tablas,
-                  columnasDistintivas: String(datos.get("columnas") || "")
-                    .split(",")
-                    .map((valor) => valor.trim())
-                    .filter(Boolean),
+                  tablaIds: seleccion,
                 });
               }}
             >
@@ -179,12 +147,6 @@ export function PaginaUniversos() {
                   placeholder="ej. Ventas consolidadas"
                   ayuda="Usa un nombre que describa el mismo concepto en todos los niveles."
                   required
-                />
-                <Campo
-                  etiqueta="Columnas distintivas"
-                  name="columnas"
-                  placeholder="cliente_id, sucursal"
-                  ayuda="Opcional. Separa por comas las columnas que identifican cada registro."
                 />
                 <div className="md:col-span-2">
                   <AreaTexto
@@ -199,66 +161,76 @@ export function PaginaUniversos() {
 
               <fieldset>
                 <legend className="text-sm font-semibold text-ink-900">
-                  Tablas por nivel de detalle
+                  Tablas de la familia
                 </legend>
                 <p className="mt-1 text-sm leading-6 text-ink-500">
-                  Cada nivel debe representar el mismo conjunto de datos con una
-                  agregación diferente.
+                  Selecciona las tablas equivalentes. El sistema calculará el
+                  orden y las columnas distintivas automáticamente.
                 </p>
-                <div className="mt-4 grid gap-4 lg:grid-cols-3">
-                  {granularidades.map((nivel) => (
-                    <div
-                      key={nivel.id}
-                      className={`rounded-xl border p-4 transition ${seleccion[nivel.id] ? "border-brand-300 bg-brand-50/50" : "border-line-200 bg-app"}`}
-                    >
-                      <div className="mb-3 flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-semibold text-ink-900">
-                            {nivel.etiqueta}
-                          </h3>
-                          <p className="mt-1 text-xs leading-5 text-ink-500">
-                            {nivel.descripcion}
-                          </p>
-                        </div>
-                        {seleccion[nivel.id] && (
-                          <Icon
-                            name="check"
-                            size="sm"
-                            className="shrink-0 text-brand-600"
-                          />
-                        )}
-                      </div>
-                      <Selector
-                        etiqueta="Tabla"
-                        value={seleccion[nivel.id]}
-                        onChange={(evento) =>
-                          setSeleccion((actual) => ({
-                            ...actual,
-                            [nivel.id]: evento.target.value,
-                          }))
-                        }
+                <div className="mt-4 grid gap-2 md:grid-cols-2">
+                  {tablasPublicadas.map((tabla) => {
+                    const activa = seleccion.includes(tabla.id);
+                    return (
+                      <label
+                        key={tabla.id}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${activa ? "border-brand-300 bg-brand-50/50" : "border-line-200 bg-app hover:border-line-300"}`}
                       >
-                        <option value="">No usar este nivel</option>
-                        {tablasPublicadas.map((tabla) => (
-                          <option key={tabla.id} value={tabla.id}>
+                        <input
+                          type="checkbox"
+                          checked={activa}
+                          onChange={() =>
+                            setSeleccion((actual) =>
+                              activa
+                                ? actual.filter((id) => id !== tabla.id)
+                                : [...actual, tabla.id],
+                            )
+                          }
+                        />
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-ink-900">
                             {tabla.alias}
-                          </option>
-                        ))}
-                      </Selector>
-                    </div>
-                  ))}
+                          </span>
+                          <span className="mt-1 block font-mono text-xs text-ink-500">
+                            {tabla.identificador}
+                          </span>
+                          <span className="mt-2 block text-xs text-ink-500">
+                            {tabla.columnas.length} columnas
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               </fieldset>
 
+              <div className="grid gap-4 border-t border-line-200 pt-5 md:grid-cols-2">
+                <div className="rounded-xl border border-line-200 bg-app p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
+                    Columnas comunes
+                  </p>
+                  <p className="mt-2 text-sm text-ink-700">
+                    {columnasCalculadas.comunes.join(", ") ||
+                      "Se calcularán al guardar"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line-200 bg-app p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">
+                    Columnas distintivas detectadas
+                  </p>
+                  <p className="mt-2 text-sm text-ink-700">
+                    {columnasCalculadas.distintivas.join(", ") ||
+                      "Se calcularán al guardar"}
+                  </p>
+                </div>
+              </div>
+
               <div className="flex flex-col gap-3 border-t border-line-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-ink-500">
-                  {nivelesSeleccionados === 0
-                    ? "Selecciona al menos un nivel."
-                    : `${nivelesSeleccionados} nivel${nivelesSeleccionados === 1 ? "" : "es"} seleccionado${nivelesSeleccionados === 1 ? "" : "s"}.`}
+                  {seleccion.length < 2
+                    ? "Selecciona al menos dos tablas."
+                    : `${seleccion.length} tablas seleccionadas.`}
                 </p>
-                <Button
-                  disabled={crear.isPending || nivelesSeleccionados === 0}
-                >
+                <Button disabled={crear.isPending || seleccion.length < 2}>
                   {crear.isPending ? "Creando universo…" : "Crear universo"}
                 </Button>
               </div>

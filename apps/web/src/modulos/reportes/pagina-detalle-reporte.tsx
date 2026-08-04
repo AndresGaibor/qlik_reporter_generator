@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/compartido/componentes/ui/card";
+import { ConfirmDialog } from "@/compartido/componentes/ui/confirm-dialog";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
 import { EstadoVacio } from "@/compartido/componentes/ui/estado-vacio";
 import { Icon } from "@/compartido/componentes/ui/icon";
@@ -15,9 +16,13 @@ import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { formatearFechaIso } from "@/compartido/utiles/fechas";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ejecutarReporte, obtenerEjecucion } from "../ejecuciones/api";
+import {
+  ejecutarReporte,
+  listarEjecuciones,
+  obtenerEjecucion,
+} from "../ejecuciones/api";
 import { DescargaEjecucion } from "../ejecuciones/componentes/descarga-ejecucion";
 import {
   formatearBytes,
@@ -25,7 +30,12 @@ import {
   formatearFilas,
   presentarEstadoEjecucion,
 } from "../ejecuciones/presentacion-ejecucion";
-import { obtenerReporte } from "./api";
+import {
+  crearReporte,
+  eliminarReporte,
+  obtenerReporte,
+  obtenerVistaPrevia,
+} from "./api";
 
 function Metrica({
   etiqueta,
@@ -39,36 +49,86 @@ function Metrica({
   return (
     <div className="rounded-xl border border-line-200 bg-app px-4 py-3">
       <dt className="text-xs font-medium text-ink-500">{etiqueta}</dt>
-      <dd className="mt-1 text-base font-semibold text-ink-900">{valor}</dd>
+      <dd className="mt-1 truncate text-base font-semibold text-ink-900">
+        {valor}
+      </dd>
       {ayuda && <p className="mt-1 text-xs leading-5 text-ink-500">{ayuda}</p>}
     </div>
   );
 }
 
+function formatearValorPrevia(valor: unknown): string {
+  if (valor === null || valor === undefined) return "null";
+  if (typeof valor === "object") {
+    if ("value" in valor && valor.value !== undefined && valor.value !== null)
+      return String(valor.value);
+    if (valor instanceof Date) return valor.toISOString().split("T")[0] ?? "";
+    try {
+      return JSON.stringify(valor);
+    } catch {
+      return "[valor no serializable]";
+    }
+  }
+  return String(valor);
+}
+
 export function PaginaDetalleReporte({ id }: { id: string }) {
-  const [ejecucionId, setEjecucionId] = useState<string | null>(null);
   const avisos = useNotificaciones();
+  const navegar = useNavigate();
   const reporte = useQuery({
     queryKey: ["reporte", id],
     queryFn: () => obtenerReporte(id),
   });
+  const vistaPrevia = useQuery({
+    queryKey: ["reporte-preview", id],
+    queryFn: async () => {
+      if (!reporte.data) throw new Error("No hay datos del reporte");
+      const datos = reporte.data;
+      const origen =
+        datos.origenTipo === "tabla"
+          ? { tipo: "tabla" as const, tablaId: datos.tablaId ?? "" }
+          : { tipo: "universo" as const, universoId: datos.universoId ?? "" };
+      return obtenerVistaPrevia(origen);
+    },
+    enabled: Boolean(reporte.data),
+  });
+  const listaEjecuciones = useQuery({
+    queryKey: ["ejecuciones"],
+    queryFn: listarEjecuciones,
+  });
+  const ultimaEjecucionId =
+    listaEjecuciones.data
+      ?.filter((e) => e.reporteId === id)
+      .sort(
+        (a, b) =>
+          new Date(b.creadaEn).getTime() - new Date(a.creadaEn).getTime(),
+      )[0]?.id ?? null;
   const ejecutar = useMutation({
     mutationFn: () => ejecutarReporte(id),
     onSuccess: (resultado) => {
-      setEjecucionId(resultado.id);
+      listaEjecuciones.refetch();
       avisos.mostrarExito(
-        "La ejecución fue aceptada. Actualizaremos el estado automáticamente.",
+        "La ejecución fue aceptada. Se actualizará automáticamente.",
       );
     },
     onError: (error: Error) => avisos.mostrarError(error.message),
   });
-  const ejecucion = useQuery({
-    queryKey: ["ejecucion", ejecucionId],
-    queryFn: () => {
-      if (!ejecucionId) throw new Error("Ejecución no seleccionada");
-      return obtenerEjecucion(ejecucionId);
+  const eliminar = useMutation({
+    mutationFn: () => eliminarReporte(id),
+    onSuccess: async () => {
+      avisos.mostrarExito("Reporte eliminado.");
+      await navegar({ to: "/reportes", replace: true });
     },
-    enabled: Boolean(ejecucionId),
+    onError: (error: Error) => avisos.mostrarError(error.message),
+  });
+  const [mostrarEliminar, setMostrarEliminar] = useState(false);
+  const ejecucion = useQuery({
+    queryKey: ["ejecucion", ultimaEjecucionId],
+    queryFn: () => {
+      if (!ultimaEjecucionId) throw new Error("Ejecución no seleccionada");
+      return obtenerEjecucion(ultimaEjecucionId);
+    },
+    enabled: Boolean(ultimaEjecucionId),
     refetchInterval: (consulta) => {
       const estado = consulta.state.data?.estado;
       return estado === "completada" || estado === "fallida" ? false : 1500;
@@ -86,6 +146,9 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     );
 
   const datos = reporte.data;
+  const columnasPrevia =
+    vistaPrevia.data?.columnas.filter((col) => datos.columnas.includes(col)) ??
+    [];
   const ejecucionActiva =
     ejecucion.data &&
     ["pendiente", "procesando"].includes(ejecucion.data.estado);
@@ -110,6 +173,45 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           <>
             <Button asChild variant="outline">
               <Link to="/reportes">Volver a reportes</Link>
+            </Button>
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={() => {
+                if (!reporte.data) return;
+                const datos = reporte.data;
+                const fmtFecha = (fecha: string) => {
+                  const d = new Date(fecha);
+                  const anio = d.getFullYear();
+                  const mes = String(d.getMonth() + 1).padStart(2, "0");
+                  const dia = String(d.getDate()).padStart(2, "0");
+                  return `${anio}-${mes}-${dia}`;
+                };
+                const search: Record<string, string> = {
+                  nombre: `${datos.nombre} (copia)`,
+                  origenTipo: datos.origenTipo,
+                  origenId:
+                    datos.origenTipo === "tabla"
+                      ? (datos.tablaId ?? "")
+                      : (datos.universoId ?? ""),
+                  columnas: datos.columnas.join(","),
+                  rangoDesde: fmtFecha(datos.rangoDesde),
+                  rangoHasta: fmtFecha(datos.rangoHasta),
+                };
+                if (datos.descripcion) search.descripcion = datos.descripcion;
+                navegar({ to: "/reportes/nuevo", search });
+              }}
+            >
+              <Icon name="copy" size="sm" />
+              Duplicar
+            </Button>
+            <Button
+              variant="outline"
+              className="gap-2 text-danger-600 hover:bg-red-50 hover:text-danger-700"
+              onClick={() => setMostrarEliminar(true)}
+            >
+              <Icon name="x" size="sm" />
+              Eliminar
             </Button>
             <Button
               className="gap-2"
@@ -141,43 +243,87 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               </div>
             </CardHeader>
             <CardContent>
-              <dl className="grid gap-4 sm:grid-cols-3">
+              <dl className="grid gap-4 sm:grid-cols-[2fr_1fr]">
                 <Metrica
                   etiqueta="Fuente"
                   valor={
                     datos.origenTipo === "tabla"
-                      ? "Tabla publicada"
-                      : "Universo autorizado"
+                      ? (datos.tablaNombre ?? "Tabla publicada")
+                      : (datos.universoNombre ?? "Universo autorizado")
                   }
                 />
-                <Metrica
-                  etiqueta="Desde"
-                  valor={formatearFechaIso(datos.rangoDesde)}
-                />
-                <Metrica
-                  etiqueta="Hasta"
-                  valor={formatearFechaIso(datos.rangoHasta)}
-                />
+                <div className="rounded-xl border border-line-200 bg-app px-4 py-3">
+                  <dt className="text-xs font-medium text-ink-500">Periodo</dt>
+                  <dd className="mt-1 text-base font-semibold text-ink-900">
+                    {formatearFechaIso(datos.rangoDesde)} –{" "}
+                    {formatearFechaIso(datos.rangoHasta)}
+                  </dd>
+                </div>
               </dl>
               <div className="mt-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-ink-900">
-                    Columnas incluidas
+                    Vista previa del resultado
                   </h2>
                   <span className="text-xs font-medium text-ink-500">
-                    {datos.columnas.length} en total
+                    {datos.columnas.length} columnas
                   </span>
                 </div>
-                <div className="mt-3 flex max-h-64 flex-wrap gap-2 overflow-y-auto rounded-xl border border-line-200 bg-app p-4">
-                  {datos.columnas.map((columna) => (
-                    <code
-                      key={columna}
-                      className="rounded-lg border border-obj-100 bg-surface px-2.5 py-1.5 text-xs text-obj-700"
-                    >
-                      {columna}
-                    </code>
-                  ))}
-                </div>
+                {vistaPrevia.isLoading ? (
+                  <p className="mt-3 text-sm text-ink-500">
+                    Cargando vista previa de BigQuery…
+                  </p>
+                ) : vistaPrevia.isError ? (
+                  <p className="mt-3 text-sm text-danger-600">
+                    No se pudo cargar la vista previa.
+                  </p>
+                ) : (
+                  <div className="mt-3 max-h-[360px] overflow-auto rounded-lg border border-line-200 bg-surface">
+                    <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+                      <thead className="sticky top-0 z-10 border-b border-line-200 bg-app/95 text-xs font-semibold uppercase tracking-wide text-ink-500">
+                        <tr>
+                          {columnasPrevia.map((columna) => (
+                            <th
+                              key={columna}
+                              className="border-r border-line-200 bg-app px-3 py-3 font-mono font-bold text-ink-700"
+                            >
+                              {columna}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line-200 font-mono text-ink-700">
+                        {vistaPrevia.data?.filas.map((fila, indice) => (
+                          <tr
+                            key={String(fila.id ?? `preview-${indice}`)}
+                            className="hover:bg-hover/70"
+                          >
+                            {columnasPrevia.map((columna) => (
+                              <td
+                                key={columna}
+                                className="max-w-64 truncate whitespace-nowrap border-r border-line-200 px-3 py-2.5"
+                              >
+                                {formatearValorPrevia(fila[columna])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                        {!vistaPrevia.isLoading &&
+                          vistaPrevia.data?.filas.length === 0 && (
+                            <tr>
+                              <td
+                                colSpan={columnasPrevia.length}
+                                className="px-4 py-8 text-center text-sm text-ink-500"
+                              >
+                                BigQuery no devolvió filas para esta vista
+                                previa.
+                              </td>
+                            </tr>
+                          )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -219,12 +365,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
             </div>
           </CardHeader>
           <CardContent>
-            {!ejecucionId ? (
+            {!ultimaEjecucionId ? (
               <EstadoVacio
                 compacto
                 icono="play"
                 titulo="Aún no has ejecutado este reporte"
-                descripcion="Pulsa “Ejecutar reporte” para revisar el costo estimado y generar los archivos."
+                descripcion="Pulsa Ejecutar reporte para generar los archivos. El sistema comprobará el coste automáticamente."
               />
             ) : ejecucion.isLoading ? (
               <EstadoCarga compacto mensaje="Consultando el estado…" />
@@ -304,6 +450,19 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={mostrarEliminar}
+        titulo="Eliminar reporte"
+        mensaje={`¿Eliminar "${datos.nombre}"? Esta acción no se puede deshacer.`}
+        confirmText="Eliminar"
+        variant="danger"
+        onConfirm={() => {
+          setMostrarEliminar(false);
+          eliminar.mutate();
+        }}
+        onCancel={() => setMostrarEliminar(false)}
+      />
     </PageLayout>
   );
 }

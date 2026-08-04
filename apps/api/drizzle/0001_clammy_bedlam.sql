@@ -1,0 +1,1 @@
+ALTER TABLE "universo_tablas" DROP CONSTRAINT "universo_tablas_granularidad_check";

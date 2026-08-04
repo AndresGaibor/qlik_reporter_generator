@@ -197,9 +197,25 @@ export function LayoutPrincipal() {
             className="hidden min-w-0 items-center gap-1 xl:flex"
             aria-label="Navegación principal"
           >
-            {navegacion.map((item) => (
-              <Enlace key={item.to} {...item} />
-            ))}
+            {navegacion
+              .filter((item) => !item.admin)
+              .map((item) => (
+                <Enlace key={item.to} {...item} />
+              ))}
+            {navegacion.some((item) => item.admin) && (
+              <details className="relative">
+                <summary className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-700 hover:bg-hover hover:text-ink-900">
+                  Administración
+                </summary>
+                <div className="absolute left-0 top-full z-20 mt-1 min-w-48 rounded-xl border border-line-200 bg-surface py-1 shadow-panel">
+                  {navegacion
+                    .filter((item) => item.admin)
+                    .map((item) => (
+                      <Enlace key={item.to} {...item} />
+                    ))}
+                </div>
+              </details>
+            )}
           </nav>
           <div className="ml-auto hidden items-center gap-3 xl:flex">
             <div className="flex items-center gap-2.5 border-l border-line-200 pl-4">

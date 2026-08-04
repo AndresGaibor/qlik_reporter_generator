@@ -10,9 +10,19 @@ import {
   universoTablas,
   usuarios,
 } from "../../../plataforma/persistencia/esquema";
+import { resolverTablaUniverso } from "../../universos/dominio/resolver-tabla-universo";
 import type { CatalogoVisible } from "../aplicacion/servicio-reportes";
+export interface ClienteVistaPrevia {
+  obtenerVistaPrevia(
+    identificador: string,
+    limite?: number,
+  ): Promise<{ columnas: string[]; filas: Array<Record<string, unknown>> }>;
+}
 export class CatalogoVisiblePostgres implements CatalogoVisible {
-  constructor(private readonly db: ConexionDb) {}
+  constructor(
+    private readonly db: ConexionDb,
+    private readonly clienteVistaPrevia: ClienteVistaPrevia,
+  ) {}
   private async esAdmin(usuarioId: string) {
     const fila = (
       await this.db
@@ -42,6 +52,7 @@ export class CatalogoVisiblePostgres implements CatalogoVisible {
     return {
       tipo: "tabla" as const,
       id,
+      identificador: tabla.identificador,
       campoFecha: tabla.campoFecha,
       columnas: columnas.map((c) => c.nombre),
     };
@@ -84,23 +95,37 @@ export class CatalogoVisiblePostgres implements CatalogoVisible {
       )[0];
       if (!permiso) return null;
     }
-    const candidata = (
-      await this.db
-        .select()
-        .from(universoTablas)
-        .where(
-          and(
-            eq(universoTablas.universoId, origen.universoId),
-            eq(universoTablas.granularidad, origen.granularidad),
-          ),
-        )
-        .orderBy(universoTablas.orden)
-        .limit(1)
-    )[0];
-    if (!candidata) return null;
-    const tabla = await this.tabla(candidata.tablaId);
-    return tabla
-      ? { ...tabla, tipo: "universo" as const, id: origen.universoId }
-      : null;
+    const relaciones = await this.db
+      .select()
+      .from(universoTablas)
+      .where(eq(universoTablas.universoId, origen.universoId))
+      .orderBy(universoTablas.orden);
+    const candidatas = await Promise.all(
+      relaciones.map(async (relacion) => {
+        const tabla = await this.tabla(relacion.tablaId);
+        return tabla ? { orden: relacion.orden, tabla } : null;
+      }),
+    );
+    const resuelta = resolverTablaUniverso(
+      {
+        tablas: candidatas.filter((item): item is NonNullable<typeof item> =>
+          Boolean(item),
+        ),
+      },
+      [],
+    );
+    return { ...resuelta, tipo: "universo" as const, id: origen.universoId };
+  }
+  async obtenerVistaPrevia(
+    usuarioId: string,
+    origen: GuardarReporteEntrada["origen"],
+  ) {
+    const visible = await this.resolverOrigenVisible(usuarioId, origen);
+    if (!visible)
+      throw new Error("El usuario no tiene permiso para usar el origen");
+    return this.clienteVistaPrevia.obtenerVistaPrevia(
+      visible.identificador,
+      10,
+    );
   }
 }

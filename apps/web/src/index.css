@@ -2,7 +2,6 @@
    index.css · sistema visual de la plataforma de reportes
    Tailwind v4 · los tokens VIVEN aquí, no en tailwind.config.js
    ===================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Source+Sans+3:opsz,wght@6..21,400;6..21,500;6..21,600&family=IBM+Plex+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------
@@ -51,9 +50,11 @@
   --shadow-focus: 0 0 0 3px var(--color-brand-100);
 
   /* TIPO · tres voces, un rol cada una */
-  --font-display: "Space Grotesk", system-ui, sans-serif; /* titulares, wordmark, métricas */
-  --font-sans: "Source Sans 3", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace; /* IDs / hosts / fechas técnicas */
+  --font-display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif; /* titulares, wordmark, métricas */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace; /* IDs / hosts / fechas técnicas */
 
   --text-xs: 12px;
   --text-xs--line-height: 16px;
@@ -156,50 +157,9 @@
 }
 
 /* ---------------------------------------------------------------------
-   COMPONENTES · lo que tiene vida (pseudo-elementos, observers, pulso)
+   COMPONENTS · lo que tiene vida (pseudo-elementos, observers, pulso)
    --------------------------------------------------------------------- */
 @layer components {
-  /* Fondo ambient: dot-grid tenue + UN glow verde esquinero (no aurora) */
-  .ambient {
-    position: relative;
-    isolation: isolate;
-  }
-  .ambient::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    background-image: radial-gradient(
-      var(--color-line-200) 1px,
-      transparent 1px
-    );
-    background-size: 22px 22px;
-    -webkit-mask-image: radial-gradient(
-      120% 90% at 50% 0%,
-      #000 30%,
-      transparent 75%
-    );
-    mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 75%);
-    opacity: 0.5;
-  }
-  .ambient::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-    top: -16%;
-    right: -8%;
-    width: min(52vw, 720px);
-    aspect-ratio: 1;
-    background: radial-gradient(
-      circle at center,
-      var(--color-brand-100) 0%,
-      transparent 62%
-    );
-    filter: blur(26px);
-    opacity: 0.5;
-  }
-
   /* Scroll-reveal: entra con fade + 8px cuando el observer lo marca .in */
   .rv {
     opacity: 0;
@@ -208,7 +168,7 @@
   .rv.in {
     opacity: 1;
     transform: none;
-    transition: opacity .55s var(--ease), transform .55s var(--ease);
+    transition: opacity 0.55s var(--ease), transform 0.55s var(--ease);
   }
 }
 
@@ -220,7 +180,7 @@
   *,
   *::before,
   *::after {
-    animation-duration: .01ms !important;
-    transition-duration: .01ms !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

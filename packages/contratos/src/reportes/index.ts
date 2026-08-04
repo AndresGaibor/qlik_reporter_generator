@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { esquemaGranularidad } from "../universos/index";
 export const esquemaRangoReporte = z
   .object({ desde: z.string().date(), hasta: z.string().date() })
   .refine((v) => v.desde <= v.hasta, "Rango inválido");
@@ -11,10 +10,19 @@ export const esquemaGuardarReporte = z.object({
     z.object({
       tipo: z.literal("universo"),
       universoId: z.string().uuid(),
-      granularidad: esquemaGranularidad,
     }),
   ]),
   columnas: z.array(z.string().min(1)).min(1),
   rango: esquemaRangoReporte,
 });
 export type GuardarReporteEntrada = z.infer<typeof esquemaGuardarReporte>;
+export const esquemaReporteDuplicado = z.object({
+  nombre: z.string(),
+  descripcion: z.string().nullable(),
+  origenTipo: z.enum(["tabla", "universo"]),
+  origenId: z.string(),
+  columnas: z.array(z.string()),
+  rangoDesde: z.string(),
+  rangoHasta: z.string(),
+});
+export type ReporteDuplicado = z.infer<typeof esquemaReporteDuplicado>;

@@ -6,6 +6,7 @@ import {
   tablasCatalogo,
   universoTablas,
 } from "../../../plataforma/persistencia/esquema";
+import { resolverTablaUniverso } from "../../universos/dominio/resolver-tabla-universo";
 import type {
   DefinicionConsultaReporte,
   FuenteDefinicionReporte,
@@ -25,21 +26,47 @@ export class FuenteDefinicionPostgres implements FuenteDefinicionReporte {
     if (!reporte) return null;
     let tablaId = reporte.tablaId;
     if (reporte.origenTipo === "universo") {
-      if (!reporte.universoId || !reporte.granularidad) return null;
-      const candidata = (
-        await this.db
-          .select({ tablaId: universoTablas.tablaId })
-          .from(universoTablas)
-          .where(
-            and(
-              eq(universoTablas.universoId, reporte.universoId),
-              eq(universoTablas.granularidad, reporte.granularidad),
-            ),
-          )
-          .orderBy(universoTablas.orden)
-          .limit(1)
-      )[0];
-      tablaId = candidata?.tablaId ?? null;
+      if (!reporte.universoId) return null;
+      const relaciones = await this.db
+        .select({
+          tablaId: universoTablas.tablaId,
+          orden: universoTablas.orden,
+        })
+        .from(universoTablas)
+        .where(eq(universoTablas.universoId, reporte.universoId))
+        .orderBy(universoTablas.orden);
+      const candidatas = [];
+      for (const relacion of relaciones) {
+        const tabla = (
+          await this.db
+            .select({
+              id: tablasCatalogo.id,
+              identificador: tablasCatalogo.identificador,
+              campoFecha: tablasCatalogo.campoFecha,
+            })
+            .from(tablasCatalogo)
+            .where(eq(tablasCatalogo.id, relacion.tablaId))
+            .limit(1)
+        )[0];
+        if (!tabla?.campoFecha) continue;
+        const columnas = await this.db
+          .select({ nombre: columnasCatalogo.nombre })
+          .from(columnasCatalogo)
+          .where(eq(columnasCatalogo.tablaId, tabla.id));
+        candidatas.push({
+          orden: relacion.orden,
+          tabla: {
+            id: tabla.id,
+            identificador: tabla.identificador,
+            campoFecha: tabla.campoFecha,
+            columnas: columnas.map((columna) => columna.nombre),
+          },
+        });
+      }
+      tablaId = resolverTablaUniverso(
+        { tablas: candidatas },
+        reporte.columnas,
+      ).id;
     }
     if (!tablaId) return null;
     const tabla = (

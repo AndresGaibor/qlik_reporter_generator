@@ -21,9 +21,14 @@ export interface CatalogoVisible {
   ): Promise<{
     tipo: "tabla" | "universo";
     id: string;
+    identificador: string;
     campoFecha: string;
     columnas: string[];
   } | null>;
+  obtenerVistaPrevia(
+    usuarioId: string,
+    origen: GuardarReporteEntrada["origen"],
+  ): Promise<{ columnas: string[]; filas: Array<Record<string, unknown>> }>;
 }
 export class ServicioReportes {
   constructor(
@@ -52,6 +57,18 @@ export class ServicioReportes {
       usuarioId,
       await this.validar(usuarioId, entrada),
     );
+  }
+  async obtenerVistaPrevia(
+    usuarioId: string,
+    origen: GuardarReporteEntrada["origen"],
+  ) {
+    const visible = await this.catalogo.resolverOrigenVisible(
+      usuarioId,
+      origen,
+    );
+    if (!visible)
+      throw new Error("El usuario no tiene permiso para usar el origen");
+    return this.catalogo.obtenerVistaPrevia(usuarioId, origen);
   }
   async actualizar(
     usuarioId: string,

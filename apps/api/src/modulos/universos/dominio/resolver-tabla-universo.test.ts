@@ -3,31 +3,41 @@ import { resolverTablaUniverso } from "./resolver-tabla-universo";
 const universo = {
   tablas: [
     {
-      granularidad: "diaria" as const,
       orden: 0,
-      tabla: { id: "d", columnas: ["fecha", "cliente", "total"] },
+      tabla: {
+        id: "d",
+        identificador: "p.d.d",
+        campoFecha: "fecha",
+        columnas: ["fecha", "cliente", "total"],
+      },
     },
     {
-      granularidad: "semanal" as const,
       orden: 1,
-      tabla: { id: "s", columnas: ["semana", "cliente", "total"] },
+      tabla: {
+        id: "s",
+        identificador: "p.d.s",
+        campoFecha: "semana",
+        columnas: ["semana", "cliente", "total"],
+      },
     },
     {
-      granularidad: "mensual" as const,
       orden: 2,
-      tabla: { id: "m", columnas: ["mes", "total"] },
+      tabla: {
+        id: "m",
+        identificador: "p.d.m",
+        campoFecha: "mes",
+        columnas: ["mes", "total"],
+      },
     },
   ],
 };
 describe("resolverTablaUniverso", () => {
-  test("selecciona la granularidad solicitada", () => {
-    expect(
-      resolverTablaUniverso(universo, "semanal", ["cliente", "total"]).id,
-    ).toBe("s");
+  test("selecciona la primera tabla compatible por orden", () => {
+    expect(resolverTablaUniverso(universo, ["cliente", "total"]).id).toBe("d");
   });
-  test("falla si la tabla resuelta no contiene todas las columnas", () => {
+  test("falla si ninguna tabla contiene todas las columnas", () => {
     expect(() =>
-      resolverTablaUniverso(universo, "mensual", ["cliente", "total"]),
+      resolverTablaUniverso(universo, ["cliente", "no_existe"]),
     ).toThrow("columnas");
   });
 });

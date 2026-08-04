@@ -236,10 +236,6 @@ export const universoTablas = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.universoId, t.tablaId] }),
-    granularidadValida: check(
-      "universo_tablas_granularidad_check",
-      sql`${t.granularidad} IN ('diaria', 'semanal', 'mensual')`,
-    ),
   }),
 );
 

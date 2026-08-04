@@ -12,6 +12,7 @@ import {
   universoTablas,
   universos,
 } from "../../../plataforma/persistencia/esquema";
+import { calcularUniverso } from "../dominio/calculador-universo";
 export class RepositorioUniversosPostgres {
   constructor(private readonly db: ConexionDb) {}
   async guardar(entrada: GuardarUniversoEntrada) {
@@ -20,15 +21,52 @@ export class RepositorioUniversosPostgres {
         .insert(universos)
         .values({ nombre: entrada.nombre, descripcion: entrada.descripcion })
         .returning();
-      await tx.insert(universoTablas).values(
-        entrada.tablas.map((tabla) => ({
-          universoId: universo.id,
-          ...tabla,
+      const tablas = await tx
+        .select({
+          id: tablasCatalogo.id,
+          columnas: columnasCatalogo.nombre,
+        })
+        .from(tablasCatalogo)
+        .innerJoin(
+          columnasCatalogo,
+          eq(columnasCatalogo.tablaId, tablasCatalogo.id),
+        )
+        .where(
+          and(
+            inArray(tablasCatalogo.id, entrada.tablaIds),
+            eq(tablasCatalogo.publicada, true),
+          ),
+        );
+      const porTabla = new Map<string, string[]>();
+      for (const tabla of tablas)
+        porTabla.set(tabla.id, [
+          ...(porTabla.get(tabla.id) ?? []),
+          tabla.columnas,
+        ]);
+      if (porTabla.size !== entrada.tablaIds.length)
+        throw new Error(
+          "Todos los miembros del universo deben estar publicados",
+        );
+      const calculado = calcularUniverso(
+        entrada.tablaIds.map((id) => ({
+          id,
+          columnas: porTabla.get(id) ?? [],
         })),
       );
-      if (entrada.columnasDistintivas.length)
+      await tx.insert(universoTablas).values(
+        calculado.ordenadas.map((tabla, orden) => ({
+          universoId: universo.id,
+          tablaId: tabla.id,
+          granularidad: `nivel_${orden + 1}`,
+          orden,
+        })),
+      );
+      const distintivas = [
+        ...new Set(calculado.distintivas.flatMap((tabla) => tabla.columnas)),
+      ];
+      if (distintivas.length)
         await tx.insert(universoColumnas).values(
-          entrada.columnasDistintivas.map((nombreColumna) => ({
+          distintivas.map((nombreColumna) => ({
             universoId: universo.id,
             nombreColumna,
           })),
@@ -71,7 +109,6 @@ export class RepositorioUniversosPostgres {
       const relaciones = await this.db
         .select({
           tablaId: universoTablas.tablaId,
-          granularidad: universoTablas.granularidad,
           orden: universoTablas.orden,
           alias: tablasCatalogo.alias,
           campoFecha: tablasCatalogo.campoFecha,
@@ -90,11 +127,7 @@ export class RepositorioUniversosPostgres {
         .orderBy(universoTablas.orden);
       const tablas = [];
       for (const relacion of relaciones) {
-        if (
-          !relacion.campoFecha ||
-          !["diaria", "semanal", "mensual"].includes(relacion.granularidad)
-        )
-          continue;
+        if (!relacion.campoFecha) continue;
         const columnas = await this.db
           .select({ nombre: columnasCatalogo.nombre })
           .from(columnasCatalogo)
@@ -102,10 +135,6 @@ export class RepositorioUniversosPostgres {
         tablas.push({
           tablaId: relacion.tablaId,
           alias: relacion.alias,
-          granularidad: relacion.granularidad as
-            | "diaria"
-            | "semanal"
-            | "mensual",
           orden: relacion.orden,
           campoFecha: relacion.campoFecha,
           columnas: columnas.map((columna) => columna.nombre),

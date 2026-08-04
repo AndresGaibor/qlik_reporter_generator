@@ -14,6 +14,10 @@ interface ServicioReportesHttp {
   ): Promise<unknown>;
   listar(usuarioId: string, esAdmin: boolean): Promise<unknown[]>;
   obtener(usuarioId: string, id: string, esAdmin: boolean): Promise<unknown>;
+  obtenerVistaPrevia(
+    usuarioId: string,
+    origen: GuardarReporteEntrada["origen"],
+  ): Promise<unknown>;
 }
 export function crearRutasReportes(
   servicio: ServicioReportesHttp,
@@ -37,6 +41,16 @@ export function crearRutasReportes(
       await servicio.listar(sesion.usuario.id, sesion.usuario.rol === "admin"),
     );
   });
+  rutas.post("/preview", async (c) =>
+    responderExito(
+      c,
+      await servicio.obtenerVistaPrevia(
+        c.get("sesion").usuario.id,
+        esquemaGuardarReporte.pick({ origen: true }).parse(await c.req.json())
+          .origen,
+      ),
+    ),
+  );
   rutas.post("/", async (c) =>
     responderExito(
       c,

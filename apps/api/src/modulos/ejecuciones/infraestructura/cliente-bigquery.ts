@@ -27,6 +27,20 @@ export class ClienteBigQueryEjecuciones implements ClienteDryRun {
       bytesEstimados: BigInt(metadata.statistics?.totalBytesProcessed ?? "0"),
     };
   }
+  async obtenerVistaPrevia(identificador: string, limite = 10) {
+    const partes = identificador.split(".");
+    if (partes.length !== 3) throw new Error("Identificador BigQuery inválido");
+    const { cliente } = await this.base.crearCliente();
+    const [filas] = await cliente
+      .dataset(partes[1])
+      .table(partes[2])
+      .getRows({ maxResults: limite });
+    const filasNormalizadas = filas as Array<Record<string, unknown>>;
+    return {
+      columnas: filasNormalizadas[0] ? Object.keys(filasNormalizadas[0]) : [],
+      filas: filasNormalizadas,
+    };
+  }
   obtenerBase() {
     return this.base;
   }

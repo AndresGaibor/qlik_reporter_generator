@@ -6,7 +6,6 @@ describe("navegación local de reportes", () => {
     expect(navegacionParaRol("usuario").map((item) => item.to)).toEqual([
       "/",
       "/reportes",
-      "/reportes/nuevo",
       "/descargas",
     ]);
   });
@@ -14,7 +13,6 @@ describe("navegación local de reportes", () => {
     expect(navegacionParaRol("admin").map((item) => item.to)).toEqual([
       "/",
       "/reportes",
-      "/reportes/nuevo",
       "/descargas",
       "/catalogo",
       "/universos",
