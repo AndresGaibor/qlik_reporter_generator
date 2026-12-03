@@ -164,7 +164,9 @@ export function EstadoPreflight({
   );
 }
 
-function DetalleTecnico({ preflight }: { preflight: PreflightDataflowReporte }) {
+function DetalleTecnico({
+  preflight,
+}: { preflight: PreflightDataflowReporte }) {
   const [sqlAbierto, setSqlAbierto] = useState(false);
   const [estadoCopia, setEstadoCopia] = useState<
     "inicial" | "copiando" | "copiado" | "error"

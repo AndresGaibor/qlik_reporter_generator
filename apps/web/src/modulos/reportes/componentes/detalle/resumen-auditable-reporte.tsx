@@ -39,12 +39,11 @@ export function ResumenAuditableReporte({
     );
   }
 
-  const fuentes =
-    resumen.fuentes?.length
-      ? resumen.fuentes
-      : resumen.fuentePrincipal
-        ? [{ ...resumen.fuentePrincipal, principal: true }]
-        : [];
+  const fuentes = resumen.fuentes?.length
+    ? resumen.fuentes
+    : resumen.fuentePrincipal
+      ? [{ ...resumen.fuentePrincipal, principal: true }]
+      : [];
   const fuentePrincipal =
     fuentes.find((fuente) => fuente.principal) ?? fuentes[0];
   const filtros = resumen.filtros;
@@ -167,7 +166,10 @@ export function ResumenAuditableReporte({
             className="mt-3 max-h-56 overflow-y-auto border-t border-line-200 pt-3 text-sm text-ink-700 sm:columns-2 sm:gap-6"
           >
             {resumen.campos.map((campo, indice) => (
-              <li key={`${campo.alias}-${indice}`} className="break-inside-avoid py-1">
+              <li
+                key={`${campo.alias}-${indice}`}
+                className="break-inside-avoid py-1"
+              >
                 <span className="mr-2 text-ink-400">{indice + 1}.</span>
                 {campo.nombreVisible}
               </li>

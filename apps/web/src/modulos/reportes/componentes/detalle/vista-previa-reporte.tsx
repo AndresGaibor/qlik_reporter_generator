@@ -160,7 +160,9 @@ export function VistaPreviaReporte({
         </span>
         <span>
           {datos.filasReferencia}{" "}
-          {datos.filasReferencia === 1 ? "fila de referencia" : "filas de referencia"}
+          {datos.filasReferencia === 1
+            ? "fila de referencia"
+            : "filas de referencia"}
         </span>
         {datos.fuentesReferencia.length > 0 && (
           <span>
@@ -213,8 +215,9 @@ export function VistaPreviaReporte({
               </tr>
             ) : (
               filas.map((fila, indiceFila) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: el contenido puede repetirse y el índice desempata
                 <tr
-                  key={`${indiceFila}-${fila.join("\u001f")}`}
+                  key={`${fila.join("\u001f")}-${indiceFila}`}
                   className="hover:bg-surface-subtle"
                 >
                   {datos.columnas.map((columna, indiceColumna) => {

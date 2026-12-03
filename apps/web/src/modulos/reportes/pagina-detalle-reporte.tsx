@@ -197,16 +197,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   const sincronizar = async () => {
     if (sincronizando) return;
     setSincronizando(true);
-    const consultas: Array<{ nombre: string; refetch: () => Promise<unknown> }> =
-      [
-        { nombre: "reporte", refetch: reporte.refetch },
-        { nombre: "resumen", refetch: resumen.refetch },
-        { nombre: "estimación", refetch: preflight.refetch },
-        { nombre: "ejecuciones", refetch: ejecuciones.refetch },
-        ...(mostrarPreview
-          ? [{ nombre: "vista previa", refetch: preview.refetch }]
-          : []),
-      ];
+    const consultas: Array<{
+      nombre: string;
+      refetch: () => Promise<unknown>;
+    }> = [
+      { nombre: "reporte", refetch: reporte.refetch },
+      { nombre: "resumen", refetch: resumen.refetch },
+      { nombre: "estimación", refetch: preflight.refetch },
+      { nombre: "ejecuciones", refetch: ejecuciones.refetch },
+      ...(mostrarPreview
+        ? [{ nombre: "vista previa", refetch: preview.refetch }]
+        : []),
+    ];
     try {
       const resultados = (await Promise.all(
         consultas.map((consulta) => consulta.refetch()),

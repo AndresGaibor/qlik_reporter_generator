@@ -48,7 +48,7 @@ describe("VistaPreviaReporte", () => {
 
   test("renderiza tabla con scroll horizontal", () => {
     const vista = montar({ datos: datosEjemplo, cargando: false, error: null });
-    expect(vista.querySelector(".overflow-x-auto")).toBeTruthy();
+    expect(vista.querySelector(".overflow-auto")).toBeTruthy();
   });
 
   test("explica que la vista previa es aproximada y mezcla valores de referencia", () => {
