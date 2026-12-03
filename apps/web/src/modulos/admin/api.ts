@@ -6,11 +6,14 @@ import type {
   AgregarUsuario,
   ConfiguracionBigQuery,
   ConfiguracionOauthQlik,
+  ConfiguracionTalend,
   ConfigurarBigQuery,
   ConfigurarOauthQlik,
+  ConfigurarTalend,
   CrearTenant,
   CrearTenantQlik,
   DetalleTenant,
+  ResultadoPruebaTalend,
   Superadmin,
   TenantQlik,
   TenantResumen,
@@ -25,8 +28,11 @@ export type {
   CrearTenant,
   ConfiguracionBigQuery,
   ConfiguracionOauthQlik,
+  ConfiguracionTalend,
   ConfigurarBigQuery,
   ConfigurarOauthQlik,
+  ConfigurarTalend,
+  ResultadoPruebaTalend,
   DetalleTenant,
   Superadmin,
   TenantResumen,
@@ -269,5 +275,38 @@ export function agregarSuperadmin(entrada: AgregarSuperadmin) {
 export function eliminarSuperadmin(id: string) {
   return clienteApi.delete<{ eliminado: boolean }>(
     `/admin/superadmins/${encodeURIComponent(id)}`,
+  );
+}
+
+function rutaTalend(organizacionId: string, tenantQlikId: string) {
+  return `/admin/organizaciones/${encodeURIComponent(organizacionId)}/tenants-qlik/${encodeURIComponent(tenantQlikId)}/talend`;
+}
+
+export function obtenerConfiguracionTalend(
+  organizacionId: string,
+  tenantQlikId: string,
+) {
+  return clienteApi.get<ConfiguracionTalend>(
+    rutaTalend(organizacionId, tenantQlikId),
+  );
+}
+
+export function guardarConfiguracionTalend(
+  organizacionId: string,
+  tenantQlikId: string,
+  entrada: ConfigurarTalend,
+) {
+  return clienteApi.put<ConfiguracionTalend>(
+    rutaTalend(organizacionId, tenantQlikId),
+    entrada,
+  );
+}
+
+export function probarConfiguracionTalend(
+  organizacionId: string,
+  tenantQlikId: string,
+) {
+  return clienteApi.post<ResultadoPruebaTalend>(
+    `${rutaTalend(organizacionId, tenantQlikId)}/probar`,
   );
 }

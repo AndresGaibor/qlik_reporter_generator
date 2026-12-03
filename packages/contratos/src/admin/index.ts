@@ -217,3 +217,38 @@ export const esquemaAgregarSuperadmin = z.object({
 
 export type Superadmin = z.infer<typeof esquemaSuperadmin>;
 export type AgregarSuperadmin = z.infer<typeof esquemaAgregarSuperadmin>;
+
+export const esquemaConfigurarTalend = z.object({
+  region: z.string().trim().min(2).max(10),
+  clientId: z.string().trim().min(1).max(500),
+  clientSecret: z.string().min(8).max(2000).optional(),
+  tareaId: z.string().trim().min(1).max(255),
+  espacioId: z.string().trim().max(255).optional(),
+  audience: z.string().url().optional(),
+});
+
+export const esquemaConfiguracionTalend = z.object({
+  configurada: z.boolean(),
+  region: z.string().nullable(),
+  clientId: z.string().nullable(),
+  secretoMascarado: z.string().nullable(),
+  tareaId: z.string().nullable(),
+  espacioId: z.string().nullable(),
+  audience: z.string().nullable(),
+  estado: z.enum(["activo", "error", "desconectado"]).nullable(),
+  verificadoEn: z.string().nullable(),
+  mensajeError: z.string().nullable(),
+});
+
+export const esquemaResultadoPruebaTalend = z.object({
+  exitoso: z.boolean(),
+  mensaje: z.string(),
+  estadoHttp: z.number().int().positive().optional(),
+  latenciaMs: z.number().int().nonnegative(),
+});
+
+export type ConfigurarTalend = z.infer<typeof esquemaConfigurarTalend>;
+export type ConfiguracionTalend = z.infer<typeof esquemaConfiguracionTalend>;
+export type ResultadoPruebaTalend = z.infer<
+  typeof esquemaResultadoPruebaTalend
+>;

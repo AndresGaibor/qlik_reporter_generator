@@ -33,6 +33,15 @@ export interface DependenciasRutasAdmin extends OpcionesConfiguracionOAuth {
   probarBigQuery?: Parameters<
     typeof crearRutasConfiguracionTenant
   >[0]["probarBigQuery"];
+  obtenerTalend?: Parameters<
+    typeof crearRutasConfiguracionTenant
+  >[0]["obtenerTalend"];
+  guardarTalend?: Parameters<
+    typeof crearRutasConfiguracionTenant
+  >[0]["guardarTalend"];
+  probarTalend?: Parameters<
+    typeof crearRutasConfiguracionTenant
+  >[0]["probarTalend"];
   resolverQlik: (c: import("hono").Context) => Promise<ServicioQlik>;
   repositorioAutomatizacionesPersonales?: PuertoRepositorioAutomatizacionesPersonales;
   resolverIdentidadQlik?: PuertoConsultaIdentidadQlikAdmin;
@@ -50,6 +59,9 @@ export function crearRutasAdmin({
   obtenerBigQuery,
   guardarBigQuery,
   probarBigQuery,
+  obtenerTalend,
+  guardarTalend,
+  probarTalend,
   resolverQlik,
   bloqueoEjecucion,
   registrador,
@@ -70,6 +82,9 @@ export function crearRutasAdmin({
       obtenerBigQuery,
       guardarBigQuery,
       probarBigQuery,
+      obtenerTalend,
+      guardarTalend,
+      probarTalend,
       resolverQlik,
     }),
   );

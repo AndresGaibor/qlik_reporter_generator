@@ -10,6 +10,7 @@ describe("crearResumenConfiguracion", () => {
       oauth: { estado: "verificada" },
       plantilla: { configurada: true, nombre: "Plantilla Ventas" },
       bigQuery: { estado: "activo", dataset: "demo_lafavorita" },
+      talend: { estado: "activo" },
     });
 
     expect(items.map((item) => item.estado)).toEqual([
@@ -18,6 +19,7 @@ describe("crearResumenConfiguracion", () => {
       "Verificado",
       "Configurada",
       "Conectada",
+      "Verificada",
       "1 usuario autorizado",
     ]);
     expect(items.every((item) => item.completo)).toBe(true);
@@ -31,11 +33,15 @@ describe("crearResumenConfiguracion", () => {
       oauth: { estado: "error" },
       plantilla: { configurada: false },
       bigQuery: { estado: "error" },
+      talend: { estado: "error" },
     });
 
     expect(items.find((item) => item.id === "qlik")?.estado).toBe("Pendiente");
     expect(items.find((item) => item.id === "oauth")?.tono).toBe("error");
     expect(items.find((item) => item.id === "bigquery")?.estado).toBe(
+      "Con error",
+    );
+    expect(items.find((item) => item.id === "talend")?.estado).toBe(
       "Con error",
     );
     expect(items.find((item) => item.id === "usuarios")?.estado).toBe(

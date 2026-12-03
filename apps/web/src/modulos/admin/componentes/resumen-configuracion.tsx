@@ -12,6 +12,7 @@ const iconos: Record<ItemResumenConfiguracion["id"], IconName> = {
   oauth: "zap",
   plantilla: "robot",
   bigquery: "db",
+  talend: "shield",
   usuarios: "users",
 };
 

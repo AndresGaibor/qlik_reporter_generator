@@ -8,10 +8,12 @@ import { useState } from "react";
 import {
   type ConfiguracionBigQuery,
   type ConfiguracionOauthQlik,
+  type ConfiguracionTalend,
   type DetalleTenant,
   type TenantQlik,
   obtenerConfiguracionBigQuery,
   obtenerConfiguracionOauthTenant,
+  obtenerConfiguracionTalend,
   obtenerDetalleTenant,
   obtenerTenantsQlik,
 } from "./api";
@@ -23,6 +25,7 @@ import { SeccionDataflowBaseTenant } from "./componentes/seccion-dataflow-base-t
 import { SeccionInfoTenant } from "./componentes/seccion-info-tenant";
 import { SeccionOauthQlik } from "./componentes/seccion-oauth-qlik";
 import { SeccionQlikCloud } from "./componentes/seccion-qlik-cloud";
+import { SeccionTalend } from "./componentes/seccion-talend";
 import { SeccionUsuarios } from "./componentes/seccion-usuarios";
 import { useDetalleTenantMutations } from "./hooks/useDetalleTenantMutations";
 import { crearResumenConfiguracion } from "./utiles-estado-configuracion";
@@ -95,6 +98,14 @@ export function PaginaDetalleTenant({
     retry: false,
   });
 
+  const talendPrincipal = useQuery<ConfiguracionTalend>({
+    queryKey: ["admin-talend", tenantId, tenantQlikPrincipal?.id],
+    queryFn: () =>
+      obtenerConfiguracionTalend(tenantId, tenantQlikPrincipal?.id ?? ""),
+    enabled: Boolean(tenantQlikPrincipal?.id),
+    retry: false,
+  });
+
   const bigQueryPrincipal = useQuery<ConfiguracionBigQuery>({
     queryKey: ["admin-bigquery", tenantId, tenantQlikPrincipal?.id],
     queryFn: () =>
@@ -150,6 +161,7 @@ export function PaginaDetalleTenant({
       estado: bigQueryPrincipal.data?.estado,
       dataset: bigQueryPrincipal.data?.dataset,
     },
+    talend: { estado: talendPrincipal.data?.estado ?? undefined },
   });
 
   return (
@@ -233,6 +245,15 @@ export function PaginaDetalleTenant({
               tenantQlikId={tenantQlikPrincipal?.id}
             />
           </SeccionAnclada>
+
+          {tenantQlikPrincipal && (
+            <SeccionAnclada id="talend">
+              <SeccionTalend
+                organizacionId={tenantId}
+                tenantQlikId={tenantQlikPrincipal.id}
+              />
+            </SeccionAnclada>
+          )}
 
           <SeccionAnclada id="usuarios">
             <SeccionUsuarios

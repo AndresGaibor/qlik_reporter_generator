@@ -4,6 +4,7 @@ export type IdSeccionConfiguracion =
   | "oauth"
   | "plantilla"
   | "bigquery"
+  | "talend"
   | "usuarios";
 
 export type TonoEstadoConfiguracion =
@@ -28,6 +29,7 @@ interface ParametrosResumenConfiguracion {
   oauth: { estado?: string | null };
   plantilla: { configurada: boolean; nombre?: string | null };
   bigQuery: { estado?: string; dataset?: string };
+  talend?: { estado?: string | null };
 }
 
 function estadoOauth(estado?: string | null) {
@@ -92,6 +94,23 @@ export function crearResumenConfiguracion(
       completo: bigQueryActiva,
       tono: bigQueryError ? "error" : bigQueryActiva ? "exito" : "pendiente",
       detalle: parametros.bigQuery.dataset,
+    },
+    {
+      id: "talend",
+      etiqueta: "Talend",
+      estado:
+        parametros.talend?.estado === "activo"
+          ? "Verificada"
+          : parametros.talend?.estado === "error"
+            ? "Con error"
+            : "Pendiente",
+      completo: parametros.talend?.estado === "activo",
+      tono:
+        parametros.talend?.estado === "activo"
+          ? "exito"
+          : parametros.talend?.estado === "error"
+            ? "error"
+            : "pendiente",
     },
     {
       id: "usuarios",

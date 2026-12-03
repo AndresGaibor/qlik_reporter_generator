@@ -3,6 +3,7 @@ import {
   esquemaConfigurarAutomatizacionBase,
   esquemaConfigurarBigQuery,
   esquemaConfigurarDataflowBase,
+  esquemaConfigurarTalend,
   esquemaCredencialesBigQuery,
 } from "@qlik/contratos/admin";
 import { type Context, Hono } from "hono";
@@ -46,6 +47,19 @@ export interface DependenciasRutasConfiguracionTenant {
     maximoFilasPorArchivo: number;
     precioUsdPorTib: number;
   }) => Promise<ConfiguracionBigQuery>;
+  obtenerTalend?: (
+    organizacionId: string,
+    tenantQlikId: string,
+  ) => Promise<unknown>;
+  guardarTalend?: (
+    organizacionId: string,
+    tenantQlikId: string,
+    entrada: import("@qlik/contratos/admin").ConfigurarTalend,
+  ) => Promise<unknown>;
+  probarTalend?: (
+    organizacionId: string,
+    tenantQlikId: string,
+  ) => Promise<unknown>;
 }
 
 export function crearRutasConfiguracionTenant({
@@ -55,6 +69,9 @@ export function crearRutasConfiguracionTenant({
   obtenerBigQuery,
   guardarBigQuery,
   probarBigQuery,
+  obtenerTalend,
+  guardarTalend,
+  probarTalend,
 }: DependenciasRutasConfiguracionTenant) {
   const rutas = new Hono();
 
@@ -254,6 +271,67 @@ export function crearRutasConfiguracionTenant({
     rutas.put(ruta, handlerGuardarBigQuery);
     rutas.post(`${ruta}/probar`, handlerProbarBigQuery);
   }
+
+  rutas.get(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/talend",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        if (!obtenerTalend) {
+          return responderError(c, "Configuración Talend no disponible", 501);
+        }
+        return responderExito(
+          c,
+          await obtenerTalend(organizacionId, tenantQlikId),
+        );
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
+  rutas.put(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/talend",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        if (!guardarTalend) {
+          return responderError(c, "Configuración Talend no disponible", 501);
+        }
+        const entrada = esquemaConfigurarTalend.parse(await c.req.json());
+        return responderExito(
+          c,
+          await guardarTalend(organizacionId, tenantQlikId, entrada),
+        );
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
+  rutas.post(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/talend/probar",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        if (!probarTalend) {
+          return responderError(c, "Configuración Talend no disponible", 501);
+        }
+        return responderExito(
+          c,
+          await probarTalend(organizacionId, tenantQlikId),
+        );
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
 
   return rutas;
 }

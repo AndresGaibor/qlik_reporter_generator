@@ -56,6 +56,7 @@ import { RepositorioAutomatizacionesPersonalesPostgres } from "./modulos/reporte
 import { RepositorioReportesPostgres } from "./modulos/reportes/infraestructura/repositorio-reportes-postgres.js";
 import { ConfiguracionAppPostgres } from "./modulos/setup/infraestructura/configuracion-app-postgres.js";
 import { crearRutasSetup } from "./modulos/setup/publico.js";
+import { ServicioTalendPostgres } from "./modulos/talend/infraestructura/servicio-talend-postgres.js";
 import type { PuertoAuditoria } from "./nucleo/auditoria/puerto-auditoria.js";
 import {
   ErrorAplicacion,
@@ -522,6 +523,7 @@ export async function crearAplicacion(
     db,
     servicioCifrado,
   );
+  const servicioTalend = new ServicioTalendPostgres(db, servicioCifrado);
 
   aplicacion.route(
     "/api/admin",
@@ -546,6 +548,9 @@ export async function crearAplicacion(
       probarBigQuery: servicioBigQueryAdmin.probarBigQuery.bind(
         servicioBigQueryAdmin,
       ),
+      obtenerTalend: servicioTalend.obtener.bind(servicioTalend),
+      guardarTalend: servicioTalend.guardar.bind(servicioTalend),
+      probarTalend: servicioTalend.probar.bind(servicioTalend),
       redirectUri: redirectUriOAuth,
       configuracionHeredada: {
         clienteId: configuracion?.QLIK_CLIENT_ID ?? process.env.QLIK_CLIENT_ID,
