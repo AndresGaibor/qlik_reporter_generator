@@ -9,51 +9,39 @@ import { useFiltroEspacioConPersistencia } from "@/compartido/hooks/use-filtro-e
 import { usePaginacion } from "@/compartido/hooks/use-paginacion";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import {
-  ejecutarReporte,
   guardarCompartidoReporte,
   listarUsuariosCompartiblesReporte,
   obtenerCompartidoReporte,
-  obtenerPlantillasDataflowReporte,
   obtenerReportes,
 } from "@/modulos/reportes/api";
 import type { ResumenReporte } from "@qlik/contratos";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { BarraFiltrosReportes } from "./componentes/barra-filtros-reportes";
 import { ListaReportes } from "./componentes/lista-reportes";
-import { ModalConfirmacionRiesgo } from "./componentes/modal-confirmacion-riesgo";
+import { ModalConfirmarEjecucion } from "./componentes/modal-confirmar-ejecucion";
 import { ModalCrearReporteDesdePlantilla } from "./componentes/modal-crear-reporte-desde-plantilla";
 import { PaginacionLista } from "./componentes/paginacion-lista";
 import { filtrarReportes } from "./filtrar-reportes";
-import { hashRiesgoDevuelto } from "./utiles-riesgo-ejecucion";
+import { useEjecutarReporte } from "./hooks/use-ejecutar-reporte";
 
 export function PaginaReportes() {
   const { mostrarError, mostrarExito } = useNotificaciones();
   const queryClient = useQueryClient();
-  const navegar = useNavigate();
   const { tenant: tenantActivo } = useTenantActivo();
-  const { modoUsuarioFinal } = useContextoVista();
+  const { modoUsuarioFinal, esAdmin } = useContextoVista();
   const { espacioId, establecerEspacioId } = useFiltroEspacioConPersistencia(
     tenantActivo?.id,
   );
   const { busquedaTemp, setBusquedaTemp, busquedaActiva, buscar, limpiar } =
     useBusqueda();
-  const [idEjecutando, setIdEjecutando] = useState<string | null>(null);
-  const [riesgoPendiente, setRiesgoPendiente] = useState<{
-    id: string;
-    hash: string;
-  } | null>(null);
+  const [reporteAConfirmar, setReporteAConfirmar] =
+    useState<ResumenReporte | null>(null);
   const [reporteCompartiendo, setReporteCompartiendo] =
     useState<ResumenReporte | null>(null);
   const consulta = useQuery({
     queryKey: ["reportes", tenantActivo?.id, modoUsuarioFinal],
     queryFn: () => obtenerReportes(undefined, undefined, modoUsuarioFinal),
-    retry: false,
-  });
-  const plantilla = useQuery({
-    queryKey: ["reportes-plantilla-base", tenantActivo?.id],
-    queryFn: obtenerPlantillasDataflowReporte,
     retry: false,
   });
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -77,27 +65,11 @@ export function PaginaReportes() {
     );
   }, [consulta.data]);
   const paginacion = usePaginacion(filtrados);
-  const ejecutar = useMutation({
-    mutationFn: (entrada: { id: string; hash?: string }) =>
-      ejecutarReporte(
-        entrada.id,
-        entrada.hash ? { hashDataflowSha256: entrada.hash } : undefined,
-      ),
-    onMutate: (entrada) => setIdEjecutando(entrada.id),
-    onSuccess: (resultado) => {
-      mostrarExito("Ejecución del reporte iniciada");
-      void queryClient.invalidateQueries({ queryKey: ["reportes"] });
-      void navegar({
-        to: "/descargas",
-        search: { carpeta: resultado.carpetaDescargas },
-      });
-    },
-    onError: (error: Error, entrada) => {
-      const hash = hashRiesgoDevuelto(error);
-      if (hash) setRiesgoPendiente({ id: entrada.id, hash });
-      else mostrarError(error.message);
-    },
-    onSettled: () => setIdEjecutando(null),
+  const ejecucion = useEjecutarReporte({
+    reporteId: reporteAConfirmar?.id ?? null,
+    tenantId: tenantActivo?.id,
+    onIniciada: () => mostrarExito("Ejecución del reporte iniciada"),
+    onError: mostrarError,
   });
   if (consulta.isLoading) return <EstadoCarga mensaje="Cargando reportes..." />;
   if (consulta.isError)
@@ -124,10 +96,17 @@ export function PaginaReportes() {
         />
         <ListaReportes
           reportes={paginacion.elementosPagina}
-          idEjecutando={idEjecutando}
-          onEjecutar={(id) => ejecutar.mutate({ id })}
+          idEjecutando={
+            ejecucion.ejecutando ? (reporteAConfirmar?.id ?? null) : null
+          }
+          onEjecutar={setReporteAConfirmar}
           onCompartir={setReporteCompartiendo}
           hayFiltros={Boolean(busquedaActiva || espacioId)}
+          onCrearReporte={() => setModalAbierto(true)}
+          onLimpiarFiltros={() => {
+            limpiar();
+            establecerEspacioId("");
+          }}
         />
         {filtrados.length > 10 ? (
           <PaginacionLista
@@ -138,23 +117,39 @@ export function PaginaReportes() {
             total={filtrados.length}
           />
         ) : null}
-        {plantilla.data?.length && tenantActivo?.host ? (
+        {modalAbierto && (
           <ModalCrearReporteDesdePlantilla
-            abierto={modalAbierto}
-            plantillas={plantilla.data}
-            host={tenantActivo.host}
+            abierto
+            tenant={tenantActivo}
+            puedeConfigurarPlantillas={esAdmin && !modoUsuarioFinal}
             onCerrar={() => setModalAbierto(false)}
-            onCreado={() =>
-              void queryClient.invalidateQueries({ queryKey: ["reportes"] })
-            }
+            onCreado={(resultado, tenantId) => {
+              mostrarExito(`Reporte «${resultado.nombre}» creado`);
+              void queryClient.invalidateQueries({
+                queryKey: ["reportes", tenantId],
+              });
+            }}
+            onRefrescarListado={(tenantId) => {
+              void queryClient.invalidateQueries({
+                queryKey: ["reportes", tenantId],
+              });
+            }}
           />
-        ) : null}
-        <ModalConfirmacionRiesgo
-          abierto={riesgoPendiente !== null}
-          onVolver={() => setRiesgoPendiente(null)}
-          onConfirmar={() => {
-            if (riesgoPendiente) ejecutar.mutate(riesgoPendiente);
+        )}
+        <ModalConfirmarEjecucion
+          abierto={reporteAConfirmar !== null}
+          reporte={reporteAConfirmar}
+          tenant={tenantActivo}
+          ejecutando={ejecucion.ejecutando}
+          riesgoPendiente={ejecucion.riesgoPendiente}
+          onCerrar={() => {
+            if (ejecucion.ejecutando) return;
+            setReporteAConfirmar(null);
+            ejecucion.limpiar();
           }}
+          onEjecutar={ejecucion.ejecutar}
+          onConfirmarRiesgo={ejecucion.confirmarRiesgo}
+          onVolverALaConfirmacion={ejecucion.volverALaConfirmacion}
         />
         {reporteCompartiendo && (
           <CompartirReporte

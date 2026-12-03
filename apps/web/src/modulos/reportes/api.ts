@@ -90,6 +90,14 @@ export function obtenerEjecucionesReporte(id: string) {
   return clienteApi.get<DetalleEjecucionReporte[]>(`${idUrl(id)}/ejecuciones`);
 }
 
+export async function obtenerEjecucionReporte(
+  id: string,
+  ejecucionId: string,
+): Promise<DetalleEjecucionReporte | null> {
+  const ejecuciones = await obtenerEjecucionesReporte(id);
+  return ejecuciones.find((ejecucion) => ejecucion.id === ejecucionId) ?? null;
+}
+
 export function ejecutarReporte(
   id: string,
   confirmacionRiesgo?: { hashDataflowSha256: string },

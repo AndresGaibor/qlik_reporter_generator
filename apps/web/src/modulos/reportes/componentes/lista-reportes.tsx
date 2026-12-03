@@ -5,9 +5,11 @@ import type { ResumenReporte } from "@qlik/contratos";
 interface Props {
   reportes: ResumenReporte[];
   idEjecutando: string | null;
-  onEjecutar: (id: string) => void;
+  onEjecutar: (reporte: ResumenReporte) => void;
   onCompartir?: (reporte: ResumenReporte) => void;
   hayFiltros: boolean;
+  onCrearReporte?: () => void;
+  onLimpiarFiltros?: () => void;
 }
 
 export function ListaReportes({
@@ -16,6 +18,8 @@ export function ListaReportes({
   onEjecutar,
   onCompartir,
   hayFiltros,
+  onCrearReporte,
+  onLimpiarFiltros,
 }: Props) {
   if (reportes.length === 0) {
     return (
@@ -26,11 +30,24 @@ export function ListaReportes({
             : "Aún no hay reportes"}
         </p>
         <p className="mt-1 text-sm text-ink-400">
-          Crea un reporte para verlo aquí.
+          {hayFiltros
+            ? "Ajusta la búsqueda o el espacio seleccionado para ver más resultados."
+            : "Crea un reporte para verlo aquí."}
         </p>
-        <Button size="sm" asChild className="mt-4">
-          <a href="/reportes">Crear reporte</a>
-        </Button>
+        {hayFiltros ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-4"
+            onClick={onLimpiarFiltros}
+          >
+            Limpiar filtros
+          </Button>
+        ) : onCrearReporte ? (
+          <Button size="sm" className="mt-4" onClick={onCrearReporte}>
+            Crear reporte
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -110,7 +127,7 @@ export function ListaReportes({
                   size="sm"
                   data-accion="ejecutar"
                   disabled={ejecutando}
-                  onClick={() => onEjecutar(reporte.id)}
+                  onClick={() => onEjecutar(reporte)}
                   className="gap-1.5 text-xs text-brand-700"
                 >
                   <Icon name="play" size="sm" />

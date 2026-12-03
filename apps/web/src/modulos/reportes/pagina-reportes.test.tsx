@@ -6,6 +6,12 @@ import { type Root, createRoot } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 
 const navegacion = vi.hoisted(() => ({ navegar: vi.fn() }));
+const filtros = vi.hoisted(() => ({
+  espacioId: "",
+  establecerEspacioId: vi.fn(),
+  limpiar: vi.fn(),
+  busquedaActiva: "",
+}));
 const api = vi.hoisted(() => ({
   obtenerReportes: vi.fn(async () => [
     {
@@ -28,25 +34,52 @@ const api = vi.hoisted(() => ({
 
 vi.mock("./api", () => api);
 vi.mock("@/modulos/reportes/componentes/barra-filtros-reportes", () => ({
-  BarraFiltrosReportes: () => <h1>Reportes</h1>,
+  BarraFiltrosReportes: ({
+    onCrearReporte,
+  }: {
+    onCrearReporte?: () => void;
+  }) => (
+    <div>
+      <h1>Reportes</h1>
+      <button type="button" onClick={onCrearReporte}>
+        Crear reporte
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/modulos/reportes/componentes/lista-reportes", () => ({
   ListaReportes: ({
     reportes,
     onEjecutar,
+    onCrearReporte,
+    onLimpiarFiltros,
+    hayFiltros,
   }: {
     reportes: Array<{ id: string; nombre: string }>;
-    onEjecutar: (id: string) => void;
+    onEjecutar: (reporte: { id: string; nombre: string }) => void;
+    onCrearReporte?: () => void;
+    onLimpiarFiltros?: () => void;
+    hayFiltros: boolean;
   }) => (
     <div>
       {reportes.map((r) => (
         <div key={r.nombre}>
           <span>{String(r.nombre)}</span>
-          <button type="button" onClick={() => onEjecutar(r.id)}>
+          <button type="button" onClick={() => onEjecutar(r)}>
             Ejecutar
           </button>
         </div>
       ))}
+      {reportes.length === 0 && !hayFiltros && onCrearReporte && (
+        <button type="button" onClick={onCrearReporte}>
+          Crear desde vacío
+        </button>
+      )}
+      {hayFiltros && onLimpiarFiltros && (
+        <button type="button" onClick={onLimpiarFiltros}>
+          Limpiar filtros
+        </button>
+      )}
     </div>
   ),
 }));
@@ -58,18 +91,18 @@ vi.mock("@/compartido/componentes/feedback/notificaciones", () => ({
 }));
 vi.mock("@/compartido/hooks/use-filtro-espacio-con-persistencia", () => ({
   useFiltroEspacioConPersistencia: () => ({
-    espacioId: "",
-    establecerEspacioId: vi.fn(),
+    espacioId: filtros.espacioId,
+    establecerEspacioId: filtros.establecerEspacioId,
   }),
 }));
 vi.mock("@/compartido/hooks/use-busqueda", () => ({
   useBusqueda: () => ({
     busquedaTemp: "",
     setBusquedaTemp: vi.fn(),
-    busquedaActiva: "",
+    busquedaActiva: filtros.busquedaActiva,
     setBusquedaActiva: vi.fn(),
     buscar: vi.fn(),
-    limpiar: vi.fn(),
+    limpiar: filtros.limpiar,
   }),
 }));
 vi.mock("@/compartido/hooks/use-paginacion", () => ({
@@ -117,6 +150,10 @@ let container: HTMLDivElement | undefined;
 afterEach(() => {
   if (root) act(() => root?.unmount());
   container?.remove();
+  root = undefined;
+  container = undefined;
+  filtros.espacioId = "";
+  filtros.busquedaActiva = "";
   vi.clearAllMocks();
 });
 
@@ -222,6 +259,12 @@ test("ejecutar desde la lista exige confirmación de riesgo y reintenta con H1",
   await act(async () =>
     boton?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
+  const ejecutarModal = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent?.includes("Ejecutar reporte"),
+  );
+  await act(async () =>
+    ejecutarModal?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
   await vi.waitFor(() =>
     expect(container?.textContent).toContain(
       "Este reporte puede tardar bastante",
@@ -242,7 +285,7 @@ test("ejecutar desde la lista exige confirmación de riesgo y reintenta con H1",
   );
 });
 
-test("ejecutar desde la lista abre la carpeta de descargas del reporte", async () => {
+test("ejecutar desde la lista abre la ejecución iniciada", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -265,10 +308,180 @@ test("ejecutar desde la lista abre la carpeta de descargas del reporte", async (
   await act(async () =>
     boton?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
+  const ejecutarModal = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent?.includes("Ejecutar reporte"),
+  );
+  await act(async () =>
+    ejecutarModal?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
   await vi.waitFor(() =>
     expect(navegacion.navegar).toHaveBeenCalledWith({
-      to: "/descargas",
-      search: { carpeta: "reporte-ventas/" },
+      to: "/reportes/$id/ejecuciones/$ejecucionId",
+      params: {
+        id: "11111111-1111-4111-8111-111111111111",
+        ejecucionId: "exec-1",
+      },
     }),
   );
+});
+
+test("abre el modal desde el encabezado y desde el estado vacío", async () => {
+  api.obtenerReportes.mockResolvedValueOnce([]);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaReportes />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Crear desde vacío"),
+  );
+  const crearVacio = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent === "Crear desde vacío",
+  );
+  await act(async () =>
+    crearVacio?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain(
+      "Crea un reporte a partir de una plantilla de Dataflow",
+    ),
+  );
+});
+
+test("abre el modal desde el encabezado", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaReportes />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Reporte Ventas"),
+  );
+  const crear = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent === "Crear reporte",
+  );
+  await act(async () =>
+    crear?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain(
+      "Crea un reporte a partir de una plantilla de Dataflow",
+    ),
+  );
+});
+
+test("el estado vacío por filtros limpia la búsqueda y el espacio", async () => {
+  filtros.busquedaActiva = "sin coincidencias";
+  api.obtenerReportes.mockResolvedValueOnce([]);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaReportes />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Limpiar filtros"),
+  );
+  expect(container?.textContent).not.toContain("Crear desde vacío");
+  const limpiarFiltros = [
+    ...(container?.querySelectorAll("button") ?? []),
+  ].find((item) => item.textContent === "Limpiar filtros");
+  await act(async () =>
+    limpiarFiltros?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  expect(filtros.limpiar).toHaveBeenCalledOnce();
+  expect(filtros.establecerEspacioId).toHaveBeenCalledWith("");
+});
+
+test("no envía dos ejecuciones aunque se pulse el botón repetidamente", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaReportes />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Reporte Ventas"),
+  );
+  const abrir = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent?.includes("Ejecutar"),
+  );
+  await act(async () =>
+    abrir?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  const ejecutarModal = [
+    ...(container?.querySelectorAll("dialog button") ?? []),
+  ].find((item) => item.textContent?.includes("Ejecutar reporte"));
+  await act(async () => {
+    ejecutarModal?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    ejecutarModal?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(1));
+});
+
+test("mantiene el modal abierto cuando falla el inicio de la ejecución", async () => {
+  api.ejecutarReporte.mockRejectedValueOnce(
+    new Error("No se pudo iniciar la ejecución"),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaReportes />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Reporte Ventas"),
+  );
+  const abrir = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent?.includes("Ejecutar"),
+  );
+  await act(async () =>
+    abrir?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  const ejecutarModal = [
+    ...(container?.querySelectorAll("dialog button") ?? []),
+  ].find((item) => item.textContent?.includes("Ejecutar reporte"));
+  await act(async () =>
+    ejecutarModal?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(1));
+  expect(container?.querySelector("dialog")).toBeTruthy();
+  expect(navegacion.navegar).not.toHaveBeenCalled();
 });

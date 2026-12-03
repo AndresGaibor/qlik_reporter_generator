@@ -141,15 +141,16 @@ test("centra la confirmación de ejecución como overlay de pantalla completa", 
   await act(async () =>
     iniciar?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
+  const overlay = container?.querySelector('[role="presentation"]');
   const dialogo = container?.querySelector("dialog");
   expect(dialogo).toBeTruthy();
-  expect(dialogo?.classList.contains("fixed")).toBe(true);
-  expect(dialogo?.classList.contains("inset-0")).toBe(true);
-  expect(dialogo?.classList.contains("place-items-center")).toBe(true);
-  expect(dialogo?.classList.contains("open:grid")).toBe(true);
+  expect(overlay?.classList.contains("fixed")).toBe(true);
+  expect(overlay?.classList.contains("inset-0")).toBe(true);
+  expect(overlay?.classList.contains("place-items-center")).toBe(true);
+  expect(dialogo?.classList.contains("max-w-[560px]")).toBe(true);
 });
 
-test("permanece en el detalle tras enviar el reporte a procesamiento", async () => {
+test("navega al seguimiento con el ID de ejecución devuelto", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -179,7 +180,10 @@ test("permanece en el detalle tras enviar el reporte a procesamiento", async () 
     confirmar?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(1));
-  expect(navegacion.navegar).not.toHaveBeenCalled();
+  expect(navegacion.navegar).toHaveBeenCalledWith({
+    to: "/reportes/$id/ejecuciones/$ejecucionId",
+    params: { id: "df-1", ejecucionId: "exec-1" },
+  });
 });
 
 test("requiere confirmación de riesgo y reintenta con H1 tras el modal", async () => {

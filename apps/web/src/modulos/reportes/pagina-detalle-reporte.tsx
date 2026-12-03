@@ -7,27 +7,27 @@ import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
-import { PestanaMetadataFlujo } from "@/modulos/flujos/componentes/detalle/pestana-metadata-flujo";
 import {
   listarDescargas,
   listarDescargasAdministracion,
 } from "@/modulos/descargas/api";
+import { PestanaMetadataFlujo } from "@/modulos/flujos/componentes/detalle/pestana-metadata-flujo";
 import {
   cancelarEjecucionReporte,
-  ejecutarReporte,
   obtenerEjecucionesReporte,
   obtenerReporte,
   obtenerResumenReporte,
   obtenerVistaPreviaReporte,
   preflightDataflowReporte,
 } from "@/modulos/reportes/api";
-import { EstadoEjecucionEnVivo } from "@/modulos/reportes/componentes/detalle/estado-ejecucion-en-vivo";
 import { HistorialAuditoriaReporte } from "@/modulos/reportes/componentes/detalle/historial-auditoria-reporte";
 import { ResumenAuditableReporte } from "@/modulos/reportes/componentes/detalle/resumen-auditable-reporte";
 import { VistaPreviaReporte } from "@/modulos/reportes/componentes/detalle/vista-previa-reporte";
+import { DialogoCancelarEjecucion } from "@/modulos/reportes/componentes/dialogo-cancelar-ejecucion";
 import { EstadoPreflight } from "@/modulos/reportes/componentes/estado-preflight";
-import { ModalConfirmacionRiesgo } from "@/modulos/reportes/componentes/modal-confirmacion-riesgo";
-import { hashRiesgoDevuelto } from "@/modulos/reportes/utiles-riesgo-ejecucion";
+import { ModalConfirmarEjecucion } from "@/modulos/reportes/componentes/modal-confirmar-ejecucion";
+import { PanelEstadoEjecucion } from "@/modulos/reportes/componentes/panel-estado-ejecucion";
+import { useEjecutarReporte } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -55,22 +55,10 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   const [pestana, setPestana] = useState<Pestana>(leerHashPestana);
   const [mostrarPreview, setMostrarPreview] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
-  const [hashRiesgoPendiente, setHashRiesgoPendiente] = useState<string | null>(
-    null,
-  );
   const [mostrarConfirmacionCancelacion, setMostrarConfirmacionCancelacion] =
     useState(false);
   const [sincronizando, setSincronizando] = useState(false);
   const referenciasTabs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  useEffect(() => {
-    if (!mostrarConfirmacion) return;
-    const cerrarConEscape = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") setMostrarConfirmacion(false);
-    };
-    window.addEventListener("keydown", cerrarConEscape);
-    return () => window.removeEventListener("keydown", cerrarConEscape);
-  }, [mostrarConfirmacion]);
 
   useEffect(() => {
     function onHashChange() {
@@ -131,7 +119,9 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     ? new Set(descargasAccesibles.data.map((descarga) => descarga.id))
     : undefined;
   const resumenesDescarga = descargasAccesibles.data
-    ? new Map(descargasAccesibles.data.map((descarga) => [descarga.id, descarga]))
+    ? new Map(
+        descargasAccesibles.data.map((descarga) => [descarga.id, descarga]),
+      )
     : undefined;
 
   const cancelar = useMutation({
@@ -146,21 +136,11 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     onError: (error: Error) => mostrarError(error.message),
   });
 
-  const ejecutar = useMutation({
-    mutationFn: (confirmacionRiesgo?: { hashDataflowSha256: string }) =>
-      ejecutarReporte(id, confirmacionRiesgo),
-    onSuccess: () => {
-      setHashRiesgoPendiente(null);
-      mostrarExito("Reporte enviado a procesamiento");
-      void client.invalidateQueries({
-        queryKey: ["ejecuciones-reporte", tenantActivo?.id, id],
-      });
-    },
-    onError: (error: Error) => {
-      const hash = hashRiesgoDevuelto(error);
-      if (hash) setHashRiesgoPendiente(hash);
-      else mostrarError(error.message);
-    },
+  const ejecucion = useEjecutarReporte({
+    reporteId: id,
+    tenantId: tenantActivo?.id,
+    onIniciada: () => mostrarExito("Reporte enviado a procesamiento"),
+    onError: mostrarError,
   });
 
   if (reporte.isLoading)
@@ -253,13 +233,13 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
             )}
             <Button
               size="sm"
-              disabled={ejecutar.isPending || procesando}
+              disabled={ejecucion.ejecutando || procesando}
               onClick={() => setMostrarConfirmacion(true)}
             >
               <Icon name="play" size="sm" />
               {procesando
                 ? "Procesando…"
-                : ejecutar.isPending
+                : ejecucion.ejecutando
                   ? "Iniciando…"
                   : "Ejecutar reporte"}
             </Button>
@@ -325,36 +305,24 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       </div>
 
       {ejecucionActiva && (
-        <EstadoEjecucionEnVivo
+        <PanelEstadoEjecucion
           ejecucion={ejecucionActiva}
           cancelando={cancelar.isPending}
           onCancelar={() => setMostrarConfirmacionCancelacion(true)}
         />
       )}
 
-      {mostrarConfirmacionCancelacion && ejecucionActiva && (
-        <dialog open className="rounded-lg border border-red-200 bg-red-50 p-5">
-          <h2 className="font-semibold text-ink-900">
-            ¿Cancelar esta ejecución?
-          </h2>
-          <p className="mt-2 text-sm text-ink-700">
-            Se marcará la ejecución como cancelando y se solicitará cancelar el
-            trabajo de BigQuery. Talend podría continuar brevemente; podrían
-            existir archivos incompletos.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setMostrarConfirmacionCancelacion(false)}
-            >
-              Seguir esperando
-            </Button>
-            <Button onClick={() => cancelar.mutate(ejecucionActiva.id)}>
-              Sí, cancelar ejecución
-            </Button>
-          </div>
-        </dialog>
-      )}
+      <DialogoCancelarEjecucion
+        abierto={mostrarConfirmacionCancelacion && Boolean(ejecucionActiva)}
+        cancelando={cancelar.isPending}
+        onCerrar={() => {
+          if (!cancelar.isPending) setMostrarConfirmacionCancelacion(false);
+        }}
+        onConfirmar={() => {
+          if (ejecucionActiva && !cancelar.isPending)
+            cancelar.mutate(ejecucionActiva.id);
+        }}
+      />
 
       {pestana === "resumen" && (
         <div
@@ -456,86 +424,20 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         </div>
       )}
 
-      {mostrarConfirmacion && (
-        <dialog
-          open
-          aria-labelledby="confirmar-ejecucion"
-          className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none place-items-center border-0 bg-ink-900/40 p-4 open:grid"
-          onMouseDown={(evento) => {
-            if (evento.target === evento.currentTarget)
-              setMostrarConfirmacion(false);
-          }}
-        >
-          <div className="w-full max-w-md rounded-xl border border-line-200 bg-surface p-6 shadow-xl">
-            <h2
-              id="confirmar-ejecucion"
-              className="text-lg font-semibold text-ink-900"
-            >
-              Ejecutar {dataflow.nombre}
-            </h2>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-ink-500">Periodo</dt>
-                <dd className="font-semibold text-ink-800">
-                  {resumen.data?.rangoTemporal?.fechaInicial ??
-                    "Según selección"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ink-500">Contenido</dt>
-                <dd className="font-semibold text-ink-800">
-                  {resumen.data?.campos.length ?? "—"} campos
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ink-500">Volumen estimado</dt>
-                <dd className="font-semibold text-ink-800">
-                  {preflight.data?.validacionBigQuery.exitosa
-                    ? `${(preflight.data.bytesProcesados / 1_000_000_000).toFixed(1)} GB`
-                    : "No disponible"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ink-500">Costo estimado</dt>
-                <dd className="font-semibold text-ink-800">
-                  {preflight.data?.validacionBigQuery.exitosa
-                    ? `$${preflight.data.costoEstimadoUsd.toFixed(2)} USD`
-                    : "No disponible"}
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-sm text-ink-600">
-              Los archivos generados se guardarán en tu carpeta privada.
-            </p>
-            <div className="mt-6 flex justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setMostrarConfirmacion(false)}
-              >
-                Cancelar
-              </Button>
-              <Button
-                size="sm"
-                disabled={ejecutar.isPending}
-                onClick={() => {
-                  setMostrarConfirmacion(false);
-                  ejecutar.mutate(undefined);
-                }}
-              >
-                {ejecutar.isPending ? "Iniciando…" : "Ejecutar reporte"}
-              </Button>
-            </div>
-          </div>
-        </dialog>
-      )}
-      <ModalConfirmacionRiesgo
-        abierto={hashRiesgoPendiente !== null}
-        onVolver={() => setHashRiesgoPendiente(null)}
-        onConfirmar={() => {
-          if (hashRiesgoPendiente)
-            ejecutar.mutate({ hashDataflowSha256: hashRiesgoPendiente });
+      <ModalConfirmarEjecucion
+        abierto={mostrarConfirmacion}
+        reporte={dataflow}
+        tenant={tenantActivo}
+        ejecutando={ejecucion.ejecutando}
+        riesgoPendiente={ejecucion.riesgoPendiente}
+        onCerrar={() => {
+          if (ejecucion.ejecutando) return;
+          setMostrarConfirmacion(false);
+          ejecucion.limpiar();
         }}
+        onEjecutar={ejecucion.ejecutar}
+        onConfirmarRiesgo={ejecucion.confirmarRiesgo}
+        onVolverALaConfirmacion={ejecucion.volverALaConfirmacion}
       />
     </PageLayout>
   );

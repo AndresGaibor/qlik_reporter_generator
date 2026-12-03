@@ -8,6 +8,8 @@ interface Props {
   confirmText?: string;
   cancelText?: string;
   variant?: "danger" | "default";
+  confirmDisabled?: boolean;
+  cancelDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -19,6 +21,8 @@ export function ConfirmDialog({
   confirmText = "Confirmar",
   cancelText = "Cancelar",
   variant = "default",
+  confirmDisabled = false,
+  cancelDisabled = false,
   onConfirm,
   onCancel,
 }: Props) {
@@ -81,12 +85,18 @@ export function ConfirmDialog({
           {mensaje}
         </p>
         <div className="flex gap-3 justify-end">
-          <Button ref={cancelarRef} variant="outline" onClick={onCancel}>
+          <Button
+            ref={cancelarRef}
+            variant="outline"
+            onClick={onCancel}
+            disabled={cancelDisabled}
+          >
             {cancelText}
           </Button>
           <Button
             variant={variant === "danger" ? "destructive" : "default"}
             onClick={onConfirm}
+            disabled={confirmDisabled}
           >
             {confirmText}
           </Button>
