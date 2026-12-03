@@ -68,7 +68,10 @@ export function VistaReportesDescarga({
   return (
     <section className="space-y-4" aria-label="Reportes con resultados">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="relative min-w-[240px] flex-1">
+        <label
+          htmlFor="buscar-reporte-descargas"
+          className="relative min-w-[240px] flex-1"
+        >
           <span className="sr-only">Buscar reporte</span>
           <Icon
             name="search"
@@ -76,6 +79,7 @@ export function VistaReportesDescarga({
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"
           />
           <Input
+            id="buscar-reporte-descargas"
             type="search"
             value={busqueda}
             onChange={(evento) => setBusqueda(evento.target.value)}
@@ -83,9 +87,13 @@ export function VistaReportesDescarga({
             className="pl-9"
           />
         </label>
-        <label className="flex items-center gap-2 text-sm text-ink-600">
+        <label
+          htmlFor="estado-reporte-descargas"
+          className="flex items-center gap-2 text-sm text-ink-600"
+        >
           <span>Estado</span>
           <Select
+            id="estado-reporte-descargas"
             value={estadoFiltro}
             onChange={(evento) => setEstadoFiltro(evento.target.value)}
           >
@@ -97,9 +105,13 @@ export function VistaReportesDescarga({
             ))}
           </Select>
         </label>
-        <label className="flex items-center gap-2 text-sm text-ink-600">
+        <label
+          htmlFor="orden-reporte-descargas"
+          className="flex items-center gap-2 text-sm text-ink-600"
+        >
           <span>Ordenar</span>
           <Select
+            id="orden-reporte-descargas"
             value={orden}
             onChange={(evento) =>
               setOrden(

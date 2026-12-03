@@ -7,6 +7,7 @@ export function Label({
   ...props
 }: LabelHTMLAttributes<HTMLLabelElement>) {
   return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: primitiva reutilizable; el consumidor aporta htmlFor.
     <label
       className={cn("text-label font-medium text-ink-700", className)}
       {...props}

@@ -1,3 +1,6 @@
+import { Button } from "@/compartido/componentes/ui/button";
+import { Icon } from "@/compartido/componentes/ui/icon";
+
 interface VistaPreviaReporteProps {
   datos?: {
     columnas: string[];
@@ -11,134 +14,241 @@ interface VistaPreviaReporteProps {
   } | null;
   cargando: boolean;
   error: unknown;
+  actualizando?: boolean;
+  onReintentar?: () => void;
+  onActualizar?: () => void;
+  onOcultar?: () => void;
 }
 
 export function VistaPreviaReporte({
   datos,
   cargando,
   error,
+  actualizando = false,
+  onReintentar,
+  onActualizar,
+  onOcultar,
 }: VistaPreviaReporteProps) {
-  if (cargando) {
+  const acciones = (
+    <div className="flex flex-wrap items-center gap-2">
+      {onActualizar && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onActualizar}
+          disabled={cargando || actualizando}
+        >
+          <Icon
+            name="sparkles"
+            size="sm"
+            className={actualizando ? "animate-spin" : ""}
+          />
+          {actualizando ? "Actualizando…" : "Actualizar vista previa"}
+        </Button>
+      )}
+      {onOcultar && (
+        <Button variant="ghost" size="sm" onClick={onOcultar}>
+          Ocultar
+        </Button>
+      )}
+    </div>
+  );
+
+  if (cargando && !datos) {
     return (
-      <div className="flex min-h-48 items-center justify-center rounded-lg border border-line-200 bg-surface">
-        <div className="flex flex-col items-center gap-2">
+      <section
+        className="rounded-lg border border-line-200 bg-surface p-5"
+        aria-busy="true"
+      >
+        <div className="flex min-h-40 flex-col items-center justify-center gap-2">
           <div
             className="h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent"
             role="status"
+            aria-label="Generando vista previa"
           />
           <p className="text-sm text-ink-500">Generando vista previa…</p>
         </div>
-      </div>
+      </section>
     );
   }
 
-  if (error) {
+  if (error && !datos) {
     return (
-      <div className="rounded-lg border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800">
+      <section
+        role="alert"
+        className="rounded-lg border border-danger-200 bg-danger-50 p-5 text-sm text-danger-800"
+      >
         <p className="font-semibold">No se pudo obtener la vista previa</p>
         <p className="mt-0.5">
           {error instanceof Error
             ? error.message
             : "No se pudo generar la simulación"}
         </p>
-      </div>
+        {onReintentar && (
+          <button
+            type="button"
+            className="mt-2 font-semibold underline"
+            onClick={onReintentar}
+          >
+            Reintentar
+          </button>
+        )}
+      </section>
     );
   }
 
   if (!datos) {
     return (
-      <div className="rounded-lg border border-line-200 bg-surface p-8 text-center text-sm text-ink-500">
-        Sin datos de preview disponibles
-      </div>
+      <section className="rounded-lg border border-line-200 bg-surface p-5">
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-ink-500">
+            No hay datos de vista previa disponibles.
+          </p>
+          <div className="flex gap-2">
+            {onReintentar && (
+              <Button variant="outline" size="sm" onClick={onReintentar}>
+                Reintentar
+              </Button>
+            )}
+            {onOcultar && (
+              <Button variant="ghost" size="sm" onClick={onOcultar}>
+                Ocultar
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
     );
   }
 
+  const filas = datos.filas.slice(0, 10);
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
+    <section className="space-y-3 rounded-lg border border-line-200 bg-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-ink-900">
+          <h3 className="text-base font-semibold text-ink-900">
             Vista previa: muestra orientativa del formato
           </h3>
-          <p className="text-xs text-ink-500">
-            {Math.min(10, datos.filas.length)} filas de muestra
+          <p className="mt-0.5 text-[13px] text-ink-500">
+            {datos.columnas.length} columnas · {filas.length} filas mostradas
           </p>
         </div>
-        <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
-          {etiquetaOrigen(datos.origenMuestra ?? "hibrida")}
-        </span>
+        {acciones}
       </div>
 
-      <p className="text-xs text-ink-500">
-        Esta vista previa es un resultado aproximado para revisar la estructura
-        esperada del archivo. Puede contener valores de referencia y
-        transformaciones simuladas. No debe utilizarse para validar cifras,
-        totales ni registros individuales.
+      {Boolean(error) && (
+        <div
+          role="alert"
+          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900"
+        >
+          No se pudo actualizar la vista previa. Se muestra la última versión
+          disponible.
+        </div>
+      )}
+
+      <p className="text-[13px] text-ink-600">
+        Esta vista previa es aproximada y permite revisar la estructura esperada
+        del archivo. Puede contener valores de referencia y transformaciones
+        simuladas. No debe utilizarse para validar cifras, totales ni registros
+        individuales.
       </p>
 
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
+        <span className="rounded bg-app px-2 py-0.5 font-medium text-ink-600">
+          {etiquetaOrigen(datos.origenMuestra)}
+        </span>
+        <span>
+          {datos.filasReferencia}{" "}
+          {datos.filasReferencia === 1 ? "fila de referencia" : "filas de referencia"}
+        </span>
+        {datos.fuentesReferencia.length > 0 && (
+          <span>
+            {datos.fuentesReferencia.length}{" "}
+            {datos.fuentesReferencia.length === 1 ? "fuente" : "fuentes"}
+          </span>
+        )}
+        {datos.esAproximacion && <span>Aproximación</span>}
+      </div>
+
       {datos.contieneAgregaciones && (
-        <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
           Los cálculos mostrados son simulados localmente sobre los datos
           disponibles y solo ilustran la forma del resultado final.
         </div>
       )}
 
-      {datos.advertencias.map((adv) => (
+      {datos.advertencias.map((advertencia) => (
         <div
-          key={adv}
-          className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+          key={advertencia}
+          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800"
         >
-          {adv}
+          {advertencia}
         </div>
       ))}
 
-      <div className="max-h-[360px] overflow-x-auto rounded-lg border border-line-200">
+      <div className="max-h-[400px] overflow-auto rounded-lg border border-line-200">
         <table className="w-full border-collapse text-sm">
-          <thead className="sticky top-0 bg-surface-subtle">
+          <thead className="sticky top-0 z-10 bg-surface-subtle">
             <tr>
-              {datos.columnas.map((col) => (
+              {datos.columnas.map((columna) => (
                 <th
-                  key={col}
-                  className="border-b border-line-200 px-3 py-2 text-left font-semibold text-ink-700 whitespace-nowrap"
+                  key={columna}
+                  className="whitespace-nowrap border-b border-line-200 px-3 py-2 text-left font-semibold text-ink-700"
                 >
-                  {col}
+                  {columna}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {datos.filas.map((fila) => (
-              <tr key={fila.join("\u001f")} className="hover:bg-surface-subtle">
-                {datos.columnas.map((columna, colIdx) => {
-                  const celda = fila[colIdx] ?? "";
-                  return (
-                    <td
-                      key={columna}
-                      className="border-b border-line-200 px-3 py-2 font-mono text-xs text-ink-800 truncate max-w-[200px]"
-                      title={celda}
-                    >
-                      {celda || <span className="text-ink-300">—</span>}
-                    </td>
-                  );
-                })}
+            {filas.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={Math.max(1, datos.columnas.length)}
+                  className="px-3 py-8 text-center text-sm text-ink-500"
+                >
+                  La muestra no contiene filas.
+                </td>
               </tr>
-            ))}
+            ) : (
+              filas.map((fila, indiceFila) => (
+                <tr
+                  key={`${indiceFila}-${fila.join("\u001f")}`}
+                  className="hover:bg-surface-subtle"
+                >
+                  {datos.columnas.map((columna, indiceColumna) => {
+                    const celda = fila[indiceColumna] ?? "";
+                    return (
+                      <td
+                        key={`${columna}-${indiceColumna}`}
+                        className="max-w-[240px] truncate border-b border-line-200 px-3 py-2 font-mono text-xs text-ink-800"
+                        title={celda}
+                      >
+                        {celda || <span className="text-ink-300">—</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
       <p className="text-xs text-ink-400">
-        {datos.columnas.length} columnas · representación aproximada generada
-        localmente
+        Representación aproximada generada localmente. No es una consulta real
+        ejecutada en BigQuery.
       </p>
-    </div>
+    </section>
   );
 }
 
 function etiquetaOrigen(
-  origen: "referencia" | "hibrida" | "sintetica",
+  origen?: "referencia" | "hibrida" | "sintetica",
 ): string {
   if (origen === "referencia") return "Datos de referencia";
   if (origen === "hibrida") return "Referencia + valores generados";
-  return "Ejemplo generado";
+  if (origen === "sintetica") return "Ejemplo generado";
+  return "Origen no disponible";
 }

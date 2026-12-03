@@ -23,6 +23,7 @@ import {
   obtenerVistaPreviaReporte,
   preflightDataflowReporte,
 } from "@/modulos/reportes/api";
+import { EstimacionEjecucionReporte } from "@/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte";
 import { HistorialAuditoriaReporte } from "@/modulos/reportes/componentes/detalle/historial-auditoria-reporte";
 import { ResumenAuditableReporte } from "@/modulos/reportes/componentes/detalle/resumen-auditable-reporte";
 import { VistaPreviaReporte } from "@/modulos/reportes/componentes/detalle/vista-previa-reporte";
@@ -34,6 +35,7 @@ import { PanelEstadoEjecucion } from "@/modulos/reportes/componentes/panel-estad
 import { useEjecutarReporte } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type Pestana = "resumen" | "tecnico" | "historial";
@@ -94,7 +96,13 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     retry: false,
   });
   const preview = useQuery({
-    queryKey: ["reportes", id, "preview"],
+    queryKey: [
+      "reporte-preview",
+      tenantActivo?.id,
+      sesion.data?.usuario?.id,
+      modoUsuarioFinal,
+      id,
+    ],
     queryFn: () => obtenerVistaPreviaReporte(id),
     retry: false,
     enabled: mostrarPreview,
@@ -187,16 +195,34 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     ? construirUrlVerFlujoQlik(tenantActivo.host, id, dataflow.espacioId ?? "")
     : null;
   const sincronizar = async () => {
+    if (sincronizando) return;
     setSincronizando(true);
+    const consultas: Array<{ nombre: string; refetch: () => Promise<unknown> }> =
+      [
+        { nombre: "reporte", refetch: reporte.refetch },
+        { nombre: "resumen", refetch: resumen.refetch },
+        { nombre: "estimación", refetch: preflight.refetch },
+        { nombre: "ejecuciones", refetch: ejecuciones.refetch },
+        ...(mostrarPreview
+          ? [{ nombre: "vista previa", refetch: preview.refetch }]
+          : []),
+      ];
     try {
-      await Promise.all([
-        reporte.refetch(),
-        resumen.refetch(),
-        preflight.refetch(),
-        ejecuciones.refetch(),
-        ...(mostrarPreview ? [preview.refetch()] : []),
-      ]);
-      mostrarExito("Reporte sincronizado con Qlik");
+      const resultados = (await Promise.all(
+        consultas.map((consulta) => consulta.refetch()),
+      )) as Array<{ isError?: boolean }>;
+      const fallidas = consultas
+        .filter((_, indice) => resultados[indice]?.isError)
+        .map((consulta) => consulta.nombre);
+      if (fallidas.length === 0) {
+        mostrarExito("Información del reporte actualizada");
+      } else if (fallidas.length < consultas.length) {
+        mostrarError(
+          `Parte de la información no pudo actualizarse: ${fallidas.join(", ")}.`,
+        );
+      } else {
+        mostrarError("No se pudo actualizar la información del reporte.");
+      }
     } finally {
       setSincronizando(false);
     }
@@ -221,7 +247,15 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
 
       <PageHeader
         title={dataflow.nombre}
-        description={`Espacio: ${dataflow.espacioNombre ?? "Personal"}${procesando ? " · ⟳ Reporte en procesamiento" : ejecucionesActuales[0] ? ` · Última ejecución: ${formatearFechaCorta(ejecucionesActuales[0].creadoEn)} · ${ejecucionesActuales[0].estado === "completada" ? "Completada" : ejecucionesActuales[0].estado}` : ""}`}
+        description={[
+          `Espacio: ${dataflow.espacioNombre ?? "Personal"}`,
+          dataflow.modificadoEn
+            ? `Actualizado: ${formatearFechaCorta(dataflow.modificadoEn)}`
+            : null,
+          procesando ? "Reporte en procesamiento" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         actions={
           <div className="flex flex-wrap gap-2">
             {puedeGestionarAcceso && (
@@ -237,9 +271,14 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               variant="outline"
               size="sm"
               disabled={sincronizando}
+              aria-label="Sincronizar con Qlik"
+              title="Sincronizar con Qlik"
               onClick={() => void sincronizar()}
             >
-              {sincronizando ? "Sincronizando…" : "Sincronizar con Qlik"}
+              <RefreshCw
+                className={`h-4 w-4 ${sincronizando ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
             </Button>
             <Button
               variant="outline"
@@ -367,48 +406,52 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           id="panel-resumen"
           role="tabpanel"
           aria-labelledby="tab-resumen"
-          className="space-y-5"
+          className="space-y-6"
         >
-          <ResumenAuditableReporte
-            resumen={resumen.data}
-            cargando={resumen.isLoading}
-            error={resumen.error}
-            onActualizar={() => void resumen.refetch()}
-          />
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.85fr)_minmax(320px,1fr)]">
+            <ResumenAuditableReporte
+              resumen={resumen.data}
+              cargando={resumen.isLoading}
+              error={resumen.error}
+              onActualizar={() => void resumen.refetch()}
+            />
+            <EstimacionEjecucionReporte
+              preflight={preflight.data}
+              validando={preflight.isLoading}
+              error={preflight.error}
+              actualizando={preflight.isFetching && !preflight.isLoading}
+              onActualizar={() => void preflight.refetch()}
+            />
+          </div>
+
           {!mostrarPreview ? (
-            <div className="rounded-lg border border-line-200 bg-surface p-5 text-center">
-              <Button size="sm" onClick={() => setMostrarPreview(true)}>
-                <Icon name="rows" size="sm" /> Vista previa
-              </Button>
-            </div>
-          ) : preview.data !== undefined ? (
+            <section className="rounded-lg border border-line-200 bg-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-ink-900">
+                    Vista previa del formato
+                  </h2>
+                  <p className="mt-1 text-[13px] text-ink-500">
+                    Consulta una muestra orientativa de la estructura del
+                    archivo.
+                  </p>
+                </div>
+                <Button size="sm" onClick={() => setMostrarPreview(true)}>
+                  <Icon name="rows" size="sm" /> Generar vista previa
+                </Button>
+              </div>
+            </section>
+          ) : (
             <VistaPreviaReporte
               datos={preview.data}
               cargando={preview.isLoading}
               error={preview.error}
+              actualizando={preview.isFetching && !preview.isLoading}
+              onReintentar={() => void preview.refetch()}
+              onActualizar={() => void preview.refetch()}
+              onOcultar={() => setMostrarPreview(false)}
             />
-          ) : preview.isLoading ? (
-            <VistaPreviaReporte
-              datos={undefined}
-              cargando={preview.isLoading}
-              error={preview.error}
-            />
-          ) : null}
-          <section className="rounded-lg border border-line-200 bg-surface p-5">
-            <div className="mb-4">
-              <h2 className="text-sm font-semibold text-ink-900">
-                Estimación de ejecución
-              </h2>
-              <p className="mt-1 text-sm text-ink-500">
-                Valores aproximados antes de iniciar el procesamiento.
-              </p>
-            </div>
-            <EstadoPreflight
-              preflight={preflight.data}
-              validando={preflight.isLoading}
-              error={preflight.error}
-            />
-          </section>
+          )}
         </div>
       )}
 

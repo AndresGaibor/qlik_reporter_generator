@@ -1,4 +1,5 @@
 import { Icon } from "@/compartido/componentes/ui/icon";
+import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import {
   enlaceEjecucionDescarga,
   enlaceSeguimientoReporte,
@@ -9,7 +10,6 @@ import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { presentarEstadoEjecucionReporte } from "../../utiles-ejecucion";
-import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { calcularDuracion } from "../../utiles-presentacion-reporte";
 
 function formatearTamanoBytes(valor: string | null | undefined): string {

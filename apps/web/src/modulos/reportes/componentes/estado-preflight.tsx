@@ -1,7 +1,7 @@
 import { Icon } from "@/compartido/componentes/ui/icon";
+import type { PreflightDataflowReporte } from "@qlik/contratos";
 import { useState } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import type { preflightDataflowReporte } from "../api";
 
 const bigqueryStyle = {
   'pre[class*="language-"]': {
@@ -40,8 +40,6 @@ const bigqueryStyle = {
   namespace: { color: "#9cdcfe" },
 };
 
-type Preflight = Awaited<ReturnType<typeof preflightDataflowReporte>>;
-
 export function EstadoPreflight({
   validando,
   error,
@@ -50,7 +48,7 @@ export function EstadoPreflight({
 }: {
   validando: boolean;
   error?: unknown;
-  preflight?: Preflight;
+  preflight?: PreflightDataflowReporte;
   mostrarDetallesTecnicos?: boolean;
 }) {
   if (validando) {
@@ -166,8 +164,21 @@ export function EstadoPreflight({
   );
 }
 
-function DetalleTecnico({ preflight }: { preflight: Preflight }) {
+function DetalleTecnico({ preflight }: { preflight: PreflightDataflowReporte }) {
   const [sqlAbierto, setSqlAbierto] = useState(false);
+  const [estadoCopia, setEstadoCopia] = useState<
+    "inicial" | "copiando" | "copiado" | "error"
+  >("inicial");
+
+  const copiarSql = async () => {
+    setEstadoCopia("copiando");
+    try {
+      await navigator.clipboard.writeText(preflight.sqlBigQuery);
+      setEstadoCopia("copiado");
+    } catch {
+      setEstadoCopia("error");
+    }
+  };
 
   return (
     <div className="space-y-4 border-t border-line-200 pt-4">
@@ -227,16 +238,24 @@ function DetalleTecnico({ preflight }: { preflight: Preflight }) {
                 <Icon name="file-text" size="sm" />
                 GoogleSQL
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void navigator.clipboard.writeText(preflight.sqlBigQuery)
-                }
-                className="inline-flex items-center gap-1.5 rounded-md border border-line-200 bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-700 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              >
-                <Icon name="copy" size="sm" />
-                Copiar SQL
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copiarSql()}
+                  disabled={estadoCopia === "copiando"}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line-200 bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-700 transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60"
+                >
+                  <Icon name="copy" size="sm" />
+                  {estadoCopia === "copiando" ? "Copiando…" : "Copiar SQL"}
+                </button>
+                <output aria-live="polite" className="text-xs text-ink-500">
+                  {estadoCopia === "copiado"
+                    ? "SQL copiado"
+                    : estadoCopia === "error"
+                      ? "No se pudo copiar el SQL"
+                      : ""}
+                </output>
+              </div>
             </div>
             <SyntaxHighlighter
               language="sql"

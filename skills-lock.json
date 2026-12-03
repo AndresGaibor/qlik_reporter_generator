@@ -1,0 +1,75 @@
+{
+  "skills": {
+    "bigquery-basics": {
+      "commit": "070438eb823484675d5a01b82fe2f5f7c042dd2a",
+      "computedHash": "a0655f7b51372cf95643a88964e82466e5a4e2c51543b8b0c3d7229a70f5bcae",
+      "skillPath": "skills/cloud/bigquery-basics/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "bigquery-optimization": {
+      "commit": "070438eb823484675d5a01b82fe2f5f7c042dd2a",
+      "computedHash": "8f7326efd1ab6c045bce3c6370267e92348099d7deec5e7c2b4fa558a217c88e",
+      "skillPath": "skills/cloud/bigquery-optimization/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "drizzle-orm-patterns": {
+      "commit": "fe73fb33a09ee6562eeec7415a3f9a3bcf795177",
+      "computedHash": "a5eaf7e1ff588b6f03c7fc71fb2850c0bf36fb66949ad41fd012ae1bc70e6c84",
+      "skillPath": "plugins/developer-kit-typescript/skills/drizzle-orm-patterns/SKILL.md",
+      "source": "giuseppe-trisciuoglio/developer-kit",
+      "sourceType": "github"
+    },
+    "google-cloud-storage-basics": {
+      "commit": "070438eb823484675d5a01b82fe2f5f7c042dd2a",
+      "computedHash": "39237e81a513efaa3427eac2a20de9a1e9da43861aa8f460d0207eb915e77478",
+      "skillPath": "skills/cloud/google-cloud-storage-basics/SKILL.md",
+      "source": "google/skills",
+      "sourceType": "github"
+    },
+    "hono": {
+      "commit": "e54ce51f6effaeb574ebd2629e89e086e14a2db3",
+      "computedHash": "b9aa6ed86fce02216f2f43c4b5c651ba0055f0785a568d84fc446721fc832172",
+      "skillPath": "skills/hono/SKILL.md",
+      "source": "honojs/skills",
+      "sourceType": "github"
+    },
+    "qlik-automation-builder": {
+      "commit": "caa6c5e3011b147aa6041a0ec7fcca9db0bcedc3",
+      "computedHash": "7a242271c1e65d74d26264b70560a06bca8b8ddc5fc3798e44c9d76ea1356ed8",
+      "skillPath": "automate/skills/qlik-automation-builder/SKILL.md",
+      "source": "qlik-oss/agentic-skills",
+      "sourceType": "github"
+    },
+    "qlik-load-script": {
+      "commit": "caa6c5e3011b147aa6041a0ec7fcca9db0bcedc3",
+      "computedHash": "d8b9cdf63dbed82d1a49655db603c6f257feb4a7b566dd4e5d893c50a3b3a7e1",
+      "skillPath": "analytics/skills/qlik-load-script/SKILL.md",
+      "source": "qlik-oss/agentic-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vite": {
+      "commit": "0ecc25a6dcc805074133f7315fb6965450c70990",
+      "computedHash": "db9eea82d8bf6ce0f60a4a1d94a626c718df7d97160b5f1d5b150647e0c401b3",
+      "skillPath": "skills/vite/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "vitest": {
+      "commit": "0ecc25a6dcc805074133f7315fb6965450c70990",
+      "computedHash": "bd95e41d66d76da9008893c9bc48c30f0a68f352cd2b00017767f5e4c129501d",
+      "skillPath": "skills/vitest/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

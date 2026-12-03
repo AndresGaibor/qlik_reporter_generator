@@ -1,4 +1,3 @@
-import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { Button } from "@/compartido/componentes/ui/button";
 import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import {
@@ -9,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/compartido/componentes/ui/table";
+import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import {
   formatearCantidadGrande,
   formatearDuracion,
@@ -60,9 +60,7 @@ export function ListaEjecucionesDescarga({
             null;
           const archivos =
             ejecucion.resultado?.partesDescarga ??
-            (ejecucion.archivos.length > 0
-              ? ejecucion.archivos.length
-              : null);
+            (ejecucion.archivos.length > 0 ? ejecucion.archivos.length : null);
           const tamano =
             formatearTamanoGrande(ejecucion.resultado?.tamanoBytes) ??
             (ejecucion.archivos.length > 0
@@ -128,26 +126,24 @@ export function ListaEjecucionesDescarga({
                         ? "Ver archivos"
                         : "Ver detalle"}
                   </Button>
-                  {onConsultar &&
-                    (puedeConsultar?.(ejecucion) ?? true) && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onConsultar(ejecucion)}
-                      >
-                        {activa ? "Ver progreso" : "Seguimiento"}
-                      </Button>
-                    )}
-                  {onCompartir &&
-                    (puedeCompartir?.(ejecucion) ?? false) && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onCompartir(ejecucion)}
-                      >
-                        Compartir
-                      </Button>
-                    )}
+                  {onConsultar && (puedeConsultar?.(ejecucion) ?? true) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onConsultar(ejecucion)}
+                    >
+                      {activa ? "Ver progreso" : "Seguimiento"}
+                    </Button>
+                  )}
+                  {onCompartir && (puedeCompartir?.(ejecucion) ?? false) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onCompartir(ejecucion)}
+                    >
+                      Compartir
+                    </Button>
+                  )}
                 </div>
               </TableCell>
             </TableRow>

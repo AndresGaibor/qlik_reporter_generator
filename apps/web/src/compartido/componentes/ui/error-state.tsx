@@ -1,5 +1,5 @@
-import { Button } from "./button";
 import { AlertCircle } from "lucide-react";
+import { Button } from "./button";
 
 export function ErrorState({
   titulo = "No pudimos consultar la información",

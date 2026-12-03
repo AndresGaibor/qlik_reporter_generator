@@ -41,9 +41,7 @@ export function ListaReportesDescarga({
         {reportes.map((reporte) => {
           const ultima = reporte.ultimaEjecucion;
           const estado = presentarEstadoEjecucionDescarga(ultima.estado);
-          const resultado = presentarEstadoResultado(
-            ultima.resultado?.estado,
-          );
+          const resultado = presentarEstadoResultado(ultima.resultado?.estado);
           return (
             <TableRow
               key={`${reporte.flujoIdQlik}-${ultima.creadoPorUsuarioId ?? "sin-propietario"}`}
@@ -65,9 +63,7 @@ export function ListaReportesDescarga({
               </TableCell>
               <TableCell>
                 {reporte.ejecuciones.length}{" "}
-                {reporte.ejecuciones.length === 1
-                  ? "ejecución"
-                  : "ejecuciones"}
+                {reporte.ejecuciones.length === 1 ? "ejecución" : "ejecuciones"}
               </TableCell>
               {mostrarPropietario && (
                 <TableCell

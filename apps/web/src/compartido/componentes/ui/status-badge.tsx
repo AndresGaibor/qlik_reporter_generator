@@ -22,11 +22,7 @@ export function StatusBadge({
   className?: string;
 }) {
   return (
-    <Badge
-      variant={TONO_A_VARIANTE[tono]}
-      icono={icono}
-      className={className}
-    >
+    <Badge variant={TONO_A_VARIANTE[tono]} icono={icono} className={className}>
       {etiqueta}
     </Badge>
   );

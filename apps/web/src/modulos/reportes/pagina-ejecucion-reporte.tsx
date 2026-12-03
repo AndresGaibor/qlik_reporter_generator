@@ -4,8 +4,8 @@ import { useNotificaciones } from "@/compartido/componentes/feedback/notificacio
 import { Button } from "@/compartido/componentes/ui/button";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
-import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
+import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import {
   listarDescargas,
@@ -268,4 +268,3 @@ export function PaginaEjecucionReporte({
     </PageLayout>
   );
 }
-

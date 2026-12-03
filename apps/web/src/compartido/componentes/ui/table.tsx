@@ -39,7 +39,9 @@ export function TableBody({
   className = "",
   ...props
 }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("divide-y divide-line-200", className)} {...props} />;
+  return (
+    <tbody className={cn("divide-y divide-line-200", className)} {...props} />
+  );
 }
 
 export function TableRow({
@@ -61,7 +63,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-ink-400",
+        "whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-400",
         className,
       )}
       {...props}
@@ -86,6 +88,9 @@ export function TableCaption({
   ...props
 }: HTMLAttributes<HTMLTableCaptionElement>) {
   return (
-    <caption className={cn("px-4 py-3 text-sm text-ink-500", className)} {...props} />
+    <caption
+      className={cn("px-4 py-3 text-sm text-ink-500", className)}
+      {...props}
+    />
   );
 }

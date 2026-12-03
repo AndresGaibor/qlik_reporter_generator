@@ -7,10 +7,10 @@ import { StatusBadge } from "./status-badge";
 
 test("Input expone etiqueta accesible y estado inválido", () => {
   const html = renderToStaticMarkup(
-    <label>
-      Correo
+    <div>
+      <span>Correo</span>
       <Input aria-label="Correo" invalido defaultValue="x" />
-    </label>,
+    </div>,
   );
   expect(html).toContain('aria-invalid="true"');
   expect(html).toContain("border-danger-600");
@@ -40,10 +40,7 @@ test("EmptyState diferencia título, descripción y acciones", () => {
 
 test("ErrorState ofrece reintento sin confundirse con vacío", () => {
   const html = renderToStaticMarkup(
-    <ErrorState
-      descripcion="Falló la consulta"
-      onReintentar={() => {}}
-    />,
+    <ErrorState descripcion="Falló la consulta" onReintentar={() => {}} />,
   );
   expect(html).toContain('role="alert"');
   expect(html).toContain("Reintentar");
