@@ -37,7 +37,6 @@ export function SeccionTalend({
   const [formulario, setFormulario] = useState<ConfigurarTalend>({
     region: "us",
     clientId: "",
-    tareaId: "",
   });
 
   useEffect(() => {
@@ -46,7 +45,6 @@ export function SeccionTalend({
     setFormulario({
       region: datos.region ?? "us",
       clientId: datos.clientId ?? "",
-      tareaId: datos.tareaId ?? "",
     });
   }, [consulta.data]);
 
@@ -80,7 +78,6 @@ export function SeccionTalend({
     estado === "activo" ? "exito" : estado === "error" ? "error" : "neutral";
   const puedeGuardar =
     Boolean(formulario.clientId.trim()) &&
-    Boolean(formulario.tareaId.trim()) &&
     (secretoGuardado || Boolean(formulario.clientSecret));
 
   return (
@@ -173,21 +170,16 @@ export function SeccionTalend({
             }
           />
         </div>
-        <div>
-          <Label htmlFor="talend-tarea">Task ID</Label>
-          <Input
-            id="talend-tarea"
-            className="mt-1"
-            value={formulario.tareaId}
-            onChange={(evento) =>
-              setFormulario((actual) => ({
-                ...actual,
-                tareaId: evento.target.value,
-              }))
-            }
-          />
-        </div>
       </div>
+
+      {consulta.data?.tareaId && (
+        <p className="rounded-md border border-line-200 bg-app/40 px-3 py-2 text-sm text-ink-600">
+          Tarea autorizada detectada desde la automatización base:{" "}
+          <span className="font-mono text-xs text-ink-800">
+            {consulta.data.tareaId}
+          </span>
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-200 pt-4">
         <p className="text-[13px] text-ink-500">

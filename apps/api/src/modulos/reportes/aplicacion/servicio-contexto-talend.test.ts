@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { ConsultasTalendBigQuery } from "./consultas-talend-bigquery.js";
 import {
   diagnosticarContratoTalend,
+  extraerTareaIdTalend,
   inyectarContextoTalend,
 } from "./servicio-contexto-talend.js";
 
@@ -76,5 +77,28 @@ describe("contrato Talend moderno", () => {
     expect(diagnosticarContratoTalend(workspace)).toEqual(
       expect.arrayContaining(['Falta el bloque "projectid"']),
     );
+  });
+});
+
+
+describe("extraerTareaIdTalend", () => {
+  it("toma el identificador real del bloque executeTask", () => {
+    expect(
+      extraerTareaIdTalend({
+        blocks: [
+          {
+            name: "executeTask",
+            inputs: [
+              { type: "string", value: "6a88cea13c90003ce0c87b2c" },
+              { mode: "keyValue", value: [] },
+            ],
+          },
+        ],
+      }),
+    ).toBe("6a88cea13c90003ce0c87b2c");
+  });
+
+  it("devuelve null si la plantilla no trae tarea", () => {
+    expect(extraerTareaIdTalend({ blocks: [] })).toBeNull();
   });
 });

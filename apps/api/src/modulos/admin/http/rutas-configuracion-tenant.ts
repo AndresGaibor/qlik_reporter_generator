@@ -13,7 +13,10 @@ import {
   responderExito,
 } from "../../../nucleo/http/respuestas.js";
 import type { ServicioQlik } from "../../qlik/publico.js";
-import { validarContratoTalend } from "../../reportes/aplicacion/servicio-contexto-talend.js";
+import {
+  extraerTareaIdTalend,
+  validarContratoTalend,
+} from "../../reportes/aplicacion/servicio-contexto-talend.js";
 import type { RepositorioAdministracion } from "../aplicacion/puertos/repositorio-administracion.js";
 import type { ResolverContextoAdmin } from "./rutas-comunes.js";
 import {
@@ -303,9 +306,34 @@ export function crearRutasConfiguracionTenant({
           return responderError(c, "Configuración Talend no disponible", 501);
         }
         const entrada = esquemaConfigurarTalend.parse(await c.req.json());
+        let tareaId = entrada.tareaId?.trim();
+        if (!tareaId) {
+          const tenant = (
+            await repositorio.listarTenantsQlik(organizacionId)
+          ).find((item) => item.id === tenantQlikId);
+          if (tenant?.automatizacionBaseIdQlik) {
+            const automatizacion = await resolverQlik(c).then((qlik) =>
+              qlik.obtenerAutomatizacion(
+                tenant.automatizacionBaseIdQlik as string,
+              ),
+            );
+            tareaId =
+              extraerTareaIdTalend(automatizacion.workspace ?? {}) ?? undefined;
+          }
+        }
+        if (!tareaId) {
+          throw new ErrorAplicacion(
+            "TALEND_TASK_ID_NO_DETECTADA",
+            "Configura la automatización base o indica el Task ID autorizado",
+            422,
+          );
+        }
         return responderExito(
           c,
-          await guardarTalend(organizacionId, tenantQlikId, entrada),
+          await guardarTalend(organizacionId, tenantQlikId, {
+            ...entrada,
+            tareaId,
+          }),
         );
       } catch (error) {
         return responderErrorAdmin(c, error);

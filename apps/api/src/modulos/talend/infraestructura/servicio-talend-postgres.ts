@@ -70,7 +70,7 @@ export class ServicioTalendPostgres {
     const config = {
       region: entrada.region.trim().toLowerCase(),
       clientId: entrada.clientId.trim(),
-      tareaId: entrada.tareaId.trim(),
+      tareaId: entrada.tareaId?.trim() ?? "",
       ...(entrada.espacioId ? { espacioId: entrada.espacioId.trim() } : {}),
       ...(entrada.audience ? { audience: entrada.audience } : {}),
     };

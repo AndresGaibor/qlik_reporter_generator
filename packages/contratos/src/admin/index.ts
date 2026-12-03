@@ -222,7 +222,7 @@ export const esquemaConfigurarTalend = z.object({
   region: z.string().trim().min(2).max(10),
   clientId: z.string().trim().min(1).max(500),
   clientSecret: z.string().min(8).max(2000).optional(),
-  tareaId: z.string().trim().min(1).max(255),
+  tareaId: z.string().trim().min(1).max(255).optional(),
   espacioId: z.string().trim().max(255).optional(),
   audience: z.string().url().optional(),
 });

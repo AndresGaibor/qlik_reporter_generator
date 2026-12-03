@@ -144,3 +144,25 @@ function buscarBloque(
   }
   return bloque;
 }
+
+export function extraerTareaIdTalend(
+  workspace: Record<string, unknown>,
+): string | null {
+  const blocks = Array.isArray(workspace.blocks) ? workspace.blocks : [];
+  const executeTask = blocks.find(
+    (item) =>
+      typeof item === "object" &&
+      item !== null &&
+      (item as Record<string, unknown>).name === "executeTask",
+  ) as Record<string, unknown> | undefined;
+  const inputs = Array.isArray(executeTask?.inputs)
+    ? (executeTask.inputs as Array<Record<string, unknown>>)
+    : [];
+  const tarea = inputs.find(
+    (input) =>
+      input.type === "string" &&
+      typeof input.value === "string" &&
+      input.value.trim().length > 0,
+  );
+  return typeof tarea?.value === "string" ? tarea.value.trim() : null;
+}
