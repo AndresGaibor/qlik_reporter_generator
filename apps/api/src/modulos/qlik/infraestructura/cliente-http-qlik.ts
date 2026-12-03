@@ -238,50 +238,57 @@ export class ClienteHttpQlik implements ServicioQlik {
       limit: 100,
     };
     if (espacioId) consulta.spaceId = espacioId;
-    const respuesta = await this.solicitarJson<unknown>({
-      metodo: "GET",
-      ruta: "/api/v1/items",
-      consulta,
-    });
-    if (
-      respuesta &&
-      typeof respuesta === "object" &&
-      "data" in respuesta &&
-      Array.isArray((respuesta as Record<string, unknown>).data)
-    ) {
-      const items = (respuesta as { data: Array<Record<string, unknown>> })
-        .data;
-      return items
-        .filter(
-          (item) =>
-            item.resourceSubType === "qix-df" ||
-            (item.resourceCustomAttributes as Record<string, unknown>)
-              ?.usage === "DATAFLOW_PREP" ||
-            (item.resourceAttributes as Record<string, unknown>)?.usage ===
-              "DATAFLOW_PREP",
-        )
-        .filter((item) =>
-          obtenerDescripcionItem(item)
-            .toLocaleLowerCase("es")
-            .includes("qlik generator"),
-        )
-        .map((item) => ({
-          id: String(item.resourceId ?? item.id),
-          appId: obtenerAppIdDataflow(item),
-          name: String(item.name ?? ""),
-          description: obtenerDescripcionItem(item),
-          spaceId: item.spaceId ? String(item.spaceId) : undefined,
-          ownerId: item.ownerId ? String(item.ownerId) : undefined,
-          creatorId: item.creatorId ? String(item.creatorId) : undefined,
-          createdAt: item.resourceCreatedAt
-            ? String(item.resourceCreatedAt)
-            : undefined,
-          updatedAt: item.resourceUpdatedAt
-            ? String(item.resourceUpdatedAt)
-            : undefined,
-        }));
+    const items = await this.listarItems(consulta);
+    return items
+      .filter(
+        (item) =>
+          item.resourceSubType === "qix-df" ||
+          (item.resourceCustomAttributes as Record<string, unknown>)?.usage ===
+            "DATAFLOW_PREP" ||
+          (item.resourceAttributes as Record<string, unknown>)?.usage ===
+            "DATAFLOW_PREP",
+      )
+      .filter((item) =>
+        obtenerDescripcionItem(item)
+          .toLocaleLowerCase("es")
+          .includes("qlik generator"),
+      )
+      .map((item) => ({
+        id: String(item.resourceId ?? item.id),
+        appId: obtenerAppIdDataflow(item),
+        name: String(item.name ?? ""),
+        description: obtenerDescripcionItem(item),
+        spaceId: item.spaceId ? String(item.spaceId) : undefined,
+        ownerId: item.ownerId ? String(item.ownerId) : undefined,
+        creatorId: item.creatorId ? String(item.creatorId) : undefined,
+        createdAt: item.resourceCreatedAt
+          ? String(item.resourceCreatedAt)
+          : undefined,
+        updatedAt: item.resourceUpdatedAt
+          ? String(item.resourceUpdatedAt)
+          : undefined,
+      }));
+  }
+
+  // La API de items pagina de a 100: sin seguir `next`, los reportes nuevos quedan fuera.
+  private async listarItems(
+    consulta: Record<string, string | number | boolean | undefined>,
+  ): Promise<Array<Record<string, unknown>>> {
+    const items: Array<Record<string, unknown>> = [];
+    let siguiente: string | undefined;
+    for (let pagina = 0; pagina < 50; pagina += 1) {
+      const respuesta = await this.solicitarJson<
+        ListaQlik<Record<string, unknown>>
+      >({
+        metodo: "GET",
+        ruta: siguiente ?? "/api/v1/items",
+        ...(siguiente ? {} : { consulta }),
+      });
+      items.push(...(respuesta.data ?? []));
+      siguiente = hrefSiguiente(respuesta.links);
+      if (!siguiente) break;
     }
-    return [];
+    return items;
   }
 
   async copiarDataflow(
@@ -381,6 +388,14 @@ function obtenerAppIdDataflow(item: Record<string, unknown>): string {
   }
 
   return String(item.resourceId ?? item.id);
+}
+
+function hrefSiguiente(links: unknown): string | undefined {
+  const href = (links as { next?: { href?: unknown } } | undefined)?.next
+    ?.href;
+  if (typeof href !== "string") return undefined;
+  const url = new URL(href);
+  return `${url.pathname}${url.search}`;
 }
 
 function obtenerDescripcionItem(item: Record<string, unknown>): string {

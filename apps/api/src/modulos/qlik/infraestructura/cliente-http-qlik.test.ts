@@ -136,6 +136,55 @@ describe("ClienteHttpQlik", () => {
     expect(flujos[0]?.creatorId).toBe("user-creator-1");
   });
 
+  it("recorre todas las páginas de items para no perder reportes nuevos", async () => {
+    const paginas = [
+      {
+        data: [
+          {
+            id: "flujo-viejo",
+            name: "Ventas Diarias",
+            description: "qlik generator",
+            resourceSubType: "qix-df",
+          },
+        ],
+        links: {
+          next: {
+            href: "https://tenant.eu.qlikcloud.com/api/v1/items?limit=100&next=cursor-1&resourceType=app",
+          },
+        },
+      },
+      {
+        data: [
+          {
+            id: "flujo-nuevo",
+            name: "Copia de Ajustes Rotativos Prueba 2",
+            description: "qlik generator",
+            resourceSubType: "qix-df",
+          },
+        ],
+      },
+    ];
+    const fetchFn: FetchMock = vi.fn(
+      async () => respuestaJson(paginas.shift() ?? { data: [] }),
+    );
+    const cliente = new ClienteHttpQlik(
+      "tenant.eu.qlikcloud.com",
+      "token",
+      fetchFn as unknown as typeof fetch,
+    );
+
+    const flujos = await cliente.listarFlujos();
+
+    expect(flujos.map((flujo) => flujo.id)).toEqual([
+      "flujo-viejo",
+      "flujo-nuevo",
+    ]);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(new URL(String(fetchFn.mock.calls[1]?.[0])).search).toContain(
+      "next=cursor-1",
+    );
+  });
+
   it("valida el script mediante el endpoint nativo de Qlik", async () => {
     const fetchFn: FetchMock = vi.fn(async () =>
       respuestaJson({
