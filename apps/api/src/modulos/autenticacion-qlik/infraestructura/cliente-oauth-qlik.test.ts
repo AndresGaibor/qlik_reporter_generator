@@ -16,8 +16,27 @@ describe("ClienteOAuthQlik", () => {
     expect(url.searchParams.get("state")).toBe("estado");
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("scope")).toBe(
-      "user_default automations spaces:read",
+      "user_default automations spaces:read identity.subject:read identity.email:read identity.name:read",
     );
+  });
+
+  it("agrega los scopes de identidad aunque la configuración los omita", () => {
+    const cliente = new ClienteOAuthQlik(
+      "cliente",
+      "secreto",
+      "https://app.example.com/api/auth/qlik/callback",
+      "tenant.eu.qlikcloud.com",
+      "automation:read report:read",
+    );
+
+    const url = new URL(cliente.obtenerUrlAutorizacion("estado", "desafio"));
+    const scopes = (url.searchParams.get("scope") ?? "").split(" ");
+    expect(scopes).toContain("user_default");
+    expect(scopes).toContain("identity.subject:read");
+    expect(scopes).toContain("identity.email:read");
+    expect(scopes).toContain("identity.name:read");
+    expect(scopes).toContain("automation:read");
+    expect(new Set(scopes).size).toBe(scopes.length);
   });
 
   it("mapea la respuesta OAuth snake_case al dominio", async () => {

@@ -17,6 +17,14 @@ const SCOPES_PREDETERMINADOS = [
   "data-integration",
 ].join(" ");
 
+// Sin estos scopes Qlik responde 404 en /api/v1/users/me y el login nunca completa.
+const SCOPES_OBLIGATORIOS = [
+  "user_default",
+  "identity.subject:read",
+  "identity.email:read",
+  "identity.name:read",
+];
+
 export class ErrorOAuthQlik extends Error {
   constructor(
     public readonly etapa: "token" | "identidad",
@@ -32,18 +40,19 @@ export class ErrorOAuthQlik extends Error {
 
 export class ClienteOAuthQlik implements PuertoOAuthQlik {
   private readonly origen: string;
+  private readonly scopes: string;
 
   constructor(
     private readonly clienteId: string,
     private readonly clienteSecreto: string,
     private readonly uriRedireccion: string,
     host: string,
-    private readonly scopes = process.env.QLIK_OAUTH_SCOPES ??
-      SCOPES_PREDETERMINADOS,
+    scopes = process.env.QLIK_OAUTH_SCOPES ?? SCOPES_PREDETERMINADOS,
     private readonly fetchFn: typeof fetch = fetch,
     private readonly timeoutMs = Number(process.env.QLIK_OAUTH_TIMEOUT_MS) ||
       10_000,
   ) {
+    this.scopes = unirScopesObligatorios(scopes);
     const hostNormalizado = /^https?:\/\//i.test(host)
       ? host
       : `https://${host}`;
@@ -141,6 +150,14 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
       ...(avatarUrl ? { avatarUrl } : {}),
     };
   }
+}
+
+function unirScopesObligatorios(scopes: string): string {
+  return Array.from(
+    new Set(`${scopes} ${SCOPES_OBLIGATORIOS.join(" ")}`.split(/\s+/)),
+  )
+    .filter(Boolean)
+    .join(" ");
 }
 
 function mapearTokensOAuth(
