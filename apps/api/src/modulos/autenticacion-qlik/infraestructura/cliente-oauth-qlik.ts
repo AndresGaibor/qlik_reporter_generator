@@ -1,5 +1,9 @@
 import crypto from "node:crypto";
 import type { PuertoOAuthQlik } from "../aplicacion/puertos/puerto-oauth-qlik.js";
+import {
+  ErrorOAuthQlik,
+  type EtapaOAuthQlik,
+} from "../dominio/error-oauth-qlik.js";
 import type { TokensQlik, UsuarioOAuthQlik } from "../dominio/modelos.js";
 
 const SCOPES_PREDETERMINADOS = [
@@ -17,27 +21,6 @@ const SCOPES_PREDETERMINADOS = [
   "data-integration",
 ].join(" ");
 
-// Sin estos scopes Qlik responde 404 en /api/v1/users/me y el login nunca completa.
-const SCOPES_OBLIGATORIOS = [
-  "user_default",
-  "identity.subject:read",
-  "identity.email:read",
-  "identity.name:read",
-];
-
-export class ErrorOAuthQlik extends Error {
-  constructor(
-    public readonly etapa: "token" | "identidad",
-    public readonly estadoHttp: number,
-    detalle?: string,
-  ) {
-    super(
-      `Qlik OAuth ${etapa} respondió ${estadoHttp}${detalle ? `: ${detalle}` : ""}`,
-    );
-    this.name = "ErrorOAuthQlik";
-  }
-}
-
 export class ClienteOAuthQlik implements PuertoOAuthQlik {
   private readonly origen: string;
   private readonly scopes: string;
@@ -52,7 +35,7 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
     private readonly timeoutMs = Number(process.env.QLIK_OAUTH_TIMEOUT_MS) ||
       10_000,
   ) {
-    this.scopes = unirScopesObligatorios(scopes);
+    this.scopes = scopes;
     const hostNormalizado = /^https?:\/\//i.test(host)
       ? host
       : `https://${host}`;
@@ -93,19 +76,23 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
     codigo: string,
     verificador: string,
   ): Promise<TokensQlik> {
-    const respuesta = await this.fetchFn(new URL("/oauth/token", this.origen), {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      signal: AbortSignal.timeout(this.timeoutMs),
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code: codigo,
-        redirect_uri: this.uriRedireccion,
-        code_verifier: verificador,
-        client_id: this.clienteId,
-        client_secret: this.clienteSecreto,
-      }),
-    });
+    const respuesta = await this.solicitar(
+      "token",
+      new URL("/oauth/token", this.origen),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        signal: AbortSignal.timeout(this.timeoutMs),
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code: codigo,
+          redirect_uri: this.uriRedireccion,
+          code_verifier: verificador,
+          client_id: this.clienteId,
+          client_secret: this.clienteSecreto,
+        }),
+      },
+    );
 
     const datos = await leerJsonSeguro(respuesta);
     if (!respuesta.ok) {
@@ -116,11 +103,41 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
       );
     }
 
-    return mapearTokensOAuth(datos, this.scopes);
+    try {
+      return mapearTokensOAuth(datos);
+    } catch {
+      throw new ErrorOAuthQlik(
+        "token",
+        respuesta.status,
+        "respuesta sin access_token o expires_in",
+        "respuesta_invalida",
+      );
+    }
+  }
+
+  private async solicitar(
+    etapa: EtapaOAuthQlik,
+    url: URL,
+    init: RequestInit,
+  ): Promise<Response> {
+    try {
+      return await this.fetchFn(url, init);
+    } catch (error) {
+      const esTimeout =
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError");
+      throw new ErrorOAuthQlik(
+        etapa,
+        0,
+        esTimeout ? "tiempo de espera agotado" : "error de conexión",
+        esTimeout ? "timeout" : "red",
+      );
+    }
   }
 
   async obtenerUsuario(tokenAcceso: string): Promise<UsuarioOAuthQlik> {
-    const respuesta = await this.fetchFn(
+    const respuesta = await this.solicitar(
+      "identidad",
       new URL("/api/v1/users/me", this.origen),
       {
         headers: {
@@ -139,7 +156,13 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
       );
     }
     const id = datoTexto(datos, "id");
-    if (!id) throw new Error("Qlik users/me no devolvió id");
+    if (!id)
+      throw new ErrorOAuthQlik(
+        "identidad",
+        respuesta.status,
+        "users/me sin id",
+        "identidad_incompleta",
+      );
     const nombre = datoTexto(datos, "name");
     const correo = datoTexto(datos, "email");
     const avatarUrl = datoTexto(datos, "avatar", "picture");
@@ -152,27 +175,15 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
   }
 }
 
-function unirScopesObligatorios(scopes: string): string {
-  return Array.from(
-    new Set(`${scopes} ${SCOPES_OBLIGATORIOS.join(" ")}`.split(/\s+/)),
-  )
-    .filter(Boolean)
-    .join(" ");
-}
-
-function mapearTokensOAuth(
-  datos: Record<string, unknown>,
-  scopesPredeterminados: string,
-): TokensQlik {
+function mapearTokensOAuth(datos: Record<string, unknown>): TokensQlik {
   const tokenAcceso = datoTexto(datos, "access_token", "accessToken");
   const expiraEn = datoNumero(datos, "expires_in", "expiresIn");
   if (!tokenAcceso || expiraEn === undefined) {
     throw new Error("Respuesta OAuth de Qlik incompleta");
   }
   const tokenRefresco = datoTexto(datos, "refresh_token", "refreshToken");
-  const scopes = (datoTexto(datos, "scope") ?? scopesPredeterminados)
-    .split(/\s+/)
-    .filter(Boolean);
+  // Si Qlik no informa scope no se asume que los solicitados fueron concedidos.
+  const scopes = (datoTexto(datos, "scope") ?? "").split(/\s+/).filter(Boolean);
   return {
     tokenAcceso,
     ...(tokenRefresco ? { tokenRefresco } : {}),

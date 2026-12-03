@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { Hono } from "hono";
 import type { ServicioAutenticacionQlik } from "../aplicacion/servicio-autenticacion.js";
-import { ErrorOAuthQlik } from "../infraestructura/cliente-oauth-qlik.js";
+import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 import { crearRutasAutenticacionQlik } from "./rutas.js";
 
 describe("rutas OAuth Qlik", () => {
@@ -149,5 +149,79 @@ describe("rutas OAuth Qlik", () => {
     expect(errores).toEqual([
       expect.objectContaining({ etapa: "identidad", estadoQlik: 401 }),
     ]);
+  });
+
+  it("distingue una identidad no expuesta (404) de un fallo temporal", async () => {
+    const casos = [
+      { estado: 404, esperado: "oauth_identity_not_found" },
+      { estado: 429, esperado: "oauth_provider_unavailable" },
+      { estado: 503, esperado: "oauth_provider_unavailable" },
+    ];
+
+    for (const caso of casos) {
+      const servicio = {
+        completar: async () => {
+          throw new ErrorOAuthQlik("identidad", caso.estado);
+        },
+      } as unknown as ServicioAutenticacionQlik;
+      const app = new Hono();
+      app.route(
+        "/api/auth/qlik",
+        crearRutasAutenticacionQlik(servicio, {
+          frontendUrl: "https://app.example.com",
+          produccion: true,
+        }),
+      );
+
+      const callback = await app.request(
+        "/api/auth/qlik/callback?code=codigo-1&state=estado-1",
+        {
+          headers: {
+            Cookie: [
+              "oauth_estado=estado-1",
+              "oauth_verifier=verificador-1",
+              "oauth_tenant_qlik=tenant-1",
+            ].join("; "),
+          },
+        },
+      );
+
+      expect(callback.headers.get("location")).toBe(
+        `https://app.example.com/login?oauth_error=${caso.esperado}`,
+      );
+    }
+  });
+
+  it("trata un timeout de Qlik como proveedor no disponible", async () => {
+    const servicio = {
+      completar: async () => {
+        throw new ErrorOAuthQlik("identidad", 0, "timeout", "timeout");
+      },
+    } as unknown as ServicioAutenticacionQlik;
+    const app = new Hono();
+    app.route(
+      "/api/auth/qlik",
+      crearRutasAutenticacionQlik(servicio, {
+        frontendUrl: "https://app.example.com",
+        produccion: true,
+      }),
+    );
+
+    const callback = await app.request(
+      "/api/auth/qlik/callback?code=codigo-1&state=estado-1",
+      {
+        headers: {
+          Cookie: [
+            "oauth_estado=estado-1",
+            "oauth_verifier=verificador-1",
+            "oauth_tenant_qlik=tenant-1",
+          ].join("; "),
+        },
+      },
+    );
+
+    expect(callback.headers.get("location")).toBe(
+      "https://app.example.com/login?oauth_error=oauth_provider_unavailable",
+    );
   });
 });

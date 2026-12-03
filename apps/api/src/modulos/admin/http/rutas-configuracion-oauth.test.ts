@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { Hono } from "hono";
 import type { RepositorioAdministracion } from "../aplicacion/puertos/repositorio-administracion.js";
+import { SCOPES_IDENTIDAD_OBLIGATORIOS } from "@qlik/contratos/admin";
 import { crearRutasConfiguracionOAuth } from "./rutas-configuracion-oauth.js";
+
+const scopesValidos = ["offline_access", ...SCOPES_IDENTIDAD_OBLIGATORIOS];
 
 const resumen = {
   tenantQlikId: "tenant-q1",
@@ -67,7 +70,7 @@ describe("configuración OAuth administrativa", () => {
         body: JSON.stringify({
           clienteId: "cliente-1",
           clienteSecreto: "secreto-super-privado-abcd",
-          scopes: ["user_default", "offline_access"],
+          scopes: scopesValidos,
         }),
       },
     );
@@ -82,6 +85,25 @@ describe("configuración OAuth administrativa", () => {
     expect(eventos).toHaveLength(1);
     expect(JSON.stringify(eventos[0])).toContain("oauth.configurar");
     expect(JSON.stringify(eventos[0])).not.toContain("secreto-super-privado");
+  });
+
+  it("rechaza guardar una configuración sin scopes de identidad", async () => {
+    const respuesta = await crearApp(false).request(
+      "/api/admin/organizaciones/org-1/tenants-qlik/tenant-q1/oauth",
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clienteId: "cliente-1",
+          scopes: ["offline_access", "automations"],
+        }),
+      },
+    );
+    const cuerpo = await respuesta.json();
+
+    expect(respuesta.status).toBe(400);
+    expect(cuerpo.error.codigo).toBe("SCOPES_IDENTIDAD_REQUERIDOS");
+    expect(cuerpo.error.mensaje).toContain("identity.subject:read");
   });
 
   it("impide que un admin elimine la configuración", async () => {

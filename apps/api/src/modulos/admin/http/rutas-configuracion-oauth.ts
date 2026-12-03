@@ -1,4 +1,7 @@
-import { esquemaConfigurarOauthQlik } from "@qlik/contratos/admin";
+import {
+  SCOPES_IDENTIDAD_OBLIGATORIOS,
+  esquemaConfigurarOauthQlik,
+} from "@qlik/contratos/admin";
 import { type Context, Hono } from "hono";
 import type { PuertoAuditoria } from "../../../nucleo/auditoria/puerto-auditoria.js";
 import {
@@ -73,6 +76,17 @@ export function crearRutasConfiguracionOAuth(
       const contexto = await dependencias.resolverContexto(c);
       exigirAccesoOrganizacion(contexto, organizacionId);
       const entrada = esquemaConfigurarOauthQlik.parse(await c.req.json());
+      const scopesFaltantes = SCOPES_IDENTIDAD_OBLIGATORIOS.filter(
+        (scope) => !entrada.scopes.includes(scope),
+      );
+      if (scopesFaltantes.length) {
+        return responderError(
+          c,
+          `Faltan scopes de identidad obligatorios para el login: ${scopesFaltantes.join(", ")}`,
+          400,
+          { codigo: "SCOPES_IDENTIDAD_REQUERIDOS" },
+        );
+      }
       const anterior = await dependencias.repositorio.obtenerConfiguracionOAuth(
         organizacionId,
         tenantQlikId,

@@ -1,3 +1,4 @@
+import { esErrorAtribuibleAConfiguracion } from "../dominio/error-oauth-qlik.js";
 import type { PuertoOAuthQlik } from "./puertos/puerto-oauth-qlik.js";
 import type {
   RepositorioAutenticacion,
@@ -98,7 +99,11 @@ export class ServicioAutenticacionQlik {
       }
       return resultado;
     } catch (error) {
-      if (entrada.configuracionOauthId && this.estadoConfiguracion) {
+      if (
+        entrada.configuracionOauthId &&
+        this.estadoConfiguracion &&
+        esErrorAtribuibleAConfiguracion(error)
+      ) {
         await this.estadoConfiguracion.marcarError(
           entrada.configuracionOauthId,
           error instanceof Error ? error.message : "Error OAuth desconocido",

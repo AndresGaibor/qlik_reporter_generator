@@ -20,6 +20,7 @@ import type {
   InfoSesion,
   SesionPublica,
 } from "../dominio/modelos.js";
+import { resolverOrigenAcceso } from "../dominio/resolver-acceso-identidad.js";
 import { resolverEsSuperadministrador } from "../dominio/superadministrador.js";
 import { validarYNormalizarHost } from "../dominio/validador-host-qlik.js";
 import { obtenerCredenciales as obtenerCredencialesHelper } from "./consulta-credenciales-postgres.js";
@@ -92,14 +93,15 @@ export class RepositorioAutenticacionPostgres
         : undefined;
 
       const correoNormalizado = datos.usuarioQlik.correo?.trim().toLowerCase();
-      if (!usuario && correoNormalizado) {
-        usuario = await tx.query.usuarios.findFirst({
-          where: eq(usuarios.correo, correoNormalizado),
-        });
-      }
+      const usuarioPorCorreo =
+        !usuario && correoNormalizado
+          ? await tx.query.usuarios.findFirst({
+              where: eq(usuarios.correo, correoNormalizado),
+            })
+          : undefined;
 
       const esSuperadmin = resolverEsSuperadministrador({
-        persistido: Boolean(usuario?.esSuperadmin),
+        persistido: Boolean((usuario ?? usuarioPorCorreo)?.esSuperadmin),
         correo: correoNormalizado,
         correosHeredados:
           this.superadminMail ??
@@ -107,31 +109,19 @@ export class RepositorioAutenticacionPostgres
           process.env.SUPERADMIN_EMAIL,
       });
 
-      if (!usuario && !esSuperadmin) {
-        const superadminDeOrg = await tx.query.usuarios.findFirst({
-          where: and(
-            eq(usuarios.esSuperadmin, true),
-            eq(usuarios.estado, "activo"),
-          ),
-        });
-        if (superadminDeOrg) {
-          const membresiaSuperadmin =
-            await tx.query.membresiasOrganizacion.findFirst({
-              where: and(
-                eq(membresiasOrganizacion.usuarioId, superadminDeOrg.id),
-                eq(membresiasOrganizacion.organizacionId, organizacionId),
-              ),
-            });
-          if (membresiaSuperadmin) {
-            usuario = superadminDeOrg;
-          }
-        }
-      }
-
-      if (!usuario && !esSuperadmin) {
+      const origenAcceso = resolverOrigenAcceso({
+        tieneIdentidadVinculada: Boolean(usuario),
+        tieneUsuarioPorCorreo: Boolean(usuarioPorCorreo),
+        esSuperadminExplicito: esSuperadmin,
+      });
+      if (origenAcceso === "denegado") {
         throw new Error(
           "Acceso denegado. Tu correo no ha sido pre-registrado por el administrador del tenant.",
         );
+      }
+      if (origenAcceso === "correo_registrado") usuario = usuarioPorCorreo;
+      if (usuario?.estado === "suspendido") {
+        throw new Error("Acceso denegado. Tu usuario está suspendido.");
       }
 
       if (!usuario) {

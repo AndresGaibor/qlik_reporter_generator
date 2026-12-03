@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "bun:test";
+import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 import { ClienteOAuthQlik } from "./cliente-oauth-qlik.js";
 
 describe("ClienteOAuthQlik", () => {
@@ -16,27 +17,47 @@ describe("ClienteOAuthQlik", () => {
     expect(url.searchParams.get("state")).toBe("estado");
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("scope")).toBe(
-      "user_default automations spaces:read identity.subject:read identity.email:read identity.name:read",
+      "user_default automations spaces:read",
     );
   });
 
-  it("agrega los scopes de identidad aunque la configuración los omita", () => {
+  it("conserva la etapa cuando fetch falla por tiempo de espera", async () => {
     const cliente = new ClienteOAuthQlik(
       "cliente",
       "secreto",
       "https://app.example.com/api/auth/qlik/callback",
       "tenant.eu.qlikcloud.com",
-      "automation:read report:read",
+      undefined,
+      (async () => {
+        const error = new Error("The operation timed out.");
+        error.name = "TimeoutError";
+        throw error;
+      }) as unknown as typeof fetch,
     );
 
-    const url = new URL(cliente.obtenerUrlAutorizacion("estado", "desafio"));
-    const scopes = (url.searchParams.get("scope") ?? "").split(" ");
-    expect(scopes).toContain("user_default");
-    expect(scopes).toContain("identity.subject:read");
-    expect(scopes).toContain("identity.email:read");
-    expect(scopes).toContain("identity.name:read");
-    expect(scopes).toContain("automation:read");
-    expect(new Set(scopes).size).toBe(scopes.length);
+    await expect(cliente.obtenerUsuario("token")).rejects.toMatchObject({
+      etapa: "identidad",
+      estadoHttp: 0,
+      codigo: "timeout",
+    });
+  });
+
+  it("clasifica una respuesta de token sin access_token como inválida", async () => {
+    const cliente = new ClienteOAuthQlik(
+      "cliente",
+      "secreto",
+      "https://app.example.com/api/auth/qlik/callback",
+      "tenant.eu.qlikcloud.com",
+      undefined,
+      (async () =>
+        new Response("{}", { status: 200 })) as unknown as typeof fetch,
+    );
+
+    const intercambio = cliente.intercambiarCodigo("codigo", "verificador");
+    await expect(intercambio).rejects.toBeInstanceOf(ErrorOAuthQlik);
+    await expect(
+      cliente.intercambiarCodigo("codigo", "verificador"),
+    ).rejects.toMatchObject({ etapa: "token", codigo: "respuesta_invalida" });
   });
 
   it("mapea la respuesta OAuth snake_case al dominio", async () => {
@@ -92,5 +113,24 @@ describe("ClienteOAuthQlik", () => {
     await cliente.intercambiarCodigo("codigo", "verificador");
 
     expect(senal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("no asume como concedidos los scopes cuando Qlik no los informa", async () => {
+    const cliente = new ClienteOAuthQlik(
+      "cliente",
+      "secreto",
+      "https://app.example.com/api/auth/qlik/callback",
+      "tenant.eu.qlikcloud.com",
+      "user_default identity.subject:read",
+      (async () =>
+        new Response(
+          JSON.stringify({ access_token: "acceso", expires_in: 3600 }),
+          { status: 200 },
+        )) as unknown as typeof fetch,
+    );
+
+    const tokens = await cliente.intercambiarCodigo("codigo", "verificador");
+
+    expect(tokens.scopes).toEqual([]);
   });
 });

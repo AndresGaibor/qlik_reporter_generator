@@ -29,6 +29,10 @@ const MENSAJES_PERMITIDOS: Record<string, string> = {
     "El intento de inicio de sesión expiró o regresó a una dirección distinta. Inicia sesión nuevamente desde esta página. Si vuelve a ocurrir, un administrador debe revisar FRONTEND_URL y el Redirect URI de Qlik Cloud.",
   oauth_identity_scope_error:
     "Qlik no permitió consultar tu identidad. Pertenecer al tenant no es suficiente: un administrador debe habilitar los scopes user_default, identity.subject:read, identity.email:read e identity.name:read en el cliente OAuth.",
+  oauth_identity_not_found:
+    "Qlik autenticó la sesión pero no expuso tu identidad. Un administrador debe revisar que el cliente OAuth tenga habilitados user_default e identity.subject:read, identity.email:read e identity.name:read.",
+  oauth_provider_unavailable:
+    "Qlik Cloud no respondió correctamente (error temporal o tiempo de espera agotado). Intenta nuevamente en unos minutos.",
   oauth_identity_error:
     "Qlik no devolvió tu identidad después de autenticarte. Intenta nuevamente; si continúa, contacta al administrador del tenant.",
   login_failed: "No se pudo completar el inicio de sesión.",

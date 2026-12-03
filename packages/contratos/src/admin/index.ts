@@ -170,6 +170,14 @@ export const esquemaConfigurarOauthQlik = z.object({
   scopes: z.array(z.string().trim().min(1).max(200)).min(1),
 });
 
+// Sin estos scopes Qlik responde 401/404 en /api/v1/users/me y el login no puede completar.
+export const SCOPES_IDENTIDAD_OBLIGATORIOS = [
+  "user_default",
+  "identity.subject:read",
+  "identity.email:read",
+  "identity.name:read",
+] as const;
+
 export const esquemaConfiguracionOauthQlik = z.object({
   tenantQlikId: z.string(),
   clienteId: z.string().nullable(),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 import type { PuertoOAuthQlik } from "./puertos/puerto-oauth-qlik.js";
 import type { RepositorioAutenticacion } from "./puertos/repositorio-autenticacion.js";
 import { ServicioAutenticacionQlik } from "./servicio-autenticacion.js";
@@ -108,6 +109,86 @@ describe("ServicioAutenticacionQlik dinámico", () => {
     expect(inicio.configuracionOauthId).toBe("oauth-tenant-1");
     expect(configuracionesUsadas).toEqual([undefined, "oauth-tenant-1"]);
     expect(verificadas).toEqual(["oauth-tenant-1"]);
+  });
+
+  it("no invalida la configuración OAuth ante un fallo temporal de Qlik", async () => {
+    const marcados: string[] = [];
+    const repositorio = {
+      obtenerTenantPorId: async () => tenant,
+      guardarAcceso: async () => ({ tokenSesion: "sesion" }),
+    } as unknown as RepositorioAutenticacion;
+    const servicio = new ServicioAutenticacionQlik(
+      () => ({
+        cliente: {
+          ...oauthFalso(),
+          obtenerUsuario: async () => {
+            throw new ErrorOAuthQlik("identidad", 503);
+          },
+        },
+        configuracionId: "oauth-1",
+        origen: "tenant" as const,
+      }),
+      repositorio,
+      {
+        marcarVerificada: async () => undefined,
+        marcarError: async (id) => {
+          marcados.push(id);
+        },
+      },
+    );
+
+    await expect(
+      servicio.completar({
+        tenantQlikId: tenant.id,
+        configuracionOauthId: "oauth-1",
+        codigo: "codigo",
+        verificador: "verificador",
+        ip: "127.0.0.1",
+        agenteUsuario: "prueba",
+      }),
+    ).rejects.toBeInstanceOf(ErrorOAuthQlik);
+
+    expect(marcados).toEqual([]);
+  });
+
+  it("marca la configuración cuando Qlik rechaza los scopes de identidad", async () => {
+    const marcados: string[] = [];
+    const repositorio = {
+      obtenerTenantPorId: async () => tenant,
+      guardarAcceso: async () => ({ tokenSesion: "sesion" }),
+    } as unknown as RepositorioAutenticacion;
+    const servicio = new ServicioAutenticacionQlik(
+      () => ({
+        cliente: {
+          ...oauthFalso(),
+          obtenerUsuario: async () => {
+            throw new ErrorOAuthQlik("identidad", 403);
+          },
+        },
+        configuracionId: "oauth-1",
+        origen: "tenant" as const,
+      }),
+      repositorio,
+      {
+        marcarVerificada: async () => undefined,
+        marcarError: async (id) => {
+          marcados.push(id);
+        },
+      },
+    );
+
+    await expect(
+      servicio.completar({
+        tenantQlikId: tenant.id,
+        configuracionOauthId: "oauth-1",
+        codigo: "codigo",
+        verificador: "verificador",
+        ip: "127.0.0.1",
+        agenteUsuario: "prueba",
+      }),
+    ).rejects.toBeInstanceOf(ErrorOAuthQlik);
+
+    expect(marcados).toEqual(["oauth-1"]);
   });
 
   it("inicia OAuth resolviendo el tenant a partir del correo del usuario", async () => {

@@ -6,7 +6,7 @@ import {
 } from "../../../nucleo/http/respuestas.js";
 import type { Registrador } from "../../../plataforma/observabilidad/registrador.js";
 import type { ServicioAutenticacionQlik } from "../aplicacion/servicio-autenticacion.js";
-import { ErrorOAuthQlik } from "../infraestructura/cliente-oauth-qlik.js";
+import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 
 const COOKIE_SESION = "sesion_usuario";
 const COOKIE_ESTADO = "oauth_estado";
@@ -318,7 +318,20 @@ function obtenerCodigoErrorOAuth(error: unknown): string {
       ? "oauth_client_invalid"
       : "oauth_token_error";
   }
-  return error.estadoHttp === 401 || error.estadoHttp === 403
-    ? "oauth_identity_scope_error"
-    : "oauth_identity_error";
+  if (error.codigo === "timeout" || error.codigo === "red") {
+    return "oauth_provider_unavailable";
+  }
+  if (error.estadoHttp === 401 || error.estadoHttp === 403) {
+    return "oauth_identity_scope_error";
+  }
+  if (error.estadoHttp === 404) return "oauth_identity_not_found";
+  if (
+    error.estadoHttp === 429 ||
+    error.estadoHttp >= 500 ||
+    error.codigo === "respuesta_invalida" ||
+    error.codigo === "identidad_incompleta"
+  ) {
+    return "oauth_provider_unavailable";
+  }
+  return "oauth_identity_error";
 }
