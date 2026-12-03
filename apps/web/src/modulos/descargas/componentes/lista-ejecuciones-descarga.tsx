@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/compartido/componentes/ui/table";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import {
   formatearCantidadGrande,

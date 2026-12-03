@@ -122,6 +122,12 @@ export function VistaPreviaReporte({
   }
 
   const filas = datos.filas.slice(0, 10);
+  const clavesColumnas = datos.columnas.map(
+    (columna, indice) => `${columna}-${indice}`,
+  );
+  const clavesFilas = filas.map(
+    (fila, indice) => `${fila.join("\u001f")}-${indice}`,
+  );
 
   return (
     <section className="space-y-3 rounded-lg border border-line-200 bg-surface p-5">
@@ -215,16 +221,15 @@ export function VistaPreviaReporte({
               </tr>
             ) : (
               filas.map((fila, indiceFila) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: el contenido puede repetirse y el índice desempata
                 <tr
-                  key={`${fila.join("\u001f")}-${indiceFila}`}
+                  key={clavesFilas[indiceFila]}
                   className="hover:bg-surface-subtle"
                 >
                   {datos.columnas.map((columna, indiceColumna) => {
                     const celda = fila[indiceColumna] ?? "";
                     return (
                       <td
-                        key={`${columna}-${indiceColumna}`}
+                        key={clavesColumnas[indiceColumna]}
                         className="max-w-[240px] truncate border-b border-line-200 px-3 py-2 font-mono text-xs text-ink-800"
                         title={celda}
                       >

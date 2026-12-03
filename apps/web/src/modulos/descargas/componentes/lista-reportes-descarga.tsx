@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/compartido/componentes/ui/table";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { FileText } from "lucide-react";
 import type { ReporteDescarga } from "../modelo-presentacion";
 import {
@@ -51,14 +52,16 @@ export function ListaReportesDescarga({
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-control)] bg-app text-brand-700">
                     <FileText className="h-4 w-4" aria-hidden="true" />
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onAbrir(reporte)}
-                    className="min-w-0 truncate text-left font-semibold text-ink-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                    title={reporte.nombre}
-                  >
-                    {reporte.nombre}
-                  </button>
+                  <Tooltip contenido={`Ver ejecuciones de ${reporte.nombre}`}>
+                    <button
+                      type="button"
+                      onClick={() => onAbrir(reporte)}
+                      className="min-w-0 truncate text-left font-semibold text-ink-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      title={reporte.nombre}
+                    >
+                      {reporte.nombre}
+                    </button>
+                  </Tooltip>
                 </div>
               </TableCell>
               <TableCell>
@@ -91,13 +94,15 @@ export function ListaReportesDescarga({
                 </div>
               </TableCell>
               <TableCell className="text-right">
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={() => onAbrir(reporte)}
-                >
-                  Ver ejecuciones
-                </Button>
+                <Tooltip contenido="Consulta el historial de ejecuciones y sus archivos.">
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => onAbrir(reporte)}
+                  >
+                    Ver ejecuciones
+                  </Button>
+                </Tooltip>
               </TableCell>
             </TableRow>
           );
