@@ -3,14 +3,17 @@ import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
+import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
+import { obtenerSesion } from "@/modulos/autenticacion/api";
 import {
   listarDescargas,
   listarDescargasAdministracion,
 } from "@/modulos/descargas/api";
+import { enlaceDescargasReporte } from "@/modulos/descargas/enlaces";
 import { PestanaMetadataFlujo } from "@/modulos/flujos/componentes/detalle/pestana-metadata-flujo";
 import {
   cancelarEjecucionReporte,
@@ -25,6 +28,7 @@ import { ResumenAuditableReporte } from "@/modulos/reportes/componentes/detalle/
 import { VistaPreviaReporte } from "@/modulos/reportes/componentes/detalle/vista-previa-reporte";
 import { DialogoCancelarEjecucion } from "@/modulos/reportes/componentes/dialogo-cancelar-ejecucion";
 import { EstadoPreflight } from "@/modulos/reportes/componentes/estado-preflight";
+import { ModalCompartirReporte } from "@/modulos/reportes/componentes/modal-compartir-reporte";
 import { ModalConfirmarEjecucion } from "@/modulos/reportes/componentes/modal-confirmar-ejecucion";
 import { PanelEstadoEjecucion } from "@/modulos/reportes/componentes/panel-estado-ejecucion";
 import { useEjecutarReporte } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
@@ -54,6 +58,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   const navegar = useNavigate();
   const [pestana, setPestana] = useState<Pestana>(leerHashPestana);
   const [mostrarPreview, setMostrarPreview] = useState(false);
+  const [mostrarAcceso, setMostrarAcceso] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
   const [mostrarConfirmacionCancelacion, setMostrarConfirmacionCancelacion] =
     useState(false);
@@ -68,6 +73,11 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
 
+  const sesion = useQuery({
+    queryKey: ["sesion"],
+    queryFn: obtenerSesion,
+    retry: false,
+  });
   const reporte = useQuery({
     queryKey: ["reporte", tenantActivo?.id, id],
     queryFn: () => obtenerReporte(id),
@@ -155,6 +165,16 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   }
 
   const dataflow = reporte.data;
+  const puedeGestionarAcceso =
+    dataflow.esPropietario === true || (esAdmin && !modoUsuarioFinal);
+  const contextoAcceso: ContextoGestionAcceso = {
+    tenantId: tenantActivo?.id,
+    organizacionId: tenantActivo?.organizacionId,
+    usuarioId: sesion.data?.usuario?.id,
+    modoUsuarioFinal,
+    tenantNombre: tenantActivo?.nombre,
+    tenantHost: tenantActivo?.host,
+  };
   const ejecucionesActuales = ejecuciones.data ?? [];
   const ejecucionActiva = ejecucionesActuales.find(
     (item) =>
@@ -204,6 +224,15 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         description={`Espacio: ${dataflow.espacioNombre ?? "Personal"}${procesando ? " · ⟳ Reporte en procesamiento" : ejecucionesActuales[0] ? ` · Última ejecución: ${formatearFechaCorta(ejecucionesActuales[0].creadoEn)} · ${ejecucionesActuales[0].estado === "completada" ? "Completada" : ejecucionesActuales[0].estado}` : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            {puedeGestionarAcceso && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMostrarAcceso(true)}
+              >
+                <Icon name="users" size="sm" /> Gestionar acceso
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -215,12 +244,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
             <Button
               variant="outline"
               size="sm"
-              onClick={() =>
-                void navegar({
-                  to: "/descargas",
-                  search: { carpeta: dataflow.carpetaDescargas },
-                })
-              }
+              onClick={() => void navegar(enlaceDescargasReporte(id))}
             >
               <Icon name="download" size="sm" /> Ver descargas
             </Button>
@@ -246,6 +270,20 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           </div>
         }
       />
+
+      {mostrarAcceso && (
+        <ModalCompartirReporte
+          key={`${dataflow.id}:${tenantActivo?.id}`}
+          reporte={dataflow}
+          contexto={contextoAcceso}
+          onCerrar={() => setMostrarAcceso(false)}
+          onGuardado={(aviso) => {
+            setMostrarAcceso(false);
+            if (aviso) mostrarError(aviso);
+            else mostrarExito("Permisos actualizados correctamente");
+          }}
+        />
+      )}
 
       <div
         role="tablist"

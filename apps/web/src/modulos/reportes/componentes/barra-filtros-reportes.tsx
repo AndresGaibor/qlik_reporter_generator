@@ -1,5 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
+import { Input } from "@/compartido/componentes/ui/input";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { SelectBuscable } from "@/compartido/componentes/ui/select-buscable";
 import type { FormEvent } from "react";
@@ -98,13 +99,13 @@ export function BarraFiltrosReportes({
                 size="sm"
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"
               />
-              <input
+              <Input
                 id="buscar-automatizaciones"
                 type="search"
                 value={busquedaTemp}
                 onChange={(evento) => setBusquedaTemp(evento.target.value)}
                 placeholder="Buscar por nombre…"
-                className="h-11 w-full rounded-md border border-line-200 bg-surface pl-10 pr-10 text-sm text-ink-900 shadow-card outline-none transition placeholder:text-ink-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+                className="pl-10 pr-10 shadow-card"
               />
               {busquedaTemp && (
                 <button

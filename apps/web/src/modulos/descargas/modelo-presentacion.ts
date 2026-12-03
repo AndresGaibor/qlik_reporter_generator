@@ -1,11 +1,34 @@
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { presentarEjecucion } from "./presentacion-ejecucion";
 
+export type OrigenDescarga = "propia" | "compartida" | "sin_propietario";
+
 export interface ReporteDescarga {
   flujoIdQlik: string;
   nombre: string;
   ejecuciones: ResumenDescargaEjecucion[];
   ultimaEjecucion: ResumenDescargaEjecucion;
+  propietarios: string[];
+}
+
+export function clasificarEjecucion(
+  ejecucion: ResumenDescargaEjecucion,
+  usuarioId: string | null | undefined,
+): OrigenDescarga {
+  const propietarioId = ejecucion.creadoPorUsuarioId;
+  if (!propietarioId) return "sin_propietario";
+  if (usuarioId && propietarioId === usuarioId) return "propia";
+  return "compartida";
+}
+
+export function filtrarPorOrigen(
+  ejecuciones: ResumenDescargaEjecucion[],
+  usuarioId: string | null | undefined,
+  origen: OrigenDescarga,
+) {
+  return ejecuciones.filter(
+    (ejecucion) => clasificarEjecucion(ejecucion, usuarioId) === origen,
+  );
 }
 
 export function agruparEjecucionesPorReporte(
@@ -23,11 +46,19 @@ export function agruparEjecucionesPorReporte(
       const ordenadas = [...items].sort(
         (a, b) => Date.parse(b.creadoEn) - Date.parse(a.creadoEn),
       );
+      const propietarios = [
+        ...new Set(
+          ordenadas
+            .map((item) => item.propietarioCorreo?.trim())
+            .filter((correo): correo is string => Boolean(correo)),
+        ),
+      ];
       return {
         flujoIdQlik,
         nombre: ordenadas[0]?.reporteNombre || "Reporte sin nombre",
         ejecuciones: ordenadas,
         ultimaEjecucion: ordenadas[0],
+        propietarios,
       };
     })
     .sort(

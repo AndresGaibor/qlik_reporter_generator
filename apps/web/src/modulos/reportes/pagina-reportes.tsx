@@ -2,23 +2,20 @@ import { useContextoVista } from "@/app/contexto-vista";
 import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
-import { ModalCompartir } from "@/compartido/componentes/ui/modal-compartir";
+import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { useBusqueda } from "@/compartido/hooks/use-busqueda";
 import { useFiltroEspacioConPersistencia } from "@/compartido/hooks/use-filtro-espacio-con-persistencia";
 import { usePaginacion } from "@/compartido/hooks/use-paginacion";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
-import {
-  guardarCompartidoReporte,
-  listarUsuariosCompartiblesReporte,
-  obtenerCompartidoReporte,
-  obtenerReportes,
-} from "@/modulos/reportes/api";
+import { obtenerSesion } from "@/modulos/autenticacion/api";
+import { obtenerReportes } from "@/modulos/reportes/api";
 import type { ResumenReporte } from "@qlik/contratos";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { BarraFiltrosReportes } from "./componentes/barra-filtros-reportes";
 import { ListaReportes } from "./componentes/lista-reportes";
+import { ModalCompartirReporte } from "./componentes/modal-compartir-reporte";
 import { ModalConfirmarEjecucion } from "./componentes/modal-confirmar-ejecucion";
 import { ModalCrearReporteDesdePlantilla } from "./componentes/modal-crear-reporte-desde-plantilla";
 import { PaginacionLista } from "./componentes/paginacion-lista";
@@ -39,6 +36,11 @@ export function PaginaReportes() {
     useState<ResumenReporte | null>(null);
   const [reporteCompartiendo, setReporteCompartiendo] =
     useState<ResumenReporte | null>(null);
+  const sesion = useQuery({
+    queryKey: ["sesion"],
+    queryFn: obtenerSesion,
+    retry: false,
+  });
   const consulta = useQuery({
     queryKey: ["reportes", tenantActivo?.id, modoUsuarioFinal],
     queryFn: () => obtenerReportes(undefined, undefined, modoUsuarioFinal),
@@ -64,6 +66,16 @@ export function PaginaReportes() {
       ).values(),
     );
   }, [consulta.data]);
+  const contextoAcceso: ContextoGestionAcceso = {
+    tenantId: tenantActivo?.id,
+    organizacionId: tenantActivo?.organizacionId,
+    usuarioId: sesion.data?.usuario?.id,
+    modoUsuarioFinal,
+    tenantNombre: tenantActivo?.nombre,
+    tenantHost: tenantActivo?.host,
+  };
+  const puedeGestionarAcceso = (reporte: ResumenReporte) =>
+    reporte.esPropietario === true || (esAdmin && !modoUsuarioFinal);
   const paginacion = usePaginacion(filtrados);
   const ejecucion = useEjecutarReporte({
     reporteId: reporteAConfirmar?.id ?? null,
@@ -101,6 +113,7 @@ export function PaginaReportes() {
           }
           onEjecutar={setReporteAConfirmar}
           onCompartir={setReporteCompartiendo}
+          puedeCompartir={puedeGestionarAcceso}
           hayFiltros={Boolean(busquedaActiva || espacioId)}
           onCrearReporte={() => setModalAbierto(true)}
           onLimpiarFiltros={() => {
@@ -152,74 +165,19 @@ export function PaginaReportes() {
           onVolverALaConfirmacion={ejecucion.volverALaConfirmacion}
         />
         {reporteCompartiendo && (
-          <CompartirReporte
+          <ModalCompartirReporte
+            key={`${reporteCompartiendo.id}:${tenantActivo?.id}`}
             reporte={reporteCompartiendo}
+            contexto={contextoAcceso}
             onCerrar={() => setReporteCompartiendo(null)}
-            onGuardado={() => {
+            onGuardado={(aviso) => {
               setReporteCompartiendo(null);
-              mostrarExito("Acceso al reporte actualizado");
-              void queryClient.invalidateQueries({ queryKey: ["reportes"] });
+              if (aviso) mostrarError(aviso);
+              else mostrarExito("Permisos actualizados correctamente");
             }}
-            onError={mostrarError}
           />
         )}
       </div>
     </PageLayout>
-  );
-}
-
-function CompartirReporte({
-  reporte,
-  onCerrar,
-  onGuardado,
-  onError,
-}: {
-  reporte: ResumenReporte;
-  onCerrar: () => void;
-  onGuardado: () => void;
-  onError: (mensaje: string) => void;
-}) {
-  const usuarios = useQuery({
-    queryKey: ["usuarios-compartibles-reportes"],
-    queryFn: listarUsuariosCompartiblesReporte,
-  });
-  const compartido = useQuery({
-    queryKey: ["reporte-compartido", reporte.id],
-    queryFn: () => obtenerCompartidoReporte(reporte.id),
-  });
-  const [seleccionados, setSeleccionados] = useState<string[] | null>(null);
-  const [todos, setTodos] = useState<boolean | null>(null);
-  const [guardando, setGuardando] = useState(false);
-  const seleccionActual = seleccionados ?? compartido.data?.usuarios ?? [];
-  const todosActual = todos ?? compartido.data?.todaOrganizacion ?? false;
-
-  async function guardar() {
-    setGuardando(true);
-    try {
-      await guardarCompartidoReporte(reporte.id, {
-        todaOrganizacion: todosActual,
-        usuarios: todosActual ? [] : seleccionActual,
-      });
-      onGuardado();
-    } catch (error) {
-      onError(error instanceof Error ? error.message : "No se pudo compartir");
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  return (
-    <ModalCompartir
-      titulo={`Compartir ${reporte.nombre}`}
-      usuarios={usuarios.data ?? []}
-      todaOrganizacion={todosActual}
-      seleccionados={seleccionActual}
-      cargando={usuarios.isLoading || compartido.isLoading}
-      guardando={guardando}
-      onTodaOrganizacion={setTodos}
-      onSeleccionados={setSeleccionados}
-      onCerrar={onCerrar}
-      onGuardar={() => void guardar()}
-    />
   );
 }

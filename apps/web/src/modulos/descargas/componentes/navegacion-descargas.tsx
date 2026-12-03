@@ -1,0 +1,70 @@
+import { useRef } from "react";
+import type { VistaDescargas } from "../hooks/use-navegacion-descargas";
+
+const PESTANAS: ReadonlyArray<{ id: VistaDescargas; etiqueta: string }> = [
+  { id: "reportes", etiqueta: "Mis reportes" },
+  { id: "compartidos", etiqueta: "Compartidos conmigo" },
+  { id: "explorador", etiqueta: "Explorador de archivos" },
+];
+
+export function NavegacionDescargas({
+  vista,
+  onCambiar,
+}: {
+  vista: VistaDescargas;
+  onCambiar: (vista: VistaDescargas) => void;
+}) {
+  const referencias = useRef<Array<HTMLButtonElement | null>>([]);
+  return (
+    <div
+      role="tablist"
+      aria-label="Secciones de descargas"
+      className="flex w-fit gap-1 border-b border-line-200"
+    >
+      {PESTANAS.map((pestana, indice) => {
+        const activa = pestana.id === vista;
+        return (
+          <button
+            key={pestana.id}
+            ref={(elemento) => {
+              referencias.current[indice] = elemento;
+            }}
+            id={`tab-descargas-${pestana.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activa}
+            aria-controls={`panel-descargas-${pestana.id}`}
+            tabIndex={activa ? 0 : -1}
+            onClick={() => onCambiar(pestana.id)}
+            onKeyDown={(evento) => {
+              if (
+                !["ArrowRight", "ArrowLeft", "Home", "End"].includes(evento.key)
+              ) {
+                return;
+              }
+              evento.preventDefault();
+              const siguiente =
+                evento.key === "Home"
+                  ? 0
+                  : evento.key === "End"
+                    ? PESTANAS.length - 1
+                    : (indice +
+                        (evento.key === "ArrowRight" ? 1 : -1) +
+                        PESTANAS.length) %
+                      PESTANAS.length;
+              onCambiar(PESTANAS[siguiente].id);
+              referencias.current[siguiente]?.focus();
+            }}
+            className={`border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+              activa
+                ? "border-brand-600 text-ink-900"
+                : "border-transparent text-ink-500 hover:text-ink-800"
+            }`}
+          >
+            {pestana.etiqueta}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

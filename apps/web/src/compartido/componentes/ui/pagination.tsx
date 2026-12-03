@@ -10,17 +10,23 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Props) {
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center gap-3">
+    <nav
+      aria-label="Paginación"
+      className="flex items-center justify-end gap-3"
+    >
       <Button
         variant="outline"
         size="sm"
         disabled={currentPage === 1}
         onClick={() => onPageChange(currentPage - 1)}
-        className="text-xs"
+        aria-label="Página anterior"
       >
         Anterior
       </Button>
-      <span className="font-semibold text-gray-800 text-xs">
+      <span
+        aria-live="polite"
+        className="text-secondary font-medium text-ink-700 tabular-nums"
+      >
         Página {currentPage} de {totalPages}
       </span>
       <Button
@@ -28,10 +34,10 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Props) {
         size="sm"
         disabled={currentPage === totalPages}
         onClick={() => onPageChange(currentPage + 1)}
-        className="text-xs"
+        aria-label="Página siguiente"
       >
         Siguiente
       </Button>
-    </div>
+    </nav>
   );
 }

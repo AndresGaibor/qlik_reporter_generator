@@ -10,7 +10,7 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
     <header className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-line-200 pb-5 sm:flex-row sm:gap-6">
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-900">
+        <h1 className="font-display text-page-title font-semibold tracking-tight text-ink-900">
           {title}
         </h1>
         {description && (

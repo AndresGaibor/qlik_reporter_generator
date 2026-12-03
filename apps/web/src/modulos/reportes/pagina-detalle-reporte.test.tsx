@@ -394,7 +394,7 @@ test("al cambiar de pestaña actualiza el hash de la URL", async () => {
   window.location.hash = "";
 });
 
-test("ofrece ver descargas y navega a la carpeta canónica del reporte", async () => {
+test("ofrece ver descargas y navega al historial del reporte", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -420,6 +420,6 @@ test("ofrece ver descargas y navega a la carpeta canónica del reporte", async (
   );
   expect(navegacion.navegar).toHaveBeenCalledWith({
     to: "/descargas",
-    search: { carpeta: "ventas/" },
+    search: { vista: "reportes", reporte: "df-1" },
   });
 });

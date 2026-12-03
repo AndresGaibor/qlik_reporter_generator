@@ -1,105 +1,150 @@
+import { useContextoVista } from "@/app/contexto-vista";
 import { Button } from "@/compartido/componentes/ui/button";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
+import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
+import { obtenerSesion } from "@/modulos/autenticacion/api";
 import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { listarDescargasAdministracion } from "./api";
+import {
+  EstadoAcceso,
+  EstadoCargando,
+  EstadoError,
+} from "./componentes/estado-descarga";
+import { enlaceEjecucionDescarga } from "./enlaces";
+import type { ReporteDescarga } from "./modelo-presentacion";
 import { agruparEjecucionesPorReporte } from "./modelo-presentacion";
-import { formatearFechaISO } from "./presentacion-ejecucion";
+import {
+  formatearFechaISO,
+  presentarEstadoEjecucionDescarga,
+} from "./presentacion-ejecucion";
 
 export function PaginaAdministracionDescargas() {
-  const consulta = useQuery({
-    queryKey: ["descargas", "administracion"],
-    queryFn: listarDescargasAdministracion,
+  const { esAdmin, modoUsuarioFinal } = useContextoVista();
+  const { tenant } = useTenantActivo();
+  const navegar = useNavigate();
+  const sesion = useQuery({
+    queryKey: ["sesion"],
+    queryFn: obtenerSesion,
     retry: false,
   });
-  const usuarios = new Map<
-    string,
-    {
-      correo: string;
-      ejecuciones: ReturnType<typeof agruparEjecucionesPorReporte>;
-    }
-  >();
-  for (const ejecucion of consulta.data ?? []) {
-    const correo =
-      ejecucion.propietarioCorreo?.trim() || "Usuario sin identificar";
-    const previo = usuarios.get(correo);
-    const lista = [
-      ...(previo?.ejecuciones.flatMap((reporte) => reporte.ejecuciones) ?? []),
-      ejecucion,
-    ];
-    usuarios.set(correo, {
-      correo,
-      ejecuciones: agruparEjecucionesPorReporte(lista),
-    });
+  const puedeAdministrar = esAdmin && !modoUsuarioFinal;
+  const consulta = useQuery({
+    queryKey: [
+      "descargas",
+      "administracion",
+      tenant?.id,
+      sesion.data?.usuario?.id,
+    ],
+    queryFn: listarDescargasAdministracion,
+    enabled: puedeAdministrar && Boolean(tenant?.id),
+    retry: false,
+  });
+
+  if (!puedeAdministrar) {
+    return (
+      <PageLayout>
+        <PageHeader title="Administración de descargas" />
+        <EstadoAcceso
+          mensaje="No tienes permisos administrativos para consultar este almacenamiento."
+          onVolver={() => {
+            void navegar({ to: "/descargas" });
+          }}
+        />
+      </PageLayout>
+    );
   }
+
+  const porPropietario = new Map<string, ReporteDescarga[]>();
+  for (const ejecucion of consulta.data ?? []) {
+    const propietario =
+      ejecucion.propietarioCorreo?.trim() || "Usuario sin identificar";
+    const previas =
+      porPropietario
+        .get(propietario)
+        ?.flatMap((reporte) => reporte.ejecuciones) ?? [];
+    porPropietario.set(
+      propietario,
+      agruparEjecucionesPorReporte([...previas, ejecucion]),
+    );
+  }
+
   return (
     <PageLayout>
       <PageHeader
         title="Administración de descargas"
         description="Consulta los resultados generados por otros usuarios y revisa incidencias de almacenamiento."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/descargas">Volver a Descargas</Link>
+          </Button>
+        }
       />
-      <div className="mb-5">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            window.location.href = "/descargas";
-          }}
-        >
-          Volver a mis descargas
-        </Button>
-      </div>
       {consulta.isLoading && (
-        <output aria-live="polite">Cargando resultados…</output>
+        <EstadoCargando mensaje="Cargando resultados administrativos…" />
       )}
       {consulta.isError && (
-        <div
-          role="alert"
-          className="rounded-lg bg-danger-50 p-4 text-danger-700"
-        >
-          No pudimos consultar los resultados administrativos.
-        </div>
+        <EstadoError
+          mensaje={
+            consulta.error instanceof Error
+              ? consulta.error.message
+              : "No se pudieron consultar los resultados administrativos."
+          }
+          onReintentar={() => void consulta.refetch()}
+        />
       )}
       {!consulta.isLoading && !consulta.isError && (
-        <section>
-          <h2 className="font-display text-xl font-semibold text-ink-900">
+        <section className="space-y-4">
+          <h2 className="text-xl font-semibold text-ink-900">
             Resultados por usuario
           </h2>
-          <p className="mt-1 text-sm text-ink-500">
-            Los resultados están agrupados para no mezclar el contenido de cada
-            cuenta.
-          </p>
-          <div className="mt-4 grid gap-3">
-            {[...usuarios.values()].map((usuario) => {
-              const ejecuciones = usuario.ejecuciones.flatMap(
-                (reporte) => reporte.ejecuciones,
-              );
-              const ultima = ejecuciones.sort(
-                (a, b) => Date.parse(b.creadoEn) - Date.parse(a.creadoEn),
-              )[0];
-              return (
-                <article
-                  key={usuario.correo}
-                  className="rounded-xl border border-line-200 bg-surface p-5 shadow-card"
-                >
-                  <h3 className="font-semibold text-ink-900">
-                    {usuario.correo}
-                  </h3>
-                  <p className="mt-1 text-sm text-ink-500">
-                    {usuario.ejecuciones.length} reportes · {ejecuciones.length}{" "}
-                    ejecuciones
-                  </p>
-                  {ultima && (
-                    <p className="mt-1 text-xs text-ink-400">
-                      Última actividad: {formatearFechaISO(ultima.creadoEn)}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-          {usuarios.size === 0 && (
-            <p className="mt-4 rounded-xl border border-dashed border-line-300 p-8 text-center text-sm text-ink-500">
+          {[...porPropietario.entries()].map(([propietario, reportes]) => {
+            const ejecuciones = reportes.flatMap(
+              (reporte) => reporte.ejecuciones,
+            );
+            return (
+              <article
+                key={propietario}
+                className="rounded-lg border border-line-200 bg-surface p-5"
+              >
+                <h3 className="font-semibold text-ink-900">{propietario}</h3>
+                <p className="mt-1 text-sm text-ink-500">
+                  {reportes.length} reportes · {ejecuciones.length} ejecuciones
+                </p>
+                <div className="mt-4 divide-y divide-line-200">
+                  {ejecuciones.map((ejecucion) => {
+                    const estado = presentarEstadoEjecucionDescarga(
+                      ejecucion.estado,
+                    );
+                    return (
+                      <div
+                        key={ejecucion.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-ink-800">
+                            {ejecucion.reporteNombre}
+                          </p>
+                          <p className="mt-0.5 text-[13px] text-ink-500">
+                            {formatearFechaISO(ejecucion.creadoEn)} ·{" "}
+                            {estado.etiqueta}
+                          </p>
+                        </div>
+                        <Button asChild variant="outline" size="sm">
+                          <Link {...enlaceEjecucionDescarga(ejecucion.id)}>
+                            Ver archivos
+                          </Link>
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+          {porPropietario.size === 0 && (
+            <p className="rounded-lg border border-dashed border-line-300 p-8 text-center text-sm text-ink-500">
               No hay resultados de otros usuarios.
             </p>
           )}

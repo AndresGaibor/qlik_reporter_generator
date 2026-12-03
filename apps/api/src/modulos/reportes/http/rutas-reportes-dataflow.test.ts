@@ -1161,3 +1161,73 @@ describe("GET /reportes/:flujoId/preview", () => {
     expect(datos.advertencias).toBeDefined();
   });
 });
+
+describe("PUT /api/reportes/:flujoId/compartido", () => {
+  it("guarda los permisos del reporte sin tocar los de descargas", async () => {
+    const destinatarioId = "22222222-2222-4222-8222-222222222222";
+    const guardarCompartidoReporte = vi.fn(async () => undefined);
+    const guardarCompartidoDescarga = vi.fn(async () => undefined);
+    const app = appCon(
+      { listarFlujos: vi.fn(async () => [{ id: "df-1", name: "Ventas" }]) },
+      {
+        repositorioReportes: {
+          listarEjecuciones: vi.fn(async () => []),
+          listarUltimasEjecucionesPorFlujo: vi.fn(async () => []),
+          guardarCompartidoReporte,
+          guardarCompartidoDescarga,
+        } as never,
+        resolverUsuariosOrganizacion: async () => [
+          { id: destinatarioId, nombre: "Destino", correo: null },
+        ],
+      },
+    );
+
+    const respuesta = await app.request("/api/reportes/df-1/compartido", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        todaOrganizacion: false,
+        usuarios: [destinatarioId],
+      }),
+    });
+
+    expect(respuesta.status).toBe(200);
+    expect(guardarCompartidoReporte).toHaveBeenCalledWith(
+      expect.objectContaining({
+        flujoIdQlik: "df-1",
+        organizacionId: "org-1",
+        tenantQlikId: "tenant-1",
+        todaOrganizacion: false,
+        usuarios: [destinatarioId],
+      }),
+    );
+    expect(guardarCompartidoDescarga).not.toHaveBeenCalled();
+  });
+
+  it("rechaza destinatarios de otra organización", async () => {
+    const guardarCompartidoReporte = vi.fn(async () => undefined);
+    const app = appCon(
+      { listarFlujos: vi.fn(async () => [{ id: "df-1", name: "Ventas" }]) },
+      {
+        repositorioReportes: {
+          listarEjecuciones: vi.fn(async () => []),
+          listarUltimasEjecucionesPorFlujo: vi.fn(async () => []),
+          guardarCompartidoReporte,
+        } as never,
+        resolverUsuariosOrganizacion: async () => [],
+      },
+    );
+
+    const respuesta = await app.request("/api/reportes/df-1/compartido", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        todaOrganizacion: false,
+        usuarios: ["22222222-2222-4222-8222-222222222222"],
+      }),
+    });
+
+    expect(respuesta.status).toBe(422);
+    expect(guardarCompartidoReporte).not.toHaveBeenCalled();
+  });
+});

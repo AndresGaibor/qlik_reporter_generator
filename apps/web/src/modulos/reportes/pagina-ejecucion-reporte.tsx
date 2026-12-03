@@ -4,6 +4,7 @@ import { useNotificaciones } from "@/compartido/componentes/feedback/notificacio
 import { Button } from "@/compartido/componentes/ui/button";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
+import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import {
@@ -189,11 +190,7 @@ export function PaginaEjecucionReporte({
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <span
-          className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${clasesEstado(estado.tono)}`}
-        >
-          {estado.etiqueta}
-        </span>
+        <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
         <span className="font-mono text-xs text-ink-500">
           Ejecución {ejecucionValida.id}
         </span>
@@ -272,10 +269,3 @@ export function PaginaEjecucionReporte({
   );
 }
 
-function clasesEstado(tono: string): string {
-  if (tono === "exito")
-    return "border-emerald-200 bg-emerald-50 text-emerald-700";
-  if (tono === "error") return "border-red-200 bg-red-50 text-red-700";
-  if (tono === "progreso") return "border-brand-200 bg-brand-50 text-brand-800";
-  return "border-line-200 bg-app text-ink-700";
-}

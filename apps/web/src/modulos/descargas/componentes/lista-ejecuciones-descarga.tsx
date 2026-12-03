@@ -1,95 +1,159 @@
-import { Button } from "@/compartido/componentes/ui/button";
-import { Icon } from "@/compartido/componentes/ui/icon";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
-import { presentarEjecucionDescarga } from "../modelo-presentacion";
-import { formatearFechaISO, formatearTamano } from "../presentacion-ejecucion";
-
-function etiquetaEstado(ejecucion: ResumenDescargaEjecucion) {
-  const estado = presentarEjecucionDescarga(ejecucion);
-  const estilos =
-    estado.tipo === "completada"
-      ? "bg-success-50 text-success-700"
-      : estado.tipo === "error"
-        ? "bg-danger-50 text-danger-700"
-        : estado.tipo === "detenida"
-          ? "bg-warning-50 text-warning-700"
-          : "bg-brand-50 text-brand-700";
-  const texto =
-    estado.tipo === "completada"
-      ? "Disponible"
-      : estado.tipo === "error"
-        ? "No se pudo generar"
-        : estado.tipo === "detenida"
-          ? "Ejecución detenida"
-          : estado.tipo === "preparando"
-            ? "Preparando archivos"
-            : "Generando reporte";
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${estilos}`}
-    >
-      {estado.tipo === "completada" && <Icon name="check" size="sm" />}
-      {texto}
-    </span>
-  );
-}
+import { Button } from "@/compartido/componentes/ui/button";
+import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/compartido/componentes/ui/table";
+import {
+  formatearCantidadGrande,
+  formatearDuracion,
+  formatearDuracionMs,
+  formatearFechaISO,
+  formatearTamano,
+  formatearTamanoGrande,
+  presentarEstadoEjecucionDescarga,
+  presentarEstadoResultado,
+} from "../presentacion-ejecucion";
 
 export function ListaEjecucionesDescarga({
   ejecuciones,
-  onAbrir,
+  onVerArchivos,
+  onConsultar,
+  puedeConsultar,
+  onCompartir,
+  puedeCompartir,
 }: {
   ejecuciones: ResumenDescargaEjecucion[];
-  onAbrir: (ejecucion: ResumenDescargaEjecucion) => void;
+  onVerArchivos: (ejecucion: ResumenDescargaEjecucion) => void;
+  onConsultar?: (ejecucion: ResumenDescargaEjecucion) => void;
+  puedeConsultar?: (ejecucion: ResumenDescargaEjecucion) => boolean;
+  onCompartir?: (ejecucion: ResumenDescargaEjecucion) => void;
+  puedeCompartir?: (ejecucion: ResumenDescargaEjecucion) => boolean;
 }) {
   return (
-    <div className="grid gap-3">
-      {ejecuciones.map((ejecucion) => {
-        const tamano = ejecucion.archivos.reduce(
-          (suma, archivo) => suma + archivo.tamano,
-          0,
-        );
-        return (
-          <article
-            key={ejecucion.id}
-            className="rounded-xl border border-line-200 bg-surface p-4 shadow-card sm:p-5"
-          >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface-subtle text-ink-500">
-                  <Icon name="clock" size="md" />
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Fecha de ejecución</TableHead>
+          <TableHead>Estado</TableHead>
+          <TableHead className="text-right">Registros</TableHead>
+          <TableHead className="text-right">Archivos</TableHead>
+          <TableHead className="text-right">Tamaño</TableHead>
+          <TableHead className="text-right">Duración</TableHead>
+          <TableHead className="text-right">Acciones</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {ejecuciones.map((ejecucion) => {
+          const estado = presentarEstadoEjecucionDescarga(ejecucion.estado);
+          const resultado = presentarEstadoResultado(
+            ejecucion.resultado?.estado,
+          );
+          const filas =
+            ejecucion.filasExportadas ??
+            ejecucion.resultado?.filasExportadas ??
+            null;
+          const archivos =
+            ejecucion.resultado?.partesDescarga ??
+            (ejecucion.archivos.length > 0
+              ? ejecucion.archivos.length
+              : null);
+          const tamano =
+            formatearTamanoGrande(ejecucion.resultado?.tamanoBytes) ??
+            (ejecucion.archivos.length > 0
+              ? formatearTamano(
+                  ejecucion.archivos.reduce(
+                    (total, archivo) => total + archivo.tamano,
+                    0,
+                  ),
+                )
+              : null);
+          const duracion =
+            formatearDuracionMs(ejecucion.duracionTotalMs) ??
+            formatearDuracion(ejecucion.creadoEn, ejecucion.finalizadoEn);
+          const completada = ejecucion.estado === "completada";
+          const activa =
+            ejecucion.estado === "preparando" ||
+            ejecucion.estado === "iniciada" ||
+            ejecucion.estado === "cancelando";
+          return (
+            <TableRow key={ejecucion.id}>
+              <TableCell className="whitespace-nowrap">
+                <span className="block font-medium text-ink-800">
+                  {formatearFechaISO(ejecucion.creadoEn)}
+                </span>
+                {ejecucion.propietarioCorreo && (
+                  <span className="text-secondary block max-w-[220px] truncate text-ink-500">
+                    {ejecucion.propietarioCorreo}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+                  {resultado && (
+                    <span className="text-secondary text-ink-500">
+                      {resultado.etiqueta}
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <h3 className="font-semibold text-ink-900">
-                    {formatearFechaISO(ejecucion.creadoEn)}
-                  </h3>
-                  <p className="mt-1 text-sm text-ink-500">
-                    {ejecucion.estado === "completada"
-                      ? "Generado correctamente"
-                      : "Resultado de la ejecución"}
-                  </p>
-                  <p className="mt-1 text-xs text-ink-400">
-                    {ejecucion.archivos.length}{" "}
-                    {ejecucion.archivos.length === 1 ? "archivo" : "archivos"}
-                    {ejecucion.archivos.length
-                      ? ` · ${formatearTamano(tamano)}`
-                      : ""}
-                  </p>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {formatearCantidadGrande(filas) ?? "—"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {archivos ?? "—"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {tamano ?? "—"}
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
+                {duracion ?? "—"}
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onVerArchivos(ejecucion)}
+                  >
+                    {activa
+                      ? "Ver resultado"
+                      : completada
+                        ? "Ver archivos"
+                        : "Ver detalle"}
+                  </Button>
+                  {onConsultar &&
+                    (puedeConsultar?.(ejecucion) ?? true) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onConsultar(ejecucion)}
+                      >
+                        {activa ? "Ver progreso" : "Seguimiento"}
+                      </Button>
+                    )}
+                  {onCompartir &&
+                    (puedeCompartir?.(ejecucion) ?? false) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onCompartir(ejecucion)}
+                      >
+                        Compartir
+                      </Button>
+                    )}
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-                {etiquetaEstado(ejecucion)}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onAbrir(ejecucion)}
-                >
-                  Ver archivos <Icon name="chev" size="sm" />
-                </Button>
-              </div>
-            </div>
-          </article>
-        );
-      })}
-    </div>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

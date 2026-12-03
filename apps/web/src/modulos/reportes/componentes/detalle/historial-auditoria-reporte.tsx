@@ -1,9 +1,15 @@
 import { Icon } from "@/compartido/componentes/ui/icon";
+import {
+  enlaceEjecucionDescarga,
+  enlaceSeguimientoReporte,
+} from "@/modulos/descargas/enlaces";
+import { formatearCantidadGrande } from "@/modulos/descargas/presentacion-ejecucion";
 import type { DetalleEjecucionReporte } from "@qlik/contratos";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { presentarEstadoEjecucionReporte } from "../../utiles-ejecucion";
+import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { calcularDuracion } from "../../utiles-presentacion-reporte";
 
 function formatearTamanoBytes(valor: string | null | undefined): string {
@@ -129,7 +135,7 @@ export function HistorialAuditoriaReporte({
                           ? "archivo agrupado"
                           : "archivos agrupados"}
                         {filasDescarga != null
-                          ? ` · ${Number(filasDescarga).toLocaleString("es-EC")} registros`
+                          ? ` · ${formatearCantidadGrande(filasDescarga) ?? filasDescarga} registros`
                           : ""}
                       </p>
                     )}
@@ -137,37 +143,45 @@ export function HistorialAuditoriaReporte({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {id && (
-                    <button
-                      type="button"
-                      className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
-                      onClick={() =>
-                        void navegar({
-                          to: "/reportes/$id/ejecuciones/$ejecucionId",
-                          params: { id, ejecucionId: ejecucion.id },
-                        })
-                      }
-                    >
-                      Ver seguimiento
-                    </button>
-                  )}
                   {id &&
-                    ejecucion.estado === "completada" &&
-                    ejecucionesDescargables?.has(ejecucion.id) && (
+                    ["preparando", "iniciada", "cancelando"].includes(
+                      ejecucion.estado,
+                    ) && (
                       <button
                         type="button"
                         className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
                         onClick={() =>
-                          void navegar({
-                            to: "/descargas/ejecuciones/$ejecucionId",
-                            params: { ejecucionId: ejecucion.id },
-                          })
+                          void navegar(
+                            enlaceSeguimientoReporte(id, ejecucion.id),
+                          )
                         }
                       >
-                        Ver archivos
+                        Ver progreso
                       </button>
                     )}
                   {id &&
+                    !["preparando", "iniciada", "cancelando"].includes(
+                      ejecucion.estado,
+                    ) &&
+                    (ejecucionesDescargables?.has(ejecucion.id) ?? false) && (
+                      <button
+                        type="button"
+                        className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
+                        onClick={() =>
+                          void navegar(enlaceEjecucionDescarga(ejecucion.id))
+                        }
+                      >
+                        {ejecucion.estado === "completada"
+                          ? "Ver archivos"
+                          : ejecucion.estado === "error"
+                            ? "Ver detalle"
+                            : "Ver resultado"}
+                      </button>
+                    )}
+                  {id &&
+                    !["preparando", "iniciada", "cancelando"].includes(
+                      ejecucion.estado,
+                    ) &&
                     ejecucionesDescargables &&
                     !ejecucionesDescargables.has(ejecucion.id) &&
                     ejecucion.estado === "completada" && (
@@ -175,6 +189,11 @@ export function HistorialAuditoriaReporte({
                         Archivos no compartidos contigo
                       </span>
                     )}
+                  {ejecucion.resultado?.estado === "eliminado" && (
+                    <span className="px-1 py-1.5 text-sm text-ink-500">
+                      Archivos eliminados: ya no están disponibles
+                    </span>
+                  )}
                 </div>
 
                 {ejecucion.mensajeError ? (
@@ -377,21 +396,7 @@ function presentarMensajeError(ejecucion: DetalleEjecucionReporte): string {
 
 function EstadoAuditoria({ estado }: { estado: string }) {
   const presentado = presentarEstadoEjecucionReporte(estado);
-  const clases =
-    presentado.tono === "exito"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-      : presentado.tono === "error"
-        ? "border-red-200 bg-red-50 text-red-700"
-        : presentado.tono === "progreso"
-          ? "border-amber-200 bg-amber-50 text-amber-700"
-          : "border-line-200 bg-app text-ink-600";
-  return (
-    <span
-      className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${clases}`}
-    >
-      {presentado.etiqueta}
-    </span>
-  );
+  return <StatusBadge tono={presentado.tono} etiqueta={presentado.etiqueta} />;
 }
 
 function BloqueCodigo({
@@ -406,7 +411,7 @@ function BloqueCodigo({
       <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
         {titulo}
       </p>
-      <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-line-200 bg-surface p-3 text-[11px] leading-5 text-ink-700 shadow-sm">
+      <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-line-200 bg-surface p-3 text-xs leading-5 text-ink-700 shadow-sm">
         {contenido}
       </pre>
     </div>
@@ -439,7 +444,7 @@ function LineaTecnicaCopy({
       <button
         type="button"
         onClick={() => void navigator.clipboard.writeText(valor)}
-        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold text-ink-500 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-semibold text-ink-500 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         aria-label={`Copiar ${etiqueta}`}
       >
         <Icon name="copy" size="sm" />

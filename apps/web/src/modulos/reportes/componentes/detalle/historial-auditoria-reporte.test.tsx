@@ -99,14 +99,11 @@ test("Ver archivos abre el reporte y la ejecución seleccionada", () => {
   });
 });
 
-
 test("no ofrece Ver archivos cuando la ejecución no está compartida", () => {
   const vista = montar(false, ejecucionBase, "reporte-25", new Set());
   expect(vista.textContent).not.toContain("Ver archivos");
   expect(vista.textContent).toContain("Archivos no compartidos contigo");
 });
-
-
 
 test("muestra archivos agrupados y registros cuando la metadata está disponible", () => {
   const resumen = {
@@ -266,4 +263,43 @@ test("oculta métricas BigQuery cuando no hay metadata", () => {
   expect(texto).not.toContain("Copiar run");
   act(() => root.unmount());
   container.remove();
+});
+
+test("una ejecución activa ofrece ver su progreso exacto", () => {
+  navegar.mockClear();
+  const vista = montar(
+    false,
+    { ...ejecucionBase, id: "e-activa", estado: "iniciada" },
+    "reporte-25",
+    new Set(["e-activa"]),
+  );
+  const boton = [...vista.querySelectorAll("button")].find((item) =>
+    item.textContent?.includes("Ver progreso"),
+  );
+  expect(boton).toBeTruthy();
+  act(() => boton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(navegar).toHaveBeenCalledWith({
+    to: "/reportes/$id/ejecuciones/$ejecucionId",
+    params: { id: "reporte-25", ejecucionId: "e-activa" },
+  });
+});
+
+test("indica cuando los archivos de una ejecución fueron eliminados", () => {
+  const vista = montar(
+    false,
+    {
+      ...ejecucionBase,
+      id: "e-eliminada",
+      resultado: {
+        estado: "eliminado",
+        partesDescarga: null,
+        tamanoBytes: null,
+      },
+    },
+    "reporte-25",
+    new Set(["e-eliminada"]),
+  );
+  expect(vista.textContent).toContain(
+    "Archivos eliminados: ya no están disponibles",
+  );
 });

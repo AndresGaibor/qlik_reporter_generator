@@ -7,6 +7,7 @@ interface Props {
   idEjecutando: string | null;
   onEjecutar: (reporte: ResumenReporte) => void;
   onCompartir?: (reporte: ResumenReporte) => void;
+  puedeCompartir?: (reporte: ResumenReporte) => boolean;
   hayFiltros: boolean;
   onCrearReporte?: () => void;
   onLimpiarFiltros?: () => void;
@@ -17,6 +18,7 @@ export function ListaReportes({
   idEjecutando,
   onEjecutar,
   onCompartir,
+  puedeCompartir,
   hayFiltros,
   onCrearReporte,
   onLimpiarFiltros,
@@ -53,7 +55,7 @@ export function ListaReportes({
   }
   return (
     <div className="overflow-visible rounded-lg border border-line-200 bg-surface">
-      <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(150px,0.6fr)_minmax(160px,0.7fr)_210px_320px] gap-5 border-b border-line-200 bg-app/50 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-400 lg:grid">
+      <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(150px,0.6fr)_minmax(160px,0.7fr)_210px_320px] gap-5 border-b border-line-200 bg-app/50 px-5 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-400 lg:grid">
         <span>Reporte</span>
         <span>Espacio</span>
         <span>Creado por</span>
@@ -82,13 +84,13 @@ export function ListaReportes({
                     {reporte.nombre}
                   </a>
                   {reporte.compartidoConmigo && (
-                    <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+                    <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
                       Compartido contigo
                     </span>
                   )}
                   {!reporte.compartidoConmigo &&
                     reporte.compartidoTodaOrganizacion && (
-                      <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700">
+                      <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
                         Compartido con la organización
                       </span>
                     )}
@@ -114,14 +116,16 @@ export function ListaReportes({
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onCompartir?.(reporte)}
-                  className="gap-1.5 text-xs"
-                >
-                  Compartir
-                </Button>
+                {(puedeCompartir?.(reporte) ?? true) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onCompartir?.(reporte)}
+                    className="gap-1.5 text-xs"
+                  >
+                    Compartir
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"

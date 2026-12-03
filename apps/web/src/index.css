@@ -84,6 +84,38 @@
   --text-display: 28px;
   --text-display--line-height: 34px;
 
+  /* ESCALA SEMÁNTICA · roles estables para los módulos aprobados */
+  --text-page-title: 28px;
+  --text-page-title--line-height: 34px;
+  --text-section-title: 20px;
+  --text-section-title--line-height: 28px;
+  --text-card-title: 16px;
+  --text-card-title--line-height: 24px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-label: 14px;
+  --text-label--line-height: 20px;
+  --text-secondary: 13px;
+  --text-secondary--line-height: 20px;
+  --text-technical: 12px;
+  --text-technical--line-height: 18px;
+  --text-tertiary: 11px;
+  --text-tertiary--line-height: 16px;
+
+  /* DIMENSIONES SEMÁNTICAS */
+  --radius-control: 6px;
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-popover: 8px;
+  --control-h: 40px;
+  --control-h-sm: 32px;
+  --control-h-lg: 48px;
+  --card-pad: 20px;
+  --dialog-pad: 24px;
+  --section-gap: 24px;
+  --form-gap: 16px;
+  --control-gap: 8px;
+
   /* DENSIDAD */
   --topbar-h: 56px;
   --sidebar-w: 256px;

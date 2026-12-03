@@ -1,10 +1,13 @@
+import { cn } from "@/compartido/utiles/cn";
+import { Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactElement, ReactNode } from "react";
 import { cloneElement, forwardRef, isValidElement } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "default" | "outline" | "ghost" | "destructive";
-  size?: "default" | "sm" | "lg";
+  variant?: "default" | "outline" | "ghost" | "destructive" | "link";
+  size?: "default" | "sm" | "lg" | "icon";
   asChild?: boolean;
+  loading?: boolean;
   children: ReactNode;
 }
 
@@ -15,13 +18,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       size = "default",
       className = "",
       asChild = false,
+      loading = false,
+      disabled,
+      type = "button",
       children,
       ...props
     },
     ref,
   ) {
     const baseStyles =
-      "inline-flex items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50";
+      "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50";
 
     const variantStyles = {
       default:
@@ -30,29 +36,46 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         "border border-[var(--color-line-200)] bg-[var(--color-surface)] text-[var(--color-ink-900)] hover:bg-[var(--color-hover)] hover:border-[var(--color-line-300)]",
       ghost:
         "text-[var(--color-ink-700)] hover:bg-[var(--color-hover)] hover:text-[var(--color-ink-900)]",
-      destructive: "bg-[var(--color-danger-600)] text-white hover:opacity-90",
+      destructive:
+        "bg-[var(--color-danger-600)] text-white hover:bg-[var(--color-danger-700)]",
+      link: "text-[var(--color-brand-700)] underline-offset-4 hover:underline",
     };
 
     const sizeStyles = {
-      default: "h-10 px-4 py-2",
-      sm: "h-8 px-3 text-sm",
-      lg: "h-12 px-6",
+      default: "h-10 px-4 py-2 text-label",
+      sm: "h-8 px-3 py-1.5 text-label",
+      lg: "h-12 px-6 py-2.5 text-label",
+      icon: "h-10 w-10 p-0",
     };
 
-    const composedClassName = `${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`;
+    const composedClassName = cn(
+      baseStyles,
+      variantStyles[variant],
+      sizeStyles[size],
+      className,
+    );
 
-    // Si asChild es true, renderiza el hijo directamente con los estilos aplicados
-    // sin pasar asChild al DOM
+    const contenido = (
+      <>
+        {loading && (
+          <Loader2
+            className="h-4 w-4 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+        )}
+        {children}
+      </>
+    );
+
     if (asChild && isValidElement(children)) {
       const child = children as ReactElement<{
         className?: string;
         [key: string]: unknown;
       }>;
       return cloneElement(child, {
-        className: `${child.props.className || ""} ${composedClassName}`.trim(),
-        ...Object.fromEntries(
-          Object.entries(props).filter(([key]) => key !== "asChild"),
-        ),
+        className: cn(child.props.className, composedClassName),
+        ...props,
+        ...(loading ? { "aria-busy": true } : {}),
       });
     }
 
@@ -60,11 +83,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={composedClassName}
-        {...Object.fromEntries(
-          Object.entries(props).filter(([key]) => key !== "asChild"),
-        )}
+        type={type}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        {...props}
       >
-        {children}
+        {contenido}
       </button>
     );
   },

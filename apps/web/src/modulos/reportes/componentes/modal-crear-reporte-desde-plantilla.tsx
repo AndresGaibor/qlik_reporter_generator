@@ -1,5 +1,7 @@
 import { ErrorClienteApi } from "@/compartido/api/cliente";
 import { Button } from "@/compartido/componentes/ui/button";
+import { Input } from "@/compartido/componentes/ui/input";
+import { Label } from "@/compartido/componentes/ui/label";
 import { SelectBuscable } from "@/compartido/componentes/ui/select-buscable";
 import {
   construirUrlVerFlujoQlik,
@@ -518,12 +520,9 @@ export function ModalCrearReporteDesdePlantilla({
 
             <div>
               <div className="flex items-center justify-between gap-3">
-                <label
-                  htmlFor="nombre-reporte-dataflow"
-                  className="text-sm font-medium text-ink-800"
-                >
+                <Label htmlFor="nombre-reporte-dataflow">
                   Nombre del reporte
-                </label>
+                </Label>
                 <span
                   className={`text-xs ${
                     nombreLimpio.length > 255
@@ -534,7 +533,7 @@ export function ModalCrearReporteDesdePlantilla({
                   {nombre.length}/255
                 </span>
               </div>
-              <input
+              <Input
                 id="nombre-reporte-dataflow"
                 data-foco-inicial
                 value={nombre}
@@ -545,11 +544,11 @@ export function ModalCrearReporteDesdePlantilla({
                   setNombrePersonalizado(true);
                 }}
                 onBlur={() => setNombreTocado(true)}
-                aria-invalid={mostrarErrorNombre}
+                invalido={mostrarErrorNombre}
                 aria-describedby={`${ayudaNombreId}${
                   mostrarErrorNombre ? ` ${errorNombreId}` : ""
                 }`}
-                className="mt-1.5 h-10 w-full rounded-md border border-line-200 bg-surface px-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:opacity-60"
+                className="mt-1.5"
               />
               <p id={ayudaNombreId} className="sr-only">
                 Obligatorio, máximo 255 caracteres.

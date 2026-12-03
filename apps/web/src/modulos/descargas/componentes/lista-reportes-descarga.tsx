@@ -1,61 +1,112 @@
 import { Button } from "@/compartido/componentes/ui/button";
-import { Icon } from "@/compartido/componentes/ui/icon";
+import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/compartido/componentes/ui/table";
+import { FileText } from "lucide-react";
 import type { ReporteDescarga } from "../modelo-presentacion";
-import { formatearFechaISO, formatearTamano } from "../presentacion-ejecucion";
+import {
+  formatearFechaISO,
+  presentarEstadoEjecucionDescarga,
+  presentarEstadoResultado,
+} from "../presentacion-ejecucion";
 
 export function ListaReportesDescarga({
   reportes,
   onAbrir,
+  mostrarPropietario = false,
 }: {
   reportes: ReporteDescarga[];
   onAbrir: (reporte: ReporteDescarga) => void;
+  mostrarPropietario?: boolean;
 }) {
   return (
-    <div className="grid gap-3">
-      {reportes.map((reporte) => {
-        const ultima = reporte.ultimaEjecucion;
-        const tamano = ultima.archivos.reduce(
-          (suma, archivo) => suma + archivo.tamano,
-          0,
-        );
-        return (
-          <article
-            key={reporte.flujoIdQlik}
-            className="rounded-xl border border-line-200 bg-surface p-4 shadow-card sm:p-5"
-          >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
-                  <Icon name="file-text" size="md" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="truncate font-display text-base font-semibold text-ink-900">
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Reporte</TableHead>
+          <TableHead>Ejecuciones</TableHead>
+          {mostrarPropietario && <TableHead>Propietario</TableHead>}
+          <TableHead>Última actividad</TableHead>
+          <TableHead>Estado</TableHead>
+          <TableHead className="text-right">Acciones</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {reportes.map((reporte) => {
+          const ultima = reporte.ultimaEjecucion;
+          const estado = presentarEstadoEjecucionDescarga(ultima.estado);
+          const resultado = presentarEstadoResultado(
+            ultima.resultado?.estado,
+          );
+          return (
+            <TableRow
+              key={`${reporte.flujoIdQlik}-${ultima.creadoPorUsuarioId ?? "sin-propietario"}`}
+            >
+              <TableCell>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-control)] bg-app text-brand-700">
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onAbrir(reporte)}
+                    className="min-w-0 truncate text-left font-semibold text-ink-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    title={reporte.nombre}
+                  >
                     {reporte.nombre}
-                  </h3>
-                  <p className="mt-1 text-sm text-ink-500">
-                    Última ejecución: {formatearFechaISO(ultima.creadoEn)}
-                  </p>
-                  <p className="mt-1 text-xs text-ink-400">
-                    {ultima.archivos.length}{" "}
-                    {ultima.archivos.length === 1 ? "archivo" : "archivos"}
-                    {ultima.archivos.length > 0
-                      ? ` · ${formatearTamano(tamano)}`
-                      : ""}
-                  </p>
+                  </button>
                 </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onAbrir(reporte)}
-                className="w-full sm:w-auto"
-              >
-                Ver ejecuciones <Icon name="chev" size="sm" />
-              </Button>
-            </div>
-          </article>
-        );
-      })}
-    </div>
+              </TableCell>
+              <TableCell>
+                {reporte.ejecuciones.length}{" "}
+                {reporte.ejecuciones.length === 1
+                  ? "ejecución"
+                  : "ejecuciones"}
+              </TableCell>
+              {mostrarPropietario && (
+                <TableCell
+                  className="max-w-[180px] truncate"
+                  title={reporte.propietarios.join(", ")}
+                >
+                  {reporte.propietarios.length > 0
+                    ? reporte.propietarios.length === 1
+                      ? reporte.propietarios[0]
+                      : "Varios propietarios"
+                    : "Sin propietario identificable"}
+                </TableCell>
+              )}
+              <TableCell className="whitespace-nowrap">
+                {formatearFechaISO(ultima.creadoEn)}
+              </TableCell>
+              <TableCell>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+                  {resultado && (
+                    <span className="text-secondary text-ink-500">
+                      {resultado.etiqueta}
+                    </span>
+                  )}
+                </div>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => onAbrir(reporte)}
+                >
+                  Ver ejecuciones
+                </Button>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }
