@@ -1,4 +1,5 @@
 import { Button } from "@/compartido/componentes/ui/button";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import {
   formatearFechaHora,
   presentarEstadoEjecucionReporte,
@@ -78,16 +79,20 @@ export function PanelErrorEjecucion({
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" asChild>
-          <Link to="/reportes/$id" params={{ id: ejecucion.flujoIdQlik }}>
-            Volver al reporte
-          </Link>
-        </Button>
-        {onReintentar && (
-          <Button onClick={onReintentar}>
-            <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            Ejecutar nuevamente
+        <Tooltip contenido="Abre el reporte para revisar su configuración.">
+          <Button variant="outline" asChild>
+            <Link to="/reportes/$id" params={{ id: ejecucion.flujoIdQlik }}>
+              Volver al reporte
+            </Link>
           </Button>
+        </Tooltip>
+        {onReintentar && (
+          <Tooltip contenido="Inicia una nueva ejecución pasando de nuevo por las confirmaciones.">
+            <Button onClick={onReintentar}>
+              <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Ejecutar nuevamente
+            </Button>
+          </Tooltip>
         )}
       </div>
     </section>

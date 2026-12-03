@@ -1,6 +1,7 @@
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
 import { Button } from "@/compartido/componentes/ui/button";
 import { ConfirmDialog } from "@/compartido/componentes/ui/confirm-dialog";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -167,19 +168,27 @@ export function VistaExploradorArchivos({
               ["organizacion", "Almacenamiento de la organización"],
             ] as const
           ).map(([id, etiqueta]) => (
-            <button
+            <Tooltip
               key={id}
-              type="button"
-              aria-pressed={ambito === id}
-              onClick={() => onCambiarAmbito(id)}
-              className={`rounded px-3 py-1.5 text-sm font-semibold transition-colors ${
-                ambito === id
-                  ? "bg-brand-50 text-brand-800"
-                  : "text-ink-500 hover:text-ink-800"
-              }`}
+              contenido={
+                id === "personal"
+                  ? "Consulta únicamente tu carpeta privada."
+                  : "Explora el almacenamiento técnico de la organización."
+              }
             >
-              {etiqueta}
-            </button>
+              <button
+                type="button"
+                aria-pressed={ambito === id}
+                onClick={() => onCambiarAmbito(id)}
+                className={`rounded px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  ambito === id
+                    ? "bg-brand-50 text-brand-800"
+                    : "text-ink-500 hover:text-ink-800"
+                }`}
+              >
+                {etiqueta}
+              </button>
+            </Tooltip>
           ))}
         </div>
       )}

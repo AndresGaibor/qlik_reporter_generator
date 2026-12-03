@@ -2,6 +2,7 @@ import { useContextoVista } from "@/app/contexto-vista";
 import { Button } from "@/compartido/componentes/ui/button";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
 import { useQuery } from "@tanstack/react-query";
@@ -76,9 +77,11 @@ export function PaginaAdministracionDescargas() {
         title="Administración de descargas"
         description="Consulta los resultados generados por otros usuarios y revisa incidencias de almacenamiento."
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link to="/descargas">Volver a Descargas</Link>
-          </Button>
+          <Tooltip contenido="Vuelve a Mis reportes.">
+            <Button asChild variant="outline" size="sm">
+              <Link to="/descargas">Volver a Descargas</Link>
+            </Button>
+          </Tooltip>
         }
       />
       {consulta.isLoading && (
@@ -131,11 +134,13 @@ export function PaginaAdministracionDescargas() {
                             {estado.etiqueta}
                           </p>
                         </div>
-                        <Button asChild variant="outline" size="sm">
-                          <Link {...enlaceEjecucionDescarga(ejecucion.id)}>
-                            Ver archivos
-                          </Link>
-                        </Button>
+                        <Tooltip contenido="Abre los archivos autorizados de esta ejecución.">
+                          <Button asChild variant="outline" size="sm">
+                            <Link {...enlaceEjecucionDescarga(ejecucion.id)}>
+                              Ver archivos
+                            </Link>
+                          </Button>
+                        </Tooltip>
                       </div>
                     );
                   })}

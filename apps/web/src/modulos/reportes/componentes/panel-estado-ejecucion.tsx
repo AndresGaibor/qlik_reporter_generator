@@ -1,4 +1,5 @@
 import { Button } from "@/compartido/componentes/ui/button";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import {
   formatearTiempoTranscurrido,
   presentarEstadoEjecucionReporte,
@@ -127,14 +128,16 @@ export function PanelEstadoEjecucion({
               : "Cancelación solicitada."}
           </p>
         ) : (
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-danger-700"
-            onClick={onCancelar}
-          >
-            Cancelar ejecución
-          </Button>
+          <Tooltip contenido="Solicita detener la ejecución. No se cancela de inmediato.">
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-danger-700"
+              onClick={onCancelar}
+            >
+              Cancelar ejecución
+            </Button>
+          </Tooltip>
         )}
       </div>
     </section>

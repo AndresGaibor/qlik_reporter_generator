@@ -1,5 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import {
   formatearBytesGrande,
   formatearCostoUsd,
@@ -171,10 +172,12 @@ function EstadoArchivos({
         <Mensaje icono={<CheckCircle2 className="h-4 w-4" />}>
           Los archivos están disponibles para descargar.
         </Mensaje>
-        <Button size="sm" onClick={onVerArchivos}>
-          <Icon name="download" size="sm" />
-          Ver archivos generados
-        </Button>
+        <Tooltip contenido="Abre los archivos generados por esta ejecución.">
+          <Button size="sm" onClick={onVerArchivos}>
+            <Icon name="download" size="sm" />
+            Ver archivos generados
+          </Button>
+        </Tooltip>
       </div>
     );
   }
@@ -185,10 +188,12 @@ function EstadoArchivos({
         <Mensaje icono={<Clock3 className="h-4 w-4" />}>
           La ejecución terminó y los archivos todavía se están preparando.
         </Mensaje>
-        <Button size="sm" variant="outline" onClick={onActualizar}>
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-          Actualizar estado
-        </Button>
+        <Tooltip contenido="Vuelve a consultar si los archivos ya están disponibles.">
+          <Button size="sm" variant="outline" onClick={onActualizar}>
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            Actualizar estado
+          </Button>
+        </Tooltip>
       </div>
     );
   }

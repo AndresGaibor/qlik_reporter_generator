@@ -4,6 +4,7 @@ import { Button } from "@/compartido/componentes/ui/button";
 import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
@@ -280,15 +281,19 @@ export function PaginaDescargas() {
           actions={
             <div className="flex flex-wrap gap-2">
               {puedeVerReporte && (
-                <Button asChild variant="outline" size="sm">
-                  <Link {...enlaceDetalleReporte(grupo.flujoIdQlik)}>
-                    Volver al reporte
-                  </Link>
-                </Button>
+                <Tooltip contenido="Abre el reporte en el módulo Reportes.">
+                  <Button asChild variant="outline" size="sm">
+                    <Link {...enlaceDetalleReporte(grupo.flujoIdQlik)}>
+                      Volver al reporte
+                    </Link>
+                  </Button>
+                </Tooltip>
               )}
-              <Button variant="outline" size="sm" onClick={volverADescargas}>
-                Volver a Descargas
-              </Button>
+              <Tooltip contenido="Vuelve al listado general de Descargas.">
+                <Button variant="outline" size="sm" onClick={volverADescargas}>
+                  Volver a Descargas
+                </Button>
+              </Tooltip>
             </div>
           }
         />
@@ -336,9 +341,13 @@ export function PaginaDescargas() {
         description="Consulta y descarga los resultados de tus reportes."
         actions={
           puedeAdministrar ? (
-            <Button asChild variant="outline" size="sm">
-              <Link to="/descargas/administracion">Administrar descargas</Link>
-            </Button>
+            <Tooltip contenido="Consulta las descargas de todos los usuarios y revisa incidencias de almacenamiento.">
+              <Button asChild variant="outline" size="sm">
+                <Link to="/descargas/administracion">
+                  Administrar descargas
+                </Link>
+              </Button>
+            </Tooltip>
           ) : undefined
         }
       />

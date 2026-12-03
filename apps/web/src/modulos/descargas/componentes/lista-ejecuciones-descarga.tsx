@@ -116,34 +116,48 @@ export function ListaEjecucionesDescarga({
               </TableCell>
               <TableCell>
                 <div className="flex flex-wrap justify-end gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onVerArchivos(ejecucion)}
+                  <Tooltip
+                    contenido={
+                      activa
+                        ? "Abre el resultado para seguir su procesamiento."
+                        : completada
+                          ? "Abre los archivos generados por esta ejecución."
+                          : "Abre el detalle y el estado de esta ejecución."
+                    }
                   >
-                    {activa
-                      ? "Ver resultado"
-                      : completada
-                        ? "Ver archivos"
-                        : "Ver detalle"}
-                  </Button>
-                  {onConsultar && (puedeConsultar?.(ejecucion) ?? true) && (
                     <Button
                       size="sm"
-                      variant="ghost"
-                      onClick={() => onConsultar(ejecucion)}
+                      variant="outline"
+                      onClick={() => onVerArchivos(ejecucion)}
                     >
-                      {activa ? "Ver progreso" : "Seguimiento"}
+                      {activa
+                        ? "Ver resultado"
+                        : completada
+                          ? "Ver archivos"
+                          : "Ver detalle"}
                     </Button>
+                  </Tooltip>
+                  {onConsultar && (puedeConsultar?.(ejecucion) ?? true) && (
+                    <Tooltip contenido="Abre el seguimiento de la ejecución en Reportes.">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onConsultar(ejecucion)}
+                      >
+                        {activa ? "Ver progreso" : "Seguimiento"}
+                      </Button>
+                    </Tooltip>
                   )}
                   {onCompartir && (puedeCompartir?.(ejecucion) ?? false) && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onCompartir(ejecucion)}
-                    >
-                      Compartir
-                    </Button>
+                    <Tooltip contenido="Gestiona quién puede descargar esta ejecución.">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onCompartir(ejecucion)}
+                      >
+                        Compartir
+                      </Button>
+                    </Tooltip>
                   )}
                 </div>
               </TableCell>

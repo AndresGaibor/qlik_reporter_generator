@@ -6,6 +6,7 @@ import { Icon } from "@/compartido/componentes/ui/icon";
 import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
@@ -261,53 +262,63 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         actions={
           <div className="flex flex-wrap gap-2">
             {puedeGestionarAcceso && (
+              <Tooltip contenido="Define quién puede ver y ejecutar este reporte.">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMostrarAcceso(true)}
+                >
+                  <Icon name="users" size="sm" /> Gestionar acceso
+                </Button>
+              </Tooltip>
+            )}
+            <Tooltip contenido="Actualiza metadatos, resumen y estimación desde Qlik.">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setMostrarAcceso(true)}
+                disabled={sincronizando}
+                aria-label="Sincronizar con Qlik"
+                title="Sincronizar con Qlik"
+                onClick={() => void sincronizar()}
               >
-                <Icon name="users" size="sm" /> Gestionar acceso
+                <RefreshCw
+                  className={`h-4 w-4 ${sincronizando ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
               </Button>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={sincronizando}
-              aria-label="Sincronizar con Qlik"
-              title="Sincronizar con Qlik"
-              onClick={() => void sincronizar()}
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${sincronizando ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void navegar(enlaceDescargasReporte(id))}
-            >
-              <Icon name="download" size="sm" /> Ver descargas
-            </Button>
+            </Tooltip>
+            <Tooltip contenido="Abre el historial de resultados de este reporte.">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void navegar(enlaceDescargasReporte(id))}
+              >
+                <Icon name="download" size="sm" /> Ver descargas
+              </Button>
+            </Tooltip>
             {urlQlik && (
-              <Button asChild variant="outline" size="sm">
-                <a href={urlQlik} target="_blank" rel="noopener noreferrer">
-                  <Icon name="ext" size="sm" /> Ver en Qlik Cloud
-                </a>
-              </Button>
+              <Tooltip contenido="Abre el Dataflow original en Qlik Cloud.">
+                <Button asChild variant="outline" size="sm">
+                  <a href={urlQlik} target="_blank" rel="noopener noreferrer">
+                    <Icon name="ext" size="sm" /> Ver en Qlik Cloud
+                  </a>
+                </Button>
+              </Tooltip>
             )}
-            <Button
-              size="sm"
-              disabled={ejecucion.ejecutando || procesando}
-              onClick={() => setMostrarConfirmacion(true)}
-            >
-              <Icon name="play" size="sm" />
-              {procesando
-                ? "Procesando…"
-                : ejecucion.ejecutando
-                  ? "Iniciando…"
-                  : "Ejecutar reporte"}
-            </Button>
+            <Tooltip contenido="Revisa el alcance, los riesgos y el costo antes de ejecutar.">
+              <Button
+                size="sm"
+                disabled={ejecucion.ejecutando || procesando}
+                onClick={() => setMostrarConfirmacion(true)}
+              >
+                <Icon name="play" size="sm" />
+                {procesando
+                  ? "Procesando…"
+                  : ejecucion.ejecutando
+                    ? "Iniciando…"
+                    : "Ejecutar reporte"}
+              </Button>
+            </Tooltip>
           </div>
         }
       />

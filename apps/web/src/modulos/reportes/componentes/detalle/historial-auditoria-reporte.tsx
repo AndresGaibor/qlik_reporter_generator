@@ -1,5 +1,6 @@
 import { Icon } from "@/compartido/componentes/ui/icon";
 import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import {
   enlaceEjecucionDescarga,
   enlaceSeguimientoReporte,
@@ -147,36 +148,40 @@ export function HistorialAuditoriaReporte({
                     ["preparando", "iniciada", "cancelando"].includes(
                       ejecucion.estado,
                     ) && (
-                      <button
-                        type="button"
-                        className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
-                        onClick={() =>
-                          void navegar(
-                            enlaceSeguimientoReporte(id, ejecucion.id),
-                          )
-                        }
-                      >
-                        Ver progreso
-                      </button>
+                      <Tooltip contenido="Abre el seguimiento en vivo de esta ejecución.">
+                        <button
+                          type="button"
+                          className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
+                          onClick={() =>
+                            void navegar(
+                              enlaceSeguimientoReporte(id, ejecucion.id),
+                            )
+                          }
+                        >
+                          Ver progreso
+                        </button>
+                      </Tooltip>
                     )}
                   {id &&
                     !["preparando", "iniciada", "cancelando"].includes(
                       ejecucion.estado,
                     ) &&
                     (ejecucionesDescargables?.has(ejecucion.id) ?? false) && (
-                      <button
-                        type="button"
-                        className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
-                        onClick={() =>
-                          void navegar(enlaceEjecucionDescarga(ejecucion.id))
-                        }
-                      >
-                        {ejecucion.estado === "completada"
-                          ? "Ver archivos"
-                          : ejecucion.estado === "error"
-                            ? "Ver detalle"
-                            : "Ver resultado"}
-                      </button>
+                      <Tooltip contenido="Abre el resultado y los archivos de esta ejecución.">
+                        <button
+                          type="button"
+                          className="rounded-md border border-line-200 px-3 py-1.5 text-sm font-semibold text-ink-700 hover:bg-hover"
+                          onClick={() =>
+                            void navegar(enlaceEjecucionDescarga(ejecucion.id))
+                          }
+                        >
+                          {ejecucion.estado === "completada"
+                            ? "Ver archivos"
+                            : ejecucion.estado === "error"
+                              ? "Ver detalle"
+                              : "Ver resultado"}
+                        </button>
+                      </Tooltip>
                     )}
                   {id &&
                     !["preparando", "iniciada", "cancelando"].includes(

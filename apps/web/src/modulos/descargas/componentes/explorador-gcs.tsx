@@ -1,5 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { Download } from "lucide-react";
 import type {
@@ -156,9 +157,11 @@ export function SeccionExploradorGcs({
           </div>
         </div>
         {datos?.ruta && (
-          <Button variant="outline" size="sm" onClick={onSubir}>
-            <Icon name="chev" size="sm" /> Atrás
-          </Button>
+          <Tooltip contenido="Sube a la carpeta anterior.">
+            <Button variant="outline" size="sm" onClick={onSubir}>
+              <Icon name="chev" size="sm" /> Atrás
+            </Button>
+          </Tooltip>
         )}
       </div>
 
@@ -221,12 +224,14 @@ export function SeccionExploradorGcs({
                     ),
                   )}
                 </p>
-                <Button asChild size="sm">
-                  <a href={urlDescargarTodo}>
-                    <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                    Descargar carpeta (.zip)
-                  </a>
-                </Button>
+                <Tooltip contenido="Descarga esta carpeta completa en un ZIP.">
+                  <Button asChild size="sm">
+                    <a href={urlDescargarTodo}>
+                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      Descargar carpeta (.zip)
+                    </a>
+                  </Button>
+                </Tooltip>
               </div>
             )}
         </div>
@@ -253,53 +258,57 @@ export function SeccionExploradorGcs({
                 key={carpeta}
                 className="group flex w-full items-center gap-2 rounded-md border border-line-200 bg-surface p-1.5 transition hover:border-brand-200 hover:bg-brand-50/30"
               >
-                <button
-                  type="button"
-                  onClick={() => onAbrirCarpeta(carpeta)}
-                  className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded px-2.5 py-2 text-left"
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-brand-700">
-                      <Icon name="folder" size="sm" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-semibold text-ink-800">
-                          {ejecucion
-                            ? formatearFechaISO(ejecucion.ejecutadoEn)
-                            : pareceEjecucion
-                              ? `Ejecución ${abreviarUuid(nombreCarpeta)}`
-                              : nombreCarpeta}
+                <Tooltip contenido={`Abrir carpeta ${nombreCarpeta}`}>
+                  <button
+                    type="button"
+                    onClick={() => onAbrirCarpeta(carpeta)}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded px-2.5 py-2 text-left"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-brand-700">
+                        <Icon name="folder" size="sm" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-semibold text-ink-800">
+                            {ejecucion
+                              ? formatearFechaISO(ejecucion.ejecutadoEn)
+                              : pareceEjecucion
+                                ? `Ejecución ${abreviarUuid(nombreCarpeta)}`
+                                : nombreCarpeta}
+                          </span>
+                          {ejecucion?.esMasReciente && (
+                            <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700">
+                              Más reciente
+                            </span>
+                          )}
                         </span>
-                        {ejecucion?.esMasReciente && (
-                          <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700">
-                            Más reciente
+                        {(ejecucion || pareceEjecucion) && (
+                          <span className="mt-0.5 block text-xs text-ink-500">
+                            {ejecucion
+                              ? "Ejecución del reporte"
+                              : "Sin fecha registrada"}
                           </span>
                         )}
                       </span>
-                      {(ejecucion || pareceEjecucion) && (
-                        <span className="mt-0.5 block text-xs text-ink-500">
-                          {ejecucion
-                            ? "Ejecución del reporte"
-                            : "Sin fecha registrada"}
-                        </span>
-                      )}
                     </span>
-                  </span>
-                  <Icon
-                    name="chev"
-                    size="sm"
-                    className="rotate-180 text-ink-300 group-hover:text-brand-600"
-                  />
-                </button>
-                {puedeEliminar && !pareceEjecucion && (
-                  <button
-                    type="button"
-                    onClick={() => onEliminarCarpeta?.(carpeta)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded px-3 py-2 text-sm font-semibold text-danger-600 hover:bg-danger-50"
-                  >
-                    <Icon name="trash" size="sm" /> Eliminar
+                    <Icon
+                      name="chev"
+                      size="sm"
+                      className="rotate-180 text-ink-300 group-hover:text-brand-600"
+                    />
                   </button>
+                </Tooltip>
+                {puedeEliminar && !pareceEjecucion && (
+                  <Tooltip contenido="Elimina esta carpeta y todo su contenido.">
+                    <button
+                      type="button"
+                      onClick={() => onEliminarCarpeta?.(carpeta)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded px-3 py-2 text-sm font-semibold text-danger-600 hover:bg-danger-50"
+                    >
+                      <Icon name="trash" size="sm" /> Eliminar
+                    </button>
+                  </Tooltip>
                 )}
               </div>
             );
@@ -369,23 +378,27 @@ function FilaArchivo({
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <button
-          type="button"
-          className="rounded px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"
-          onClick={() => void onDescargar(archivo.nombre)}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <Icon name="download" size="sm" /> Descargar
-          </span>
-        </button>
-        {puedeEliminar && (
+        <Tooltip contenido="Descarga este archivo del almacenamiento.">
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-semibold text-danger-600 hover:bg-danger-50"
-            onClick={() => onEliminarArchivo?.(archivo.nombre)}
+            className="rounded px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+            onClick={() => void onDescargar(archivo.nombre)}
           >
-            <Icon name="trash" size="sm" /> Eliminar
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="download" size="sm" /> Descargar
+            </span>
           </button>
+        </Tooltip>
+        {puedeEliminar && (
+          <Tooltip contenido="Elimina este archivo de forma permanente.">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-semibold text-danger-600 hover:bg-danger-50"
+              onClick={() => onEliminarArchivo?.(archivo.nombre)}
+            >
+              <Icon name="trash" size="sm" /> Eliminar
+            </button>
+          </Tooltip>
         )}
       </div>
     </div>
@@ -425,20 +438,24 @@ function PartesEnCarpeta({
         </div>
         <div className="flex flex-wrap gap-2">
           {onAbrirEjecucion && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onAbrirEjecucion(ejecucionId)}
-            >
-              Ver detalle de ejecución
-            </Button>
+            <Tooltip contenido="Abre el detalle de esta ejecución y sus archivos.">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onAbrirEjecucion(ejecucionId)}
+              >
+                Ver detalle de ejecución
+              </Button>
+            </Tooltip>
           )}
-          <Button asChild size="sm">
-            <a href={urlZipEjecucion(ejecucionId)}>
-              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Descargar todo (.zip)
-            </a>
-          </Button>
+          <Tooltip contenido="Descarga todos los archivos de esta ejecución en un ZIP.">
+            <Button asChild size="sm">
+              <a href={urlZipEjecucion(ejecucionId)}>
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Descargar todo (.zip)
+              </a>
+            </Button>
+          </Tooltip>
         </div>
       </div>
       {partes.isLoading ? (
@@ -446,13 +463,15 @@ function PartesEnCarpeta({
       ) : partes.isError ? (
         <div className="mt-3 text-sm text-danger-700">
           No se pudieron consultar los archivos.{" "}
-          <button
-            type="button"
-            className="font-semibold underline"
-            onClick={() => void partes.refetch()}
-          >
-            Reintentar
-          </button>
+          <Tooltip contenido="Vuelve a consultar los archivos de la ejecución.">
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => void partes.refetch()}
+            >
+              Reintentar
+            </button>
+          </Tooltip>
         </div>
       ) : partes.data?.estado === "preparando" ? (
         <p className="mt-3 text-sm text-ink-600">

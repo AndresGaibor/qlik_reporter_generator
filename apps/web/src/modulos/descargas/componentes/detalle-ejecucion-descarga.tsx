@@ -2,6 +2,7 @@ import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { Download, FileSpreadsheet, Share2 } from "lucide-react";
 import { urlZipEjecucion } from "../api";
@@ -83,23 +84,27 @@ export function DetalleEjecucionDescarga({
         aria-label="Ruta actual"
         className="flex flex-wrap items-center gap-1.5 text-sm text-ink-500"
       >
-        <button
-          type="button"
-          onClick={onVolver}
-          className="rounded px-1 font-medium hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-        >
-          Descargas
-        </button>
+        <Tooltip contenido="Vuelve al listado general de Descargas.">
+          <button
+            type="button"
+            onClick={onVolver}
+            className="rounded px-1 font-medium hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            Descargas
+          </button>
+        </Tooltip>
         <span aria-hidden="true" className="text-ink-300">
           /
         </span>
-        <button
-          type="button"
-          onClick={onVerTodasLasDescargas}
-          className="max-w-[320px] truncate rounded px-1 font-medium hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-        >
-          {ejecucion.reporteNombre}
-        </button>
+        <Tooltip contenido="Ver todas las descargas de este reporte.">
+          <button
+            type="button"
+            onClick={onVerTodasLasDescargas}
+            className="max-w-[320px] truncate rounded px-1 font-medium hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            {ejecucion.reporteNombre}
+          </button>
+        </Tooltip>
         <span aria-hidden="true" className="text-ink-300">
           /
         </span>
@@ -113,41 +118,51 @@ export function DetalleEjecucionDescarga({
         description={`Ejecución del ${formatearFechaISO(ejecucion.creadoEn)}.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onVerTodasLasDescargas}
-            >
-              Ver todas las descargas
-            </Button>
-            {puedeVerReporte && (
-              <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
-                Volver al reporte
+            <Tooltip contenido="Vuelve al historial de descargas de este reporte.">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onVerTodasLasDescargas}
+              >
+                Ver todas las descargas
               </Button>
+            </Tooltip>
+            {puedeVerReporte && (
+              <Tooltip contenido="Abre el reporte en el módulo Reportes.">
+                <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
+                  Volver al reporte
+                </Button>
+              </Tooltip>
             )}
             {puedeCompartir && (
-              <Button variant="outline" size="sm" onClick={onCompartir}>
-                <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Compartir
-              </Button>
+              <Tooltip contenido="Gestiona quién puede descargar esta ejecución.">
+                <Button variant="outline" size="sm" onClick={onCompartir}>
+                  <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Compartir
+                </Button>
+              </Tooltip>
             )}
             {!activa && resultado !== "sin_archivos" && (
               <>
-                <Button asChild size="sm">
-                  <a href={urlZipEjecucion(ejecucion.id)}>
-                    <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                    Descargar todo (.zip)
-                  </a>
-                </Button>
-                <Button asChild variant="outline" size="sm">
-                  <a href={urlZipEjecucion(ejecucion.id, "xlsx")}>
-                    <FileSpreadsheet
-                      className="mr-1.5 h-4 w-4"
-                      aria-hidden="true"
-                    />
-                    Excel (.zip)
-                  </a>
-                </Button>
+                <Tooltip contenido="Descarga todos los archivos normalizados en un ZIP.">
+                  <Button asChild size="sm">
+                    <a href={urlZipEjecucion(ejecucion.id)}>
+                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      Descargar todo (.zip)
+                    </a>
+                  </Button>
+                </Tooltip>
+                <Tooltip contenido="Genera un ZIP en Excel. Máximo 1.000.000 filas por archivo.">
+                  <Button asChild variant="outline" size="sm">
+                    <a href={urlZipEjecucion(ejecucion.id, "xlsx")}>
+                      <FileSpreadsheet
+                        className="mr-1.5 h-4 w-4"
+                        aria-hidden="true"
+                      />
+                      Excel (.zip)
+                    </a>
+                  </Button>
+                </Tooltip>
               </>
             )}
           </div>
@@ -234,13 +249,15 @@ export function DetalleEjecucionDescarga({
                 className="rounded-lg border border-danger-200 bg-danger-50 p-4 text-sm text-danger-800"
               >
                 No se pudieron consultar los archivos.{" "}
-                <button
-                  type="button"
-                  className="font-semibold underline"
-                  onClick={() => void partes.refetch()}
-                >
-                  Reintentar
-                </button>
+                <Tooltip contenido="Vuelve a consultar los archivos de esta ejecución.">
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    onClick={() => void partes.refetch()}
+                  >
+                    Reintentar
+                  </button>
+                </Tooltip>
               </div>
             ) : partes.isLoading ? (
               <SkeletonArchivos />
@@ -318,12 +335,14 @@ function PreparandoArchivos({
           </p>
         )}
       </div>
-      <Button asChild>
-        <a href={urlZipEjecucion(ejecucionId)}>
-          <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Descargar todo (.zip)
-        </a>
-      </Button>
+      <Tooltip contenido="Descarga el ZIP aunque las partes individuales sigan preparándose.">
+        <Button asChild>
+          <a href={urlZipEjecucion(ejecucionId)}>
+            <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            Descargar todo (.zip)
+          </a>
+        </Button>
+      </Tooltip>
     </div>
   );
 }
@@ -348,12 +367,14 @@ function ArchivosNormalizados({
         titulo="Todavía no hay archivos individuales"
         descripcion="La ejecución no reportó partes normalizadas. Puedes intentar la descarga ZIP."
         accion={
-          <Button asChild variant="outline" size="sm">
-            <a href={urlZipEjecucion(ejecucionId)}>
-              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Descargar todo (.zip)
-            </a>
-          </Button>
+          <Tooltip contenido="Intenta descargar el ZIP completo de la ejecución.">
+            <Button asChild variant="outline" size="sm">
+              <a href={urlZipEjecucion(ejecucionId)}>
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Descargar todo (.zip)
+              </a>
+            </Button>
+          </Tooltip>
         }
       />
     );
@@ -367,12 +388,14 @@ function ArchivosNormalizados({
           {formatearTamano(tamano)}
           {filas ? ` · ${formatearCantidadGrande(filas)} registros` : ""}
         </p>
-        <Button asChild variant="outline" size="sm">
-          <a href={urlZipEjecucion(ejecucionId)}>
-            <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            Descargar todo (.zip)
-          </a>
-        </Button>
+        <Tooltip contenido="Descarga todos los archivos en un ZIP.">
+          <Button asChild variant="outline" size="sm">
+            <a href={urlZipEjecucion(ejecucionId)}>
+              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Descargar todo (.zip)
+            </a>
+          </Button>
+        </Tooltip>
       </div>
       <div className="divide-y divide-line-200">
         {partes.map((parte, indice) => (
@@ -393,12 +416,14 @@ function ArchivosNormalizados({
                 </p>
               </div>
             </div>
-            <Button asChild variant="outline" size="sm">
-              <a href={parte.url} download={parte.nombre}>
-                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Descargar
-              </a>
-            </Button>
+            <Tooltip contenido="Descarga este archivo normalizado.">
+              <Button asChild variant="outline" size="sm">
+                <a href={parte.url} download={parte.nombre}>
+                  <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Descargar
+                </a>
+              </Button>
+            </Tooltip>
           </div>
         ))}
       </div>

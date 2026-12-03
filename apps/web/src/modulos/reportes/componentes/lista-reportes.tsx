@@ -1,5 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
+import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenReporte } from "@qlik/contratos";
 
 interface Props {
@@ -117,37 +118,43 @@ export function ListaReportes({
               </div>
               <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
                 {(puedeCompartir?.(reporte) ?? true) && (
+                  <Tooltip contenido="Gestiona quién puede ver y ejecutar este reporte.">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onCompartir?.(reporte)}
+                      className="gap-1.5 text-xs"
+                    >
+                      Compartir
+                    </Button>
+                  </Tooltip>
+                )}
+                <Tooltip contenido="Revisa el alcance y el costo antes de ejecutar.">
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => onCompartir?.(reporte)}
+                    data-accion="ejecutar"
+                    disabled={ejecutando}
+                    onClick={() => onEjecutar(reporte)}
+                    className="gap-1.5 text-xs text-brand-700"
+                  >
+                    <Icon name="play" size="sm" />
+                    {ejecutando ? "Iniciando…" : "Ejecutar"}
+                  </Button>
+                </Tooltip>
+                <Tooltip contenido="Abre el resumen, la auditoría y la evidencia técnica.">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
                     className="gap-1.5 text-xs"
                   >
-                    Compartir
+                    <a href={detalleUrl}>
+                      <Icon name="file-text" size="sm" />
+                      Ver detalles
+                    </a>
                   </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-accion="ejecutar"
-                  disabled={ejecutando}
-                  onClick={() => onEjecutar(reporte)}
-                  className="gap-1.5 text-xs text-brand-700"
-                >
-                  <Icon name="play" size="sm" />
-                  {ejecutando ? "Iniciando…" : "Ejecutar"}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  asChild
-                  className="gap-1.5 text-xs"
-                >
-                  <a href={detalleUrl}>
-                    <Icon name="file-text" size="sm" />
-                    Ver detalles
-                  </a>
-                </Button>
+                </Tooltip>
               </div>
             </article>
           );

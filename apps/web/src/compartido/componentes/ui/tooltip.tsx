@@ -1,9 +1,9 @@
 import { cn } from "@/compartido/utiles/cn";
 import {
-  cloneElement,
-  isValidElement,
   type ReactElement,
   type ReactNode,
+  cloneElement,
+  isValidElement,
   useEffect,
   useId,
   useRef,
@@ -22,9 +22,10 @@ export function Tooltip({
 }) {
   const id = useId();
   const referencia = useRef<HTMLSpanElement>(null);
-  const [posicion, setPosicion] = useState<{ top: number; left: number } | null>(
-    null,
-  );
+  const [posicion, setPosicion] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
 
   const mostrar = () => {
     const rect = referencia.current?.getBoundingClientRect();
@@ -38,7 +39,7 @@ export function Tooltip({
   useEffect(() => {
     if (!posicion) return;
     const alPresionar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") ocultar();
+      if (evento.key === "Escape") setPosicion(null);
     };
     document.addEventListener("keydown", alPresionar);
     return () => document.removeEventListener("keydown", alPresionar);
