@@ -530,3 +530,18 @@ test("al cambiar de tenant reinicia el formulario y consulta el nuevo entorno", 
   );
   expect(api.obtenerPlantillasDataflowReporte).toHaveBeenCalledTimes(2);
 });
+
+test("muestra el host una sola vez cuando el nombre del tenant es su URL", async () => {
+  await montar({
+    tenant: {
+      id: "tenant-qlik",
+      nombre: "https://tenant.qlikcloud.com/",
+      host: "tenant.qlikcloud.com",
+    },
+  });
+  await esperarFormulario();
+
+  const texto = container.textContent ?? "";
+  expect(texto.match(/tenant\.qlikcloud\.com/g)).toHaveLength(1);
+  expect(texto).not.toContain("https://");
+});

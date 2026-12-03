@@ -123,7 +123,7 @@ export function SelectBuscable({
             setAbierto(true);
           }
         }}
-        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-md border bg-surface cursor-pointer shadow-card text-sm transition-all duration-150 ease-soft ${
+        className={`w-full h-11 flex items-center justify-between px-3.5 rounded-md border bg-surface cursor-pointer shadow-card text-sm transition-all duration-150 ease-soft ${
           abierto
             ? "border-brand-600 ring-2 ring-brand-100 shadow-panel"
             : "border-line-200 hover:border-line-300"
@@ -167,7 +167,7 @@ export function SelectBuscable({
       {abierto && (
         <div className="absolute z-50 mt-1.5 w-full bg-surface border border-line-200 rounded-lg shadow-panel overflow-hidden animate-in fade-in duration-100">
           {/* Input de Búsqueda */}
-          <div className="p-2 border-b border-line-200 bg-app/50 relative">
+          <div className="p-1.5 border-b border-line-200 bg-app/50 relative">
             <Icon
               name="search"
               size="sm"
@@ -191,14 +191,14 @@ export function SelectBuscable({
                     ?.focus();
                 }
               }}
-              className="w-full rounded-md border border-line-200 bg-surface py-1.5 pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
+              className="h-10 w-full rounded-md border border-line-200 bg-surface pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
             />
           </div>
 
           {/* Lista de Opciones */}
           <div
             id={listaId}
-            className="max-h-60 overflow-y-auto space-y-0.5 p-1"
+            className="max-h-64 overflow-y-auto space-y-0.5 p-1.5"
           >
             {/* Opción "Todos / Limpiar" sólo si allowClear=true */}
             {allowClear && (
@@ -209,7 +209,7 @@ export function SelectBuscable({
                   onSeleccionar("");
                   cerrar();
                 }}
-                className={`px-3 py-2 text-sm flex items-center justify-between rounded-md cursor-pointer transition-colors ${
+                className={`w-full min-h-11 px-3 py-2.5 text-left text-sm flex items-center justify-between rounded-md cursor-pointer transition-colors ${
                   !valorSeleccionado
                     ? "bg-brand-50 font-semibold text-brand-700"
                     : "text-ink-700 hover:bg-hover"
@@ -237,7 +237,7 @@ export function SelectBuscable({
                       onSeleccionar(opcion.id);
                       cerrar();
                     }}
-                    className={`px-3 py-2 text-sm flex items-center justify-between rounded-md cursor-pointer transition-colors ${
+                    className={`w-full min-h-11 px-3 py-2.5 text-left text-sm flex items-center justify-between rounded-md cursor-pointer transition-colors ${
                       esSeleccionado
                         ? "bg-brand-50 font-semibold text-brand-700"
                         : "text-ink-700 hover:bg-hover hover:text-ink-900"

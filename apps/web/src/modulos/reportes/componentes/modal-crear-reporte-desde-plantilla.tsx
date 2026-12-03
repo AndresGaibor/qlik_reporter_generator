@@ -1,7 +1,10 @@
 import { ErrorClienteApi } from "@/compartido/api/cliente";
 import { Button } from "@/compartido/componentes/ui/button";
 import { SelectBuscable } from "@/compartido/componentes/ui/select-buscable";
-import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
+import {
+  construirUrlVerFlujoQlik,
+  normalizarHostQlikUrl,
+} from "@/compartido/utiles/qlik-urls";
 import {
   crearReporteDesdePlantilla,
   obtenerPlantillasDataflowReporte,
@@ -292,8 +295,15 @@ export function ModalCrearReporteDesdePlantilla({
     }
   };
 
-  const nombreEntorno = tenant?.nombre?.trim() || tenant?.host;
-  const mostrarHost = Boolean(tenant?.nombre?.trim() && tenant.host);
+  const hostEntorno = tenant?.host ? normalizarHostQlikUrl(tenant.host) : "";
+  const nombreConfigurado = tenant?.nombre?.trim() ?? "";
+  // El nombre del tenant puede venir como URL o como el mismo host.
+  const nombreEsHost =
+    !nombreConfigurado ||
+    normalizarHostQlikUrl(nombreConfigurado).toLowerCase() ===
+      hostEntorno.toLowerCase();
+  const nombreEntorno = nombreEsHost ? hostEntorno : nombreConfigurado;
+  const mostrarHost = !nombreEsHost && Boolean(hostEntorno);
 
   return (
     <div

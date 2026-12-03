@@ -29,7 +29,7 @@ export function SelectorRol({
         value={usuario.rol}
         disabled={ocupado || ultimoAdmin}
         onChange={(e) => onRol(usuario, e.target.value as "admin" | "usuario")}
-        className="min-h-10 rounded-md border border-line-200 bg-surface px-3 py-2 text-xs text-ink-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 cursor-pointer rounded-md border border-line-200 bg-surface px-3 py-2 text-sm text-ink-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <option value="usuario">Usuario final</option>
         <option value="admin">Administrador</option>

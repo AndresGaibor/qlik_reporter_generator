@@ -89,7 +89,7 @@ function AgregarUsuarioForm({
             id="rol-usuario"
             value={rol}
             onChange={(e) => setRol(e.target.value as "admin" | "usuario")}
-            className="w-full rounded-md border border-line-200 bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand-600 focus:outline-none"
+            className="h-11 w-full cursor-pointer rounded-md border border-line-200 bg-surface px-3 text-sm text-ink-900 focus:border-brand-600 focus:outline-none"
           >
             <option value="usuario">
               Usuario (Crea y ejecuta automatizaciones)
