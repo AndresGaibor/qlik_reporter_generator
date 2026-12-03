@@ -820,6 +820,37 @@ describe("fachada /api/reportes para Dataflows", () => {
     );
   });
 
+  it("serializa como texto los bigint del historial de ejecuciones", async () => {
+    const ejecucion = {
+      id: "exec-bigint",
+      estado: "completada",
+      uriBaseGcs: "gs://bkt_dwh/POCs/TalendDescargados/ventas/exec-bigint/",
+      creadoEn: new Date("2026-08-20T10:00:00Z"),
+      filasExportadas: BigInt(2_458_729),
+      totalBytesProcessed: BigInt(4096),
+      totalBytesBilled: BigInt(4096),
+      totalSlotMs: BigInt(1024),
+      duracionBigQueryMs: BigInt(45_000),
+    };
+    const app = appCon(
+      { listarFlujos: vi.fn(async () => [{ id: "df-1", name: "Ventas" }]) },
+      {
+        repositorioReportes: {
+          listarEjecuciones: vi.fn(async () => [ejecucion]),
+          listarJobsBigQueryPorEjecucionIds: vi.fn(async () => new Map()),
+        } as never,
+      },
+    );
+
+    const respuesta = await app.request("/api/reportes/df-1/ejecuciones");
+
+    expect(respuesta.status).toBe(200);
+    const cuerpo = await respuesta.json();
+    expect(cuerpo.datos[0].filasExportadas).toBe("2458729");
+    expect(cuerpo.datos[0].totalBytesProcessed).toBe("4096");
+    expect(cuerpo.datos[0].duracionBigQueryMs).toBe("45000");
+  });
+
   it("no detiene el polling cuando sincronizacion BigQuery falla temporalmente", async () => {
     const execActiva = {
       id: "exec-bq-error",

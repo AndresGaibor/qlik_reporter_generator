@@ -617,6 +617,16 @@ function noEncontradoDataflow(c: Context) {
     404,
   );
 }
+
+function serializarBigInts(ejecucion: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(ejecucion).map(([clave, valor]) => [
+      clave,
+      typeof valor === "bigint" ? valor.toString() : valor,
+    ]),
+  );
+}
+
 function serializarEjecucion(
   ejecucion: Awaited<
     ReturnType<PuertoRepositorioReportes["listarEjecuciones"]>
@@ -684,7 +694,7 @@ function serializarEjecucion(
       });
 
   return {
-    ...ejecucion,
+    ...serializarBigInts(ejecucion),
     jobIdBigQuery: ejecucion.jobIdPrincipalBigQuery ?? null,
     bigQueryProjectId: ejecucion.bigqueryProjectId ?? null,
     bigQueryLocation: ejecucion.bigqueryLocation ?? null,
