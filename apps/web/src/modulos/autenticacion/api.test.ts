@@ -6,11 +6,15 @@ afterEach(() => vi.unstubAllGlobals());
 test("devuelve la URL cuando el API responde JSON", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () =>
-      new Response(
-        JSON.stringify({ exito: true, datos: { url: "https://qlik.example" } }),
-        { status: 200, headers: { "Content-Type": "application/json" } },
-      ),
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            exito: true,
+            datos: { url: "https://qlik.example" },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
     ),
   );
   await expect(iniciarSesionPorCorreo("a@b.com")).resolves.toMatchObject({

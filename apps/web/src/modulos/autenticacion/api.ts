@@ -56,9 +56,7 @@ export async function iniciarVerificacionOauth(
   return solicitarInicio(`/api/auth/qlik/iniciar?${parametros.toString()}`);
 }
 
-async function solicitarInicio(
-  ruta: string,
-): Promise<RespuestaIniciarSesion> {
+async function solicitarInicio(ruta: string): Promise<RespuestaIniciarSesion> {
   let res: Response;
   try {
     res = await fetch(ruta, { headers: { Accept: "application/json" } });

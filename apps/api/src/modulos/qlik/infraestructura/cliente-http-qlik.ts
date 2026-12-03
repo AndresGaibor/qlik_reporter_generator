@@ -240,14 +240,19 @@ export class ClienteHttpQlik implements ServicioQlik {
     if (espacioId) consulta.spaceId = espacioId;
     const items = await this.listarItems(consulta);
     return items
-      .filter(
-        (item) =>
-          item.resourceSubType === "qix-df" ||
-          (item.resourceCustomAttributes as Record<string, unknown>)?.usage ===
-            "DATAFLOW_PREP" ||
-          (item.resourceAttributes as Record<string, unknown>)?.usage ===
-            "DATAFLOW_PREP",
-      )
+      .filter((item) => {
+        const subtipo = String(item.resourceSubType ?? "").toLowerCase();
+        const uso = String(
+          (item.resourceAttributes as Record<string, unknown>)?.usage ??
+            (item.resourceCustomAttributes as Record<string, unknown>)?.usage ??
+            "",
+        ).toLowerCase();
+        return (
+          subtipo === "qix-df" ||
+          subtipo === "dataflow-prep" ||
+          uso === "dataflow_prep"
+        );
+      })
       .filter((item) =>
         obtenerDescripcionItem(item)
           .toLocaleLowerCase("es")
@@ -391,8 +396,7 @@ function obtenerAppIdDataflow(item: Record<string, unknown>): string {
 }
 
 function hrefSiguiente(links: unknown): string | undefined {
-  const href = (links as { next?: { href?: unknown } } | undefined)?.next
-    ?.href;
+  const href = (links as { next?: { href?: unknown } } | undefined)?.next?.href;
   if (typeof href !== "string") return undefined;
   const url = new URL(href);
   return `${url.pathname}${url.search}`;

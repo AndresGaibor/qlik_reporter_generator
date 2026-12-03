@@ -97,6 +97,12 @@ describe("ClienteHttpQlik", () => {
           {
             id: "incluido-2",
             name: "Inventario",
+            description: "Reporte de qlik generator",
+            resourceSubType: "dataflow-prep",
+          },
+          {
+            id: "incluido-3",
+            name: "Ajustes",
             resourceAttributes: {
               usage: "DATAFLOW_PREP",
               description: "Reporte de qlik generator",
@@ -131,7 +137,11 @@ describe("ClienteHttpQlik", () => {
 
     const flujos = await cliente.listarFlujos();
 
-    expect(flujos.map((flujo) => flujo.id)).toEqual(["flujo-1", "incluido-2"]);
+    expect(flujos.map((flujo) => flujo.id)).toEqual([
+      "flujo-1",
+      "incluido-2",
+      "incluido-3",
+    ]);
     expect(flujos[0]?.appId).toBe("app-real-1");
     expect(flujos[0]?.creatorId).toBe("user-creator-1");
   });
@@ -164,8 +174,8 @@ describe("ClienteHttpQlik", () => {
         ],
       },
     ];
-    const fetchFn: FetchMock = vi.fn(
-      async () => respuestaJson(paginas.shift() ?? { data: [] }),
+    const fetchFn: FetchMock = vi.fn(async () =>
+      respuestaJson(paginas.shift() ?? { data: [] }),
     );
     const cliente = new ClienteHttpQlik(
       "tenant.eu.qlikcloud.com",
