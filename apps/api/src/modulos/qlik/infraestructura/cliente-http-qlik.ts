@@ -151,7 +151,7 @@ export class ClienteHttpQlik implements ServicioQlik {
   > {
     const respuesta = await this.solicitarJson<
       ListaQlik<ConectorAutomatizacionQlik>
-    >({ metodo: "GET", ruta: "/api/workflows/connectors" });
+    >({ metodo: "GET", ruta: "/api/workflows/automation-connectors" });
     return respuesta.data ?? [];
   }
 
