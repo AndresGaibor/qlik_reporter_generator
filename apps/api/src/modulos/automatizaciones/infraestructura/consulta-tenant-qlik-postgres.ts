@@ -11,10 +11,15 @@ export function mapearTenantParaAutomatizaciones(
     dataflowBaseIdQlik?: string | null;
     dataflowBaseNombre?: string | null;
     dataflowPlantillas?: Array<{ id: string; nombre: string }>;
+    modoEjecucion?: string | null;
   } & Record<string, unknown>,
 ) {
   return {
     host: fila.host,
+    modoEjecucion:
+      fila.modoEjecucion === "talend_api"
+        ? ("talend_api" as const)
+        : ("qlik_automate" as const),
     automatizacionBaseIdQlik: fila.automatizacionBaseIdQlik,
     automatizacionBaseNombre: fila.automatizacionBaseNombre,
     dataflowBaseIdQlik: fila.dataflowBaseIdQlik,

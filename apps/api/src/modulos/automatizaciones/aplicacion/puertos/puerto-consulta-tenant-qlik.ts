@@ -6,5 +6,6 @@ export interface PuertoConsultaTenantQlik {
     dataflowBaseIdQlik?: string | null;
     dataflowBaseNombre?: string | null;
     dataflowPlantillas?: Array<{ id: string; nombre: string }>;
+    modoEjecucion?: "qlik_automate" | "talend_api";
   } | null>;
 }

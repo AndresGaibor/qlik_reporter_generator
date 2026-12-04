@@ -18,7 +18,10 @@ export function PanelEstadoEjecucion({
   cancelando: boolean;
   onCancelar: () => void;
 }) {
-  const estado = presentarEstadoEjecucionReporte(ejecucion.estado);
+  const estado = presentarEstadoEjecucionReporte(ejecucion.estado, {
+    estadoDespacho: ejecucion.estadoDespacho,
+    estadoReconciliacion: ejecucion.estadoReconciliacion,
+  });
   const enCancelacion = cancelando || ejecucion.estado === "cancelando";
   const [ahora, setAhora] = useState(() => Date.now());
 
@@ -79,6 +82,11 @@ export function PanelEstadoEjecucion({
           </p>
           {fase && (
             <p className="mt-2 text-[13px] text-ink-500">Fase: {fase}</p>
+          )}
+          {ejecucion.mensajeEstado && (
+            <p className="mt-2 text-[13px] text-ink-500">
+              {ejecucion.mensajeEstado}
+            </p>
           )}
         </div>
       </div>

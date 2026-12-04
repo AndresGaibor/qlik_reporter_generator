@@ -278,9 +278,12 @@ test("ejecutar desde la lista exige confirmación de riesgo y reintenta con H1",
     confirmar?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(2));
+  const clave = claveEnviada(0);
+  expect(clave).toEqual(expect.any(String));
   expect(api.ejecutarReporte).toHaveBeenNthCalledWith(
     2,
     "11111111-1111-4111-8111-111111111111",
+    clave,
     { hashDataflowSha256: h1 },
   );
 });
@@ -485,3 +488,10 @@ test("mantiene el modal abierto cuando falla el inicio de la ejecución", async 
   expect(container?.querySelector("dialog")).toBeTruthy();
   expect(navegacion.navegar).not.toHaveBeenCalled();
 });
+
+function claveEnviada(indice: number): unknown {
+  const espia = api.ejecutarReporte as unknown as {
+    mock: { calls: unknown[][] };
+  };
+  return espia.mock.calls[indice]?.[1];
+}

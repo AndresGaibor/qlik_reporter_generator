@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "bun:test";
 import { Readable, Writable } from "node:stream";
 import { Hono } from "hono";
+import type { EntradaSolicitarEjecucionReporte } from "../aplicacion/motor/solicitar-ejecucion-reporte.js";
 import {
   crearRutasReportesDataflow,
   filtrarFlujosVisibles,
@@ -1229,5 +1230,105 @@ describe("PUT /api/reportes/:flujoId/compartido", () => {
 
     expect(respuesta.status).toBe(422);
     expect(guardarCompartidoReporte).not.toHaveBeenCalled();
+  });
+});
+
+describe("motor persistente de reportes", () => {
+  const ejecucion = {
+    id: "11111111-1111-4111-8111-111111111111",
+    organizacionId: "org-1",
+    tenantQlikId: "tenant-1",
+    flujoIdQlik: "df-1",
+    flujoNombreSnapshot: "Ventas",
+    automatizacionIdQlik: "worker-1",
+    ejecutadoPorUsuarioId: "user-1",
+    hashDataflowSha256: "a".repeat(64),
+    scriptDataflow: "SELECT 1;",
+    sqlBigQueryCompilado: "SELECT 1",
+    scriptExportacion: "SELECT 1",
+    uriBaseGcs: "gs://bucket/ventas/",
+    estado: "preparando",
+    estadoDespacho: "pendiente",
+    estadoReconciliacion: "pendiente",
+    versionCompilador: 3,
+    etapaError: null,
+    mensajeError: null,
+    creadoEn: new Date("2026-01-01T00:00:00.000Z"),
+  };
+
+  it("obtiene una ejecución individual sin sincronizar todo el historial", async () => {
+    const listarEjecuciones = vi.fn(async () => {
+      throw new Error("no debe listar el historial");
+    });
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "df-1", appId: "app-1", name: "Ventas" },
+        ]),
+      },
+      {
+        motorEjecucionActivo: true,
+        repositorioReportes: {
+          listarEjecuciones,
+          listarUltimasEjecucionesPorFlujo: vi.fn(async () => []),
+          obtenerEjecucionPorId: vi.fn(async () => ejecucion),
+          listarJobsBigQueryPorEjecucion: vi.fn(async () => []),
+        },
+      },
+    );
+
+    const respuesta = await app.request(
+      "/api/reportes/df-1/ejecuciones/11111111-1111-4111-8111-111111111111",
+    );
+
+    expect(respuesta.status).toBe(200);
+    const cuerpo = (await respuesta.json()) as {
+      datos: { id: string; estadoDespacho: string; mensajeEstado: string };
+    };
+    expect(cuerpo.datos.id).toBe(ejecucion.id);
+    expect(cuerpo.datos.estadoDespacho).toBe("pendiente");
+    expect(cuerpo.datos.mensajeEstado).toContain("en espera");
+    expect(listarEjecuciones).not.toHaveBeenCalled();
+  });
+
+  it("exige Idempotency-Key y acepta sin runId remoto", async () => {
+    let recibida: EntradaSolicitarEjecucionReporte | undefined;
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "df-1", appId: "app-1", name: "Ventas" },
+        ]),
+      },
+      {
+        resolverSolicitarEjecucion:
+          async () => async (entrada: EntradaSolicitarEjecucionReporte) => {
+            recibida = entrada;
+            return {
+              ejecucionReporteId: "11111111-1111-4111-8111-111111111111",
+              estado: "preparando",
+              runId: null,
+              carpetaDescargas: "ventas/",
+              estadoDespacho: "pendiente",
+              estadoHttp: 202 as const,
+            };
+          },
+      },
+    );
+
+    const sinClave = await app.request("/api/reportes/df-1/ejecuciones", {
+      method: "POST",
+    });
+    expect(sinClave.status).toBe(400);
+
+    const respuesta = await app.request("/api/reportes/df-1/ejecuciones", {
+      method: "POST",
+      headers: { "Idempotency-Key": "clave-prueba-123" },
+      body: JSON.stringify({}),
+    });
+    expect(respuesta.status).toBe(202);
+    const cuerpo = (await respuesta.json()) as { datos: { runId: unknown } };
+    expect(cuerpo.datos.runId).toBeNull();
+    expect(recibida?.claveIdempotencia).toBe("clave-prueba-123");
+    expect(recibida?.hashSolicitud).toMatch(/^[a-f0-9]{64}$/);
   });
 });

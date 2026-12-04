@@ -25,13 +25,15 @@ test("usa el ID Qlik para detalle, historial y ejecución", async () => {
 
   await obtenerReporte("df 1");
   await obtenerEjecucionesReporte("df 1");
-  await ejecutarReporte("df 1");
+  await ejecutarReporte("df 1", "clave-prueba-123");
   await obtenerDataflowBaseReporte();
   await crearReporteDesdePlantilla("Ventas");
 
   expect(get).toHaveBeenCalledWith("/reportes/df%201");
   expect(get).toHaveBeenCalledWith("/reportes/df%201/ejecuciones");
-  expect(post).toHaveBeenCalledWith("/reportes/df%201/ejecuciones");
+  expect(post).toHaveBeenCalledWith("/reportes/df%201/ejecuciones", undefined, {
+    headers: { "Idempotency-Key": "clave-prueba-123" },
+  });
   expect(get).toHaveBeenCalledWith("/reportes/plantilla-base");
   expect(post).toHaveBeenCalledWith("/reportes/desde-plantilla", {
     nombre: "Ventas",

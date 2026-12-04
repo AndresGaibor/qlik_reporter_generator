@@ -1,6 +1,7 @@
 export type RolAdministracion = "admin" | "usuario";
 export type EstadoOrganizacion = "activa" | "suspendida";
 export type EstadoTenantQlik = "activo" | "desconectado" | "suspendido";
+export type ModoEjecucionAdministrable = "qlik_automate" | "talend_api";
 
 export interface OrganizacionAdministrable {
   id: string;
@@ -17,6 +18,7 @@ export interface TenantQlikAdministrable {
   nombre: string | null;
   estado: EstadoTenantQlik;
   esPrincipal: boolean;
+  modoEjecucion?: ModoEjecucionAdministrable;
   automatizacionBaseIdQlik?: string | null;
   automatizacionBaseNombre?: string | null;
   dataflowBaseIdQlik?: string | null;
@@ -141,6 +143,11 @@ export interface RepositorioAdministracion {
     organizacionId: string,
     tenantQlikId: string,
     plantillas: Array<{ id: string; nombre: string }>,
+  ): Promise<TenantQlikAdministrable | null>;
+  configurarModoEjecucion(
+    organizacionId: string,
+    tenantQlikId: string,
+    modo: ModoEjecucionAdministrable,
   ): Promise<TenantQlikAdministrable | null>;
   eliminarTenantQlik(
     organizacionId: string,

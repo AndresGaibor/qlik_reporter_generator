@@ -106,6 +106,49 @@ describe("SincronizarEjecucionesReporte", () => {
     });
   });
 
+  it("traduce un 401 de Talend sin afirmar que el token expiró", async () => {
+    const marcarError = vi.fn(async () => undefined);
+    const repo = {
+      listarEjecuciones: vi.fn(async () => [
+        {
+          id: "e-talend",
+          runIdQlik: "run-talend",
+          automatizacionIdQlik: "auto-talend",
+          estado: "iniciada",
+        },
+      ]),
+      marcarEjecucionError: marcarError,
+    };
+    const listar = vi.fn(async () => [{ id: "run-talend", status: "failed" }]);
+    const solicitarJson = vi.fn(async () => ({
+      id: "run-talend",
+      status: "failed",
+      error: [
+        {
+          endpoint: {
+            name: "Get Task Execution Status",
+            datasource: "Talend Cloud",
+          },
+          response: { status: 401, body: { detail: "Invalid token" } },
+        },
+      ],
+    }));
+
+    await llamada(repo, { listarEjecuciones: listar, solicitarJson } as never);
+
+    expect(marcarError).toHaveBeenCalledWith(
+      "e-talend",
+      "talend-autenticacion",
+      expect.stringContaining("Personal Access Token"),
+      expect.any(Date),
+    );
+    const mensaje = String(
+      (marcarError.mock.calls[0] as unknown as [string, string, string])?.[2] ??
+        "",
+    );
+    expect(mensaje.toLowerCase()).not.toContain("expiró");
+  });
+
   it("marca detenidas las ejecuciones cuyo automate fue eliminado y continúa con los demás", async () => {
     const marcarEstado = vi.fn(async () => undefined);
     const repo = {

@@ -90,25 +90,31 @@ export function obtenerEjecucionesReporte(id: string) {
   return clienteApi.get<DetalleEjecucionReporte[]>(`${idUrl(id)}/ejecuciones`);
 }
 
-export async function obtenerEjecucionReporte(
+export function obtenerEjecucionReporte(
   id: string,
   ejecucionId: string,
-): Promise<DetalleEjecucionReporte | null> {
-  const ejecuciones = await obtenerEjecucionesReporte(id);
-  return ejecuciones.find((ejecucion) => ejecucion.id === ejecucionId) ?? null;
+): Promise<DetalleEjecucionReporte> {
+  return clienteApi.get<DetalleEjecucionReporte>(
+    `${idUrl(id)}/ejecuciones/${encodeURIComponent(ejecucionId)}`,
+  );
 }
 
 export function ejecutarReporte(
   id: string,
+  claveIdempotencia: string,
   confirmacionRiesgo?: { hashDataflowSha256: string },
 ) {
   return clienteApi.post<{
-    runId: string;
+    runId: string | null;
     ejecucionReporteId: string;
+    estado: string;
     carpetaDescargas: string;
+    estadoDespacho?: string;
+    mensaje?: string;
   }>(
     `${idUrl(id)}/ejecuciones`,
-    ...(confirmacionRiesgo ? [{ confirmacionRiesgo }] : []),
+    confirmacionRiesgo ? { confirmacionRiesgo } : undefined,
+    { headers: { "Idempotency-Key": claveIdempotencia } },
   );
 }
 

@@ -251,6 +251,7 @@ export function PaginaDetalleTenant({
               <SeccionTalend
                 organizacionId={tenantId}
                 tenantQlikId={tenantQlikPrincipal.id}
+                modoEjecucion={tenantQlikPrincipal.modoEjecucion}
               />
             </SeccionAnclada>
           )}

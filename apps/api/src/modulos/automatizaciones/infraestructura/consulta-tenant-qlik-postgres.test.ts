@@ -5,6 +5,7 @@ describe("mapearTenantParaAutomatizaciones", () => {
   it("mapea correctamente los campos de tenant para automatizaciones", () => {
     const tenant = mapearTenantParaAutomatizaciones({
       host: "empresa.us.qlikcloud.com",
+      modoEjecucion: "qlik_automate",
       automatizacionBaseIdQlik: "base-1",
       automatizacionBaseNombre: "Base",
       dataflowBaseIdQlik: "dataflow-base-1",
@@ -13,6 +14,7 @@ describe("mapearTenantParaAutomatizaciones", () => {
 
     expect(tenant).toEqual({
       host: "empresa.us.qlikcloud.com",
+      modoEjecucion: "qlik_automate",
       automatizacionBaseIdQlik: "base-1",
       automatizacionBaseNombre: "Base",
       dataflowBaseIdQlik: "dataflow-base-1",

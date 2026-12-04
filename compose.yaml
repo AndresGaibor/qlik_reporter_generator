@@ -61,6 +61,25 @@ services:
       - qlik-network
       - egress-network
 
+  motor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    command: ["node", "dist/motor.js"]
+    environment:
+      NODE_ENV: production
+      CIFRADO_CLAVE_PRINCIPAL: ${CIFRADO_CLAVE_PRINCIPAL:-}
+      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD}@postgres:5432/qlik_automatizaciones
+      MOTOR_EJECUCION_ACTIVO: ${MOTOR_EJECUCION_ACTIVO:-true}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - qlik-network
+      - egress-network
+
   web:
     build:
       context: .

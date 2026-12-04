@@ -243,7 +243,9 @@ test("requiere confirmación de riesgo y reintenta con H1 tras el modal", async 
     confirmar?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(2));
-  expect(api.ejecutarReporte).toHaveBeenNthCalledWith(2, "df-1", {
+  const clave = claveEnviada(0);
+  expect(clave).toEqual(expect.any(String));
+  expect(api.ejecutarReporte).toHaveBeenNthCalledWith(2, "df-1", clave, {
     hashDataflowSha256: h1,
   });
 });
@@ -311,7 +313,9 @@ test("reemplaza H1 por H2 si el backend vuelve a exigir confirmación", async ()
   );
   await click("Ejecutar de todas formas");
   await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(2));
-  expect(api.ejecutarReporte).toHaveBeenNthCalledWith(2, "df-1", {
+  const clave = claveEnviada(0);
+  expect(clave).toEqual(expect.any(String));
+  expect(api.ejecutarReporte).toHaveBeenNthCalledWith(2, "df-1", clave, {
     hashDataflowSha256: h1,
   });
   await vi.waitFor(() =>
@@ -321,9 +325,14 @@ test("reemplaza H1 por H2 si el backend vuelve a exigir confirmación", async ()
   );
   await click("Ejecutar de todas formas");
   await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(3));
-  expect(api.ejecutarReporte).toHaveBeenNthCalledWith(3, "df-1", {
-    hashDataflowSha256: h2,
-  });
+  const claveConfirmacion = claveEnviada(0);
+  expect(claveConfirmacion).toEqual(expect.any(String));
+  expect(api.ejecutarReporte).toHaveBeenNthCalledWith(
+    3,
+    "df-1",
+    claveConfirmacion,
+    { hashDataflowSha256: h2 },
+  );
 });
 
 test("abre la pestaña historial cuando el hash indica #historial", async () => {
@@ -423,3 +432,10 @@ test("ofrece ver descargas y navega al historial del reporte", async () => {
     search: { vista: "reportes", reporte: "df-1" },
   });
 });
+
+function claveEnviada(indice: number): unknown {
+  const espia = api.ejecutarReporte as unknown as {
+    mock: { calls: unknown[][] };
+  };
+  return espia.mock.calls[indice]?.[1];
+}

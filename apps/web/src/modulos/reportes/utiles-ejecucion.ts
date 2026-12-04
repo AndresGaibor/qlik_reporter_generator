@@ -22,7 +22,24 @@ const ESTADOS_REPORTE: Record<EstadoEjecucionReporte, EstadoPresentado> = {
 
 export function presentarEstadoEjecucionReporte(
   estado: string | null | undefined,
+  contexto?: {
+    estadoDespacho?: string | null;
+    estadoReconciliacion?: string | null;
+  },
 ): EstadoPresentado {
+  if (contexto?.estadoReconciliacion === "bloqueado_credenciales")
+    return { etiqueta: "Conexión requerida", tono: "error", enCurso: true };
+  if (contexto?.estadoReconciliacion === "requiere_revision")
+    return { etiqueta: "Requiere revisión", tono: "neutral", enCurso: false };
+  if (contexto?.estadoDespacho === "resultado_desconocido")
+    return { etiqueta: "Verificando inicio", tono: "progreso", enCurso: true };
+  if (
+    estado === "preparando" &&
+    (contexto?.estadoDespacho === "pendiente" ||
+      contexto?.estadoDespacho === "reservado" ||
+      contexto?.estadoDespacho === "preparando_worker")
+  )
+    return { etiqueta: "En cola", tono: "progreso", enCurso: true };
   if (!estado)
     return { etiqueta: "Sin estado", tono: "neutral", enCurso: false };
   return (

@@ -147,6 +147,19 @@ export class RepositorioAdministracionPostgres
     );
   }
 
+  async configurarModoEjecucion(
+    organizacionId: string,
+    tenantQlikId: string,
+    modo: "qlik_automate" | "talend_api",
+  ): Promise<TenantQlikAdministrable | null> {
+    return ConsultaTenantQlik.configurarModoEjecucion(
+      this.db,
+      organizacionId,
+      tenantQlikId,
+      modo,
+    );
+  }
+
   async eliminarTenantQlik(organizacionId: string, tenantQlikId: string) {
     return ConsultaTenantQlik.eliminarTenantQlik(
       this.db,

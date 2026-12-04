@@ -51,6 +51,13 @@ export type ActualizarTenant = z.infer<typeof esquemaActualizarTenant>;
 export type AgregarUsuario = z.infer<typeof esquemaAgregarUsuario>;
 export type ActualizarUsuario = z.infer<typeof esquemaActualizarUsuario>;
 
+export const esquemaModoEjecucion = z.enum(["qlik_automate", "talend_api"]);
+export type ModoEjecucion = z.infer<typeof esquemaModoEjecucion>;
+
+export const esquemaConfigurarModoEjecucion = z.object({
+  modo: esquemaModoEjecucion,
+});
+
 export const esquemaTenantQlik = z.object({
   id: z.string(),
   organizacionId: z.string(),
@@ -59,6 +66,7 @@ export const esquemaTenantQlik = z.object({
   nombre: z.string().nullable(),
   estado: z.enum(["activo", "desconectado", "suspendido"]),
   esPrincipal: z.boolean(),
+  modoEjecucion: esquemaModoEjecucion.optional().default("qlik_automate"),
   automatizacionBaseIdQlik: z.string().nullable().optional(),
   automatizacionBaseNombre: z.string().nullable().optional(),
   dataflowBaseIdQlik: z.string().nullable().optional(),

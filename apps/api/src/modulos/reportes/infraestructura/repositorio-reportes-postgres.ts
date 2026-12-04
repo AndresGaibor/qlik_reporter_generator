@@ -1,4 +1,14 @@
-import { and, desc, eq, inArray, max, or, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  max,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { ConexionDb } from "../../../plataforma/persistencia/conexion.js";
 import {
   descargasCompartidas,
@@ -14,8 +24,8 @@ import type {
   GuardarResultadoEjecucionPersistido,
   JobBigQueryPersistido,
   PuertoRepositorioReportes,
-  ResumenEjecucionDescarga,
   ResultadoEjecucionPersistido,
+  ResumenEjecucionDescarga,
 } from "../aplicacion/puertos/puerto-repositorio-reportes.js";
 
 export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
@@ -207,7 +217,16 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
         iniciadoEn,
         actualizadoEn: new Date(),
       })
-      .where(eq(ejecucionesReportes.id, id));
+      .where(
+        and(
+          eq(ejecucionesReportes.id, id),
+          inArray(ejecucionesReportes.estado, ["preparando", "cancelando"]),
+          or(
+            isNull(ejecucionesReportes.runIdQlik),
+            eq(ejecucionesReportes.runIdQlik, runIdQlik),
+          ),
+        ),
+      );
   }
 
   async marcarEjecucionError(
@@ -227,7 +246,16 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
         finalizadoEn,
         actualizadoEn: new Date(),
       })
-      .where(eq(ejecucionesReportes.id, id));
+      .where(
+        and(
+          eq(ejecucionesReportes.id, id),
+          notInArray(ejecucionesReportes.estado, [
+            "completada",
+            "error",
+            "detenida",
+          ]),
+        ),
+      );
   }
 
   async marcarEjecucionCompletada(
@@ -237,7 +265,16 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
     await this.db
       .update(ejecucionesReportes)
       .set({ estado: "completada", finalizadoEn, actualizadoEn: new Date() })
-      .where(eq(ejecucionesReportes.id, id));
+      .where(
+        and(
+          eq(ejecucionesReportes.id, id),
+          notInArray(ejecucionesReportes.estado, [
+            "completada",
+            "error",
+            "detenida",
+          ]),
+        ),
+      );
   }
 
   async marcarCancelacionSolicitada(
@@ -254,7 +291,16 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
         motivoDetencion: "usuario",
         actualizadoEn: new Date(),
       })
-      .where(eq(ejecucionesReportes.id, ejecucionId));
+      .where(
+        and(
+          eq(ejecucionesReportes.id, ejecucionId),
+          notInArray(ejecucionesReportes.estado, [
+            "completada",
+            "error",
+            "detenida",
+          ]),
+        ),
+      );
   }
 
   async marcarEjecucionDetenida(
@@ -268,7 +314,16 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
         finalizadoEn: fecha,
         actualizadoEn: new Date(),
       })
-      .where(eq(ejecucionesReportes.id, ejecucionId));
+      .where(
+        and(
+          eq(ejecucionesReportes.id, ejecucionId),
+          notInArray(ejecucionesReportes.estado, [
+            "completada",
+            "error",
+            "detenida",
+          ]),
+        ),
+      );
   }
 
   async listarEjecuciones(
@@ -327,7 +382,16 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
     await this.db
       .update(ejecucionesReportes)
       .set({ estado, finalizadoEn, actualizadoEn: new Date() })
-      .where(eq(ejecucionesReportes.id, id));
+      .where(
+        and(
+          eq(ejecucionesReportes.id, id),
+          notInArray(ejecucionesReportes.estado, [
+            "completada",
+            "error",
+            "detenida",
+          ]),
+        ),
+      );
   }
 
   async listarEjecucionesDescargas(
@@ -521,8 +585,7 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
         tamanoAlmacenadoBytes: entrada.tamanoAlmacenadoBytes,
         objetosFuente: entrada.objetosFuente,
         partesDescarga: entrada.partesDescarga,
-        maximoFilasPorArchivoAplicado:
-          entrada.maximoFilasPorArchivoAplicado,
+        maximoFilasPorArchivoAplicado: entrada.maximoFilasPorArchivoAplicado,
         disponibleEn: entrada.disponibleEn,
         actualizadoEn: ahora,
       })
@@ -533,8 +596,7 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
           tamanoAlmacenadoBytes: entrada.tamanoAlmacenadoBytes,
           objetosFuente: entrada.objetosFuente,
           partesDescarga: entrada.partesDescarga,
-          maximoFilasPorArchivoAplicado:
-            entrada.maximoFilasPorArchivoAplicado,
+          maximoFilasPorArchivoAplicado: entrada.maximoFilasPorArchivoAplicado,
           disponibleEn: entrada.disponibleEn,
           actualizadoEn: ahora,
         },
@@ -678,7 +740,7 @@ export class RepositorioReportesPostgres implements PuertoRepositorioReportes {
   }
 }
 
-function mapearEjecucion(
+export function mapearEjecucion(
   fila: typeof ejecucionesReportes.$inferSelect,
 ): EjecucionReportePersistida {
   return {
@@ -688,6 +750,22 @@ function mapearEjecucion(
     origenEjecucion: (fila.origenEjecucion ??
       "legacy") as EjecucionReportePersistida["origenEjecucion"],
     estado: fila.estado as EjecucionReportePersistida["estado"],
+    estadoDespacho:
+      fila.estadoDespacho as EjecucionReportePersistida["estadoDespacho"],
+    estadoReconciliacion:
+      fila.estadoReconciliacion as EjecucionReportePersistida["estadoReconciliacion"],
+    contratoWorkerJson: fila.contratoWorkerJson as Record<
+      string,
+      unknown
+    > | null,
+    cancelacionDetalleJson: fila.cancelacionDetalleJson as Record<
+      string,
+      unknown
+    > | null,
+    modoEjecucion:
+      fila.modoEjecucion as EjecucionReportePersistida["modoEjecucion"],
+    ejecucionIdTalend: fila.ejecucionIdTalend,
+    configuracionEjecutorId: fila.configuracionEjecutorId,
   };
 }
 

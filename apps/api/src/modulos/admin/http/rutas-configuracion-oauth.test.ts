@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { SCOPES_IDENTIDAD_OBLIGATORIOS } from "@qlik/contratos/admin";
 import { Hono } from "hono";
 import type { RepositorioAdministracion } from "../aplicacion/puertos/repositorio-administracion.js";
-import { SCOPES_IDENTIDAD_OBLIGATORIOS } from "@qlik/contratos/admin";
 import { crearRutasConfiguracionOAuth } from "./rutas-configuracion-oauth.js";
 
 const scopesValidos = ["offline_access", ...SCOPES_IDENTIDAD_OBLIGATORIOS];

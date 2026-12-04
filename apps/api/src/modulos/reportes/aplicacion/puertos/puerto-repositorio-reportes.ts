@@ -1,3 +1,8 @@
+import type {
+  EstadoDespachoEjecucionReporte,
+  EstadoReconciliacionEjecucionReporte,
+} from "@qlik/contratos";
+
 export type EstadoEjecucionReportePersistida =
   | "preparando"
   | "iniciada"
@@ -57,6 +62,9 @@ export interface CrearEjecucionReportePersistida {
   flujoNombreSnapshot: string;
   flujoEspacioIdQlik?: string | null;
   automatizacionIdQlik: string;
+  modoEjecucion?: "qlik_automate" | "talend_api";
+  ejecucionIdTalend?: string | null;
+  configuracionEjecutorId?: string | null;
   hashDataflowSha256: string;
   scriptDataflow: string;
   sqlBigQueryCompilado: string;
@@ -67,6 +75,12 @@ export interface CrearEjecucionReportePersistida {
   bigqueryLocation?: string | null;
   estado: "preparando";
   versionCompilador: number;
+  estadoDespacho?: EstadoDespachoEjecucionReporte;
+  estadoReconciliacion?: EstadoReconciliacionEjecucionReporte;
+  claveIdempotencia?: string | null;
+  hashSolicitud?: string | null;
+  proximaReconciliacionEn?: Date | null;
+  contratoWorkerJson?: Record<string, unknown> | null;
 }
 
 export interface EjecucionReportePersistida
@@ -90,6 +104,19 @@ export interface EjecucionReportePersistida
   iniciadoEn?: Date | null;
   finalizadoEn?: Date | null;
   creadoEn?: Date;
+  estadoDespacho?: EstadoDespachoEjecucionReporte;
+  estadoReconciliacion?: EstadoReconciliacionEjecucionReporte;
+  claveIdempotencia?: string | null;
+  hashSolicitud?: string | null;
+  intentosDespacho?: number;
+  despachoIniciadoEn?: Date | null;
+  proximaReconciliacionEn?: Date | null;
+  ultimaReconciliacionEn?: Date | null;
+  reconciliacionError?: string | null;
+  referenciaDiagnostico?: string | null;
+  versionRegistro?: number;
+  contratoWorkerJson?: Record<string, unknown> | null;
+  cancelacionDetalleJson?: Record<string, unknown> | null;
 }
 
 export type FuenteFilasExportadasPersistida =

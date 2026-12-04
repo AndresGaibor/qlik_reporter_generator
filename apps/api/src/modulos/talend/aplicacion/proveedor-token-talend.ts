@@ -3,11 +3,28 @@ export interface ConfiguracionProveedorTalend {
   clientId: string;
   clientSecret: string;
   audience?: string;
+  /** Identifica organización/tenant/versión para aislar la caché. */
+  claveAislamiento?: string;
+  timeoutMs?: number;
 }
 
 interface TokenTalend {
   token: string;
   expiraEn: number;
+}
+
+export class ErrorTokenTalend extends Error {
+  constructor(
+    message: string,
+    readonly codigo:
+      | "CREDENCIALES_RECHAZADAS"
+      | "SERVICIO_NO_DISPONIBLE"
+      | "RESPUESTA_INVALIDA"
+      | "TIEMPO_AGOTADO",
+  ) {
+    super(message);
+    this.name = "ErrorTokenTalend";
+  }
 }
 
 /**
@@ -43,6 +60,10 @@ export class ProveedorTokenTalend {
     return nuevo.token;
   }
 
+  invalidar(configuracion: ConfiguracionProveedorTalend) {
+    this.cache.delete(this.clave(configuracion));
+  }
+
   limpiar(claveConfiguracion?: string) {
     if (claveConfiguracion) {
       this.cache.delete(claveConfiguracion);
@@ -58,34 +79,73 @@ export class ProveedorTokenTalend {
     const credenciales = Buffer.from(
       `${configuracion.clientId}:${configuracion.clientSecret}`,
     ).toString("base64");
-    const respuesta = await this.fetchImpl(`${base}/security/oauth/token`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${credenciales}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        audience: configuracion.audience ?? base,
-        grant_type: "client_credentials",
-      }),
-    });
-    if (!respuesta.ok) {
-      throw new Error(
-        `Talend rechazó las credenciales de servicio (HTTP ${respuesta.status})`,
+    let respuesta: Response;
+    try {
+      respuesta = await this.fetchImpl(`${base}/security/oauth/token`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${credenciales}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          audience: configuracion.audience ?? base,
+          grant_type: "client_credentials",
+        }),
+        signal: AbortSignal.timeout(configuracion.timeoutMs ?? 10_000),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new ErrorTokenTalend(
+          "Talend no respondió dentro del tiempo esperado",
+          "TIEMPO_AGOTADO",
+        );
+      }
+      throw new ErrorTokenTalend(
+        "No se pudo conectar con Talend",
+        "SERVICIO_NO_DISPONIBLE",
       );
     }
-    const datos = (await respuesta.json()) as {
-      access_token?: unknown;
-      expires_in?: unknown;
-    };
-    if (typeof datos.access_token !== "string" || !datos.access_token) {
-      throw new Error("Talend no devolvió un access token válido");
+    if (respuesta.status === 401 || respuesta.status === 403) {
+      throw new ErrorTokenTalend(
+        `Talend rechazó las credenciales de servicio (HTTP ${respuesta.status})`,
+        "CREDENCIALES_RECHAZADAS",
+      );
     }
-    const segundos =
-      typeof datos.expires_in === "number" && datos.expires_in > 0
-        ? datos.expires_in
-        : 300;
+    if (!respuesta.ok) {
+      throw new ErrorTokenTalend(
+        `Talend no pudo emitir el token (HTTP ${respuesta.status})`,
+        respuesta.status >= 500 || respuesta.status === 429
+          ? "SERVICIO_NO_DISPONIBLE"
+          : "RESPUESTA_INVALIDA",
+      );
+    }
+    let datos: { access_token?: unknown; expires_in?: unknown };
+    try {
+      datos = (await respuesta.json()) as typeof datos;
+    } catch {
+      throw new ErrorTokenTalend(
+        "Talend devolvió una respuesta no válida",
+        "RESPUESTA_INVALIDA",
+      );
+    }
+    if (typeof datos.access_token !== "string" || !datos.access_token) {
+      throw new ErrorTokenTalend(
+        "Talend no devolvió un access token válido",
+        "RESPUESTA_INVALIDA",
+      );
+    }
+    if (
+      typeof datos.expires_in !== "number" ||
+      !Number.isFinite(datos.expires_in) ||
+      datos.expires_in <= 0
+    ) {
+      throw new ErrorTokenTalend(
+        "Talend no informó la vigencia del token",
+        "RESPUESTA_INVALIDA",
+      );
+    }
+    const segundos = datos.expires_in;
     const margen = Math.min(60, Math.max(5, Math.floor(segundos * 0.1)));
     return {
       token: datos.access_token,
@@ -94,6 +154,11 @@ export class ProveedorTokenTalend {
   }
 
   private clave(configuracion: ConfiguracionProveedorTalend) {
-    return `${configuracion.region}:${configuracion.clientId}:${configuracion.audience ?? ""}`;
+    return [
+      configuracion.claveAislamiento ?? "",
+      configuracion.region,
+      configuracion.clientId,
+      configuracion.audience ?? "",
+    ].join("|");
   }
 }

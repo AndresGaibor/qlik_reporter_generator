@@ -65,6 +65,7 @@ test("Qlik Cloud muestra conexiones y abre el formulario bajo demanda", () => {
           nombre: "Producción",
           estado: "activo",
           esPrincipal: true,
+          modoEjecucion: "qlik_automate",
           creadoEn: "2026-07-25",
         },
       ]}
@@ -101,6 +102,7 @@ test("Qlik Cloud evita repetir una URL usada como nombre", () => {
           nombre: `https://${host}`,
           estado: "activo",
           esPrincipal: true,
+          modoEjecucion: "qlik_automate",
           creadoEn: "2026-07-25",
         },
       ]}

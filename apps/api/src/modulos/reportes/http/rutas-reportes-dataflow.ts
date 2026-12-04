@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { esquemaCompartirReporte } from "@qlik/contratos";
 import { type Context, Hono } from "hono";
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
@@ -33,6 +34,12 @@ import {
   type EntradaEjecutarReporte,
   construirCarpetaDescargasReporte,
 } from "../aplicacion/ejecutar-reporte.js";
+import type { PuertoMotorEjecuciones } from "../aplicacion/motor/puerto-motor-ejecucion.js";
+import { SolicitarCancelacionEjecucionReporte } from "../aplicacion/motor/solicitar-cancelacion-reporte.js";
+import type {
+  EntradaSolicitarEjecucionReporte,
+  ResultadoSolicitarEjecucionReporte,
+} from "../aplicacion/motor/solicitar-ejecucion-reporte.js";
 import {
   type AlcanceBigQueryReporte,
   type EstimadorBigQueryReporte,
@@ -69,6 +76,15 @@ export interface DependenciasRutasReportesDataflow {
     organizacionId: string,
   ) => Promise<Array<{ id: string; nombre?: string; correo: string | null }>>;
   repositorioReportes: PuertoRepositorioReportes;
+  motorEjecuciones?: PuertoMotorEjecuciones;
+  motorEjecucionActivo?: boolean;
+  resolverSolicitarEjecucion?: (
+    c: Context,
+  ) => Promise<
+    (
+      entrada: EntradaSolicitarEjecucionReporte,
+    ) => Promise<ResultadoSolicitarEjecucionReporte>
+  >;
   resolverAlmacenamiento?: (
     c: Context,
   ) => Promise<PuertoAlmacenamientoDescargas>;
@@ -328,6 +344,71 @@ export function crearRutasReportesDataflow(
     return responderExito(c, resultado);
   });
 
+  rutas.get("/:flujoId/ejecuciones/:ejecucionId", async (c) => {
+    const flujo = await obtenerFlujo(c);
+    if (!flujo) return noEncontradoDataflow(c);
+    const sesion = await dependencias.resolverSesion(c);
+    const ejecucion =
+      await dependencias.repositorioReportes.obtenerEjecucionPorId(
+        c.req.param("ejecucionId"),
+      );
+    if (
+      !ejecucion ||
+      ejecucion.flujoIdQlik !== flujo.id ||
+      ejecucion.tenantQlikId !== sesion.tenantId ||
+      ejecucion.organizacionId !== sesion.organizacionId
+    ) {
+      return responderError(c, "La ejecución no existe", 404, {
+        codigo: "EJECUCION_NO_ENCONTRADA",
+      });
+    }
+    const jobs =
+      await dependencias.repositorioReportes.listarJobsBigQueryPorEjecucion(
+        ejecucion.id,
+      );
+    return responderExito(c, serializarEjecucion(ejecucion, jobs));
+  });
+
+  rutas.post("/:flujoId/ejecuciones/:ejecucionId/reconciliar", async (c) => {
+    if (!dependencias.motorEjecuciones) {
+      return responderError(c, "El motor persistente no está habilitado", 501, {
+        codigo: "MOTOR_NO_HABILITADO",
+      });
+    }
+    const sesion = await dependencias.resolverSesion(c);
+    const esAdministrador = Boolean(
+      sesion.esSuperadmin || sesion.roles?.some((rol) => rol === "admin"),
+    );
+    if (!esAdministrador) {
+      return responderError(c, "No tienes permiso para reconciliar", 403, {
+        codigo: "EJECUCION_SIN_PERMISO",
+      });
+    }
+    const ejecucion =
+      await dependencias.repositorioReportes.obtenerEjecucionPorId(
+        c.req.param("ejecucionId"),
+      );
+    if (
+      !ejecucion ||
+      ejecucion.flujoIdQlik !== c.req.param("flujoId") ||
+      ejecucion.tenantQlikId !== sesion.tenantId ||
+      ejecucion.organizacionId !== sesion.organizacionId
+    ) {
+      return responderError(c, "La ejecución no existe", 404, {
+        codigo: "EJECUCION_NO_ENCONTRADA",
+      });
+    }
+    await dependencias.motorEjecuciones.crearTrabajo({
+      ejecucionReporteId: ejecucion.id,
+      organizacionId: ejecucion.organizacionId,
+      tenantQlikId: ejecucion.tenantQlikId,
+      tipo:
+        ejecucion.estado === "cancelando" ? "cancelacion" : "reconciliacion",
+      disponibleEn: new Date(),
+    });
+    return responderExito(c, { programado: true });
+  });
+
   rutas.get("/:flujoId/ejecuciones", async (c) => {
     const flujo = await obtenerFlujo(c);
     if (!flujo) return noEncontradoDataflow(c);
@@ -346,7 +427,10 @@ export function crearRutasReportesDataflow(
         Boolean(ejecucion.bigqueryProjectId) &&
         !ejecucion.bigqueryFinalizadoEn,
     );
-    if (hayActivas || hayPendientesBigQuery) {
+    if (
+      !dependencias.motorEjecucionActivo &&
+      (hayActivas || hayPendientesBigQuery)
+    ) {
       let jobsBigQueryParaSincronizar: PuertoJobsBigQuery | undefined;
       if (dependencias.resolverJobsBigQuery) {
         try {
@@ -480,7 +564,10 @@ export function crearRutasReportesDataflow(
   });
 
   rutas.post("/:flujoId/ejecuciones", async (c) => {
-    if (!dependencias.resolverEjecutarReporte)
+    if (
+      !dependencias.resolverEjecutarReporte &&
+      !dependencias.resolverSolicitarEjecucion
+    )
       throw new ErrorAplicacion(
         "EXECUTOR_NOT_CONFIGURED",
         "La ejecución de reportes no está configurada",
@@ -496,10 +583,45 @@ export function crearRutasReportesDataflow(
       // Body opcional.
     }
     try {
-      const ejecutar = await dependencias.resolverEjecutarReporte(c);
+      if (dependencias.resolverSolicitarEjecucion) {
+        const clave = c.req.header("Idempotency-Key")?.trim();
+        if (!clave || !/^[A-Za-z0-9._:-]{8,128}$/.test(clave)) {
+          throw new ErrorAplicacion(
+            "IDEMPOTENCY_KEY_REQUIRED",
+            "Debes enviar una cabecera Idempotency-Key válida",
+            400,
+          );
+        }
+        const solicitar = await dependencias.resolverSolicitarEjecucion(c);
+        const resultado = await solicitar({
+          flujoIdQlik: flujo.id,
+          ...sesion,
+          ...(cuerpo?.confirmacionRiesgo
+            ? { confirmacionRiesgo: cuerpo.confirmacionRiesgo }
+            : {}),
+          claveIdempotencia: clave,
+          hashSolicitud: hashSolicitudEjecucion(flujo.id, cuerpo),
+        });
+        const { estadoHttp, ...datos } = resultado;
+        return responderExito(c, datos, estadoHttp);
+      }
+      const resolverLegacy = dependencias.resolverEjecutarReporte;
+      if (!resolverLegacy)
+        throw new ErrorAplicacion(
+          "EXECUTOR_NOT_CONFIGURED",
+          "La ejecución de reportes no está configurada",
+          500,
+        );
+      const ejecutar = await resolverLegacy(c);
       return responderExito(
         c,
-        await ejecutar({ flujoIdQlik: flujo.id, ...sesion, ...cuerpo }),
+        await ejecutar({
+          flujoIdQlik: flujo.id,
+          ...sesion,
+          ...(cuerpo?.confirmacionRiesgo
+            ? { confirmacionRiesgo: cuerpo.confirmacionRiesgo }
+            : {}),
+        }),
       );
     } catch (error) {
       return respuestaErrorAplicacion(c, error);
@@ -512,19 +634,35 @@ export function crearRutasReportesDataflow(
       ? await dependencias.resolverJobsBigQuery(c)
       : undefined;
     try {
-      const resultado = await new CancelarEjecucionReporte(
-        dependencias.repositorioReportes,
-        jobs,
-      ).ejecutar({
-        ejecucionId: c.req.param("ejecucionId"),
-        flujoIdQlik: c.req.param("flujoId"),
-        tenantId: sesion.tenantId,
-        organizacionId: sesion.organizacionId,
-        usuarioId: sesion.usuarioId,
-        esAdministrador: Boolean(
-          sesion.esSuperadmin || sesion.roles?.some((rol) => rol === "admin"),
-        ),
-      });
+      const resultado = dependencias.motorEjecuciones
+        ? await new SolicitarCancelacionEjecucionReporte(
+            dependencias.motorEjecuciones,
+            dependencias.repositorioReportes,
+          ).ejecutar({
+            ejecucionId: c.req.param("ejecucionId"),
+            flujoIdQlik: c.req.param("flujoId"),
+            tenantId: sesion.tenantId,
+            organizacionId: sesion.organizacionId,
+            usuarioId: sesion.usuarioId,
+            esAdministrador: Boolean(
+              sesion.esSuperadmin ||
+                sesion.roles?.some((rol) => rol === "admin"),
+            ),
+          })
+        : await new CancelarEjecucionReporte(
+            dependencias.repositorioReportes,
+            jobs,
+          ).ejecutar({
+            ejecucionId: c.req.param("ejecucionId"),
+            flujoIdQlik: c.req.param("flujoId"),
+            tenantId: sesion.tenantId,
+            organizacionId: sesion.organizacionId,
+            usuarioId: sesion.usuarioId,
+            esAdministrador: Boolean(
+              sesion.esSuperadmin ||
+                sesion.roles?.some((rol) => rol === "admin"),
+            ),
+          });
       return responderExito(c, resultado);
     } catch (error) {
       return respuestaErrorAplicacion(c, error);
@@ -618,6 +756,44 @@ function noEncontradoDataflow(c: Context) {
   );
 }
 
+function hashSolicitudEjecucion(
+  flujoId: string,
+  cuerpo: { confirmacionRiesgo?: { hashDataflowSha256: string } },
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        flujoId,
+        confirmacionRiesgo:
+          cuerpo.confirmacionRiesgo?.hashDataflowSha256 ?? null,
+      }),
+    )
+    .digest("hex");
+}
+
+function mensajeEstadoEjecucion(ejecucion: {
+  estado: string;
+  estadoDespacho?: string | null;
+  estadoReconciliacion?: string | null;
+  cancelacionSolicitadaEn?: Date | null;
+}): string | null {
+  if (ejecucion.estadoReconciliacion === "bloqueado_credenciales")
+    return "La actualización está bloqueada: la conexión Qlik requiere reconexión.";
+  if (ejecucion.estadoReconciliacion === "requiere_revision")
+    return "La ejecución requiere revisión administrativa antes de continuar.";
+  if (ejecucion.estadoDespacho === "resultado_desconocido")
+    return "No pudimos confirmar si el proveedor inició el procesamiento.";
+  if (
+    ejecucion.estadoDespacho === "pendiente" ||
+    ejecucion.estadoDespacho === "reservado" ||
+    ejecucion.estadoDespacho === "preparando_worker"
+  )
+    return "Tu reporte está en espera; la solicitud está registrada y comenzará cuando haya recursos disponibles.";
+  if (ejecucion.estado === "cancelando")
+    return "Cancelación solicitada; todavía no está confirmada en todos los servicios.";
+  return null;
+}
+
 function serializarBigInts(ejecucion: object): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(ejecucion).map(([clave, valor]) => [
@@ -693,8 +869,24 @@ function serializarEjecucion(
         job: null,
       });
 
+  const camposInternos: Record<string, true> = {
+    claveIdempotencia: true,
+    hashSolicitud: true,
+    contratoWorkerJson: true,
+    cancelacionDetalleJson: true,
+    workerReservadoEn: true,
+    workerLeaseHasta: true,
+    reconciliacionError: true,
+    versionRegistro: true,
+    intentosDespacho: true,
+    despachoIniciadoEn: true,
+    actualizadoEn: true,
+  };
+  const publica = Object.fromEntries(
+    Object.entries(ejecucion).filter(([clave]) => !camposInternos[clave]),
+  );
   return {
-    ...serializarBigInts(ejecucion),
+    ...serializarBigInts(publica),
     jobIdBigQuery: ejecucion.jobIdPrincipalBigQuery ?? null,
     bigQueryProjectId: ejecucion.bigqueryProjectId ?? null,
     bigQueryLocation: ejecucion.bigqueryLocation ?? null,
@@ -705,6 +897,15 @@ function serializarEjecucion(
     automatizacionPersonalId: ejecucion.automatizacionPersonalId ?? null,
     runIdQlik: ejecucion.runIdQlik ?? null,
     flujoEspacioIdQlik: ejecucion.flujoEspacioIdQlik ?? null,
+    estadoDespacho: ejecucion.estadoDespacho ?? null,
+    estadoReconciliacion: ejecucion.estadoReconciliacion ?? null,
+    proximaReconciliacionEn:
+      ejecucion.proximaReconciliacionEn?.toISOString() ?? null,
+    ultimaReconciliacionEn:
+      ejecucion.ultimaReconciliacionEn?.toISOString() ?? null,
+    referenciaDiagnostico: ejecucion.referenciaDiagnostico ?? null,
+    cancelacionServicios: ejecucion.cancelacionDetalleJson ?? null,
+    mensajeEstado: mensajeEstadoEjecucion(ejecucion),
     iniciadoEn: ejecucion.iniciadoEn?.toISOString() ?? null,
     finalizadoEn: ejecucion.finalizadoEn?.toISOString() ?? null,
     creadoEn: (

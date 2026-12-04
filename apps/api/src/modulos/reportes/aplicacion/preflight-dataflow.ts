@@ -28,6 +28,7 @@ export interface EstimadorBigQueryReporte {
 export interface AlcanceBigQueryReporte {
   projectId: string;
   dataset: string;
+  location?: string | null;
   gcsUri?: string;
   credencialesJson?: string;
   estimador?: EstimadorBigQueryReporte;

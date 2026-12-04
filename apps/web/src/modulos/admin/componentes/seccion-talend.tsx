@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  configurarModoEjecucionTenant,
   guardarConfiguracionTalend,
   obtenerConfiguracionTalend,
   probarConfiguracionTalend,
@@ -23,9 +24,11 @@ const REGIONES = [
 export function SeccionTalend({
   organizacionId,
   tenantQlikId,
+  modoEjecucion,
 }: {
   organizacionId: string;
   tenantQlikId: string;
+  modoEjecucion: "qlik_automate" | "talend_api";
 }) {
   const cliente = useQueryClient();
   const { mostrarError, mostrarExito } = useNotificaciones();
@@ -70,6 +73,22 @@ export function SeccionTalend({
     },
     onError: (error: Error) => mostrarError(error.message),
   });
+  const cambiarModo = useMutation({
+    mutationFn: (modo: "qlik_automate" | "talend_api") =>
+      configurarModoEjecucionTenant(organizacionId, tenantQlikId, modo),
+    onSuccess: async () => {
+      mostrarExito("Método de ejecución actualizado.");
+      await Promise.all([
+        cliente.invalidateQueries({
+          queryKey: ["admin-tenants-qlik", organizacionId],
+        }),
+        cliente.invalidateQueries({
+          queryKey: ["admin-talend", organizacionId, tenantQlikId],
+        }),
+      ]);
+    },
+    onError: (error: Error) => mostrarError(error.message),
+  });
 
   const configurada = Boolean(consulta.data?.configurada);
   const secretoGuardado = Boolean(consulta.data?.secretoMascarado);
@@ -88,10 +107,11 @@ export function SeccionTalend({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-section-title font-semibold text-ink-900">
-            Ejecución técnica con Talend
+            Integración con Talend Cloud
           </h2>
           <p className="mt-1 text-sm text-ink-600">
-            Usa una Service Account de Talend en lugar de un token personal.
+            Qlik Automate es el método actual. La ejecución directa con Service
+            Account queda preparada y deshabilitada hasta verificarla.
           </p>
         </div>
         <StatusBadge
@@ -114,6 +134,50 @@ export function SeccionTalend({
           {consulta.data.mensajeError}
         </p>
       )}
+
+      <fieldset className="rounded-md border border-line-200 p-3">
+        <legend className="px-1 text-sm font-medium text-ink-800">
+          Método de ejecución
+        </legend>
+        <div className="mt-2 grid gap-2">
+          <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="radio"
+              name="modo-ejecucion"
+              className="mt-1"
+              checked={modoEjecucion === "qlik_automate"}
+              disabled={cambiarModo.isPending}
+              onChange={() => cambiarModo.mutate("qlik_automate")}
+            />
+            <span>
+              <span className="font-medium text-ink-800">
+                Qlik Automate — Personal Access Token
+              </span>
+              <span className="block text-[13px] text-ink-500">
+                Método actual de la demo. No requiere Service Account.
+              </span>
+            </span>
+          </label>
+          <label className="flex cursor-not-allowed items-start gap-2 text-sm opacity-60">
+            <input
+              type="radio"
+              name="modo-ejecucion"
+              className="mt-1"
+              checked={false}
+              disabled
+            />
+            <span>
+              <span className="font-medium text-ink-800">
+                Talend API — Service Account
+              </span>
+              <span className="block text-[13px] text-ink-500">
+                Preparado. La activación requiere validación funcional con una
+                Service Account real.
+              </span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

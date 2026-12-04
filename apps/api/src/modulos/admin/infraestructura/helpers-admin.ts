@@ -16,6 +16,7 @@ export function mapearTenantQlik(
     nombre: fila.nombre,
     estado: fila.estado as EstadoTenantQlik,
     esPrincipal: fila.esPrincipal,
+    modoEjecucion: fila.modoEjecucion as "qlik_automate" | "talend_api",
     automatizacionBaseIdQlik: fila.automatizacionBaseIdQlik,
     automatizacionBaseNombre: fila.automatizacionBaseNombre,
     dataflowBaseIdQlik: fila.dataflowBaseIdQlik,

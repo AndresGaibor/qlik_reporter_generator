@@ -134,6 +134,25 @@ export const ConsultaTenantQlik = {
     return fila ? mapearTenantQlik(fila) : null;
   },
 
+  async configurarModoEjecucion(
+    db: DbType,
+    organizacionId: string,
+    tenantQlikId: string,
+    modo: "qlik_automate" | "talend_api",
+  ) {
+    const [fila] = await db
+      .update(tenantsQlik)
+      .set({ modoEjecucion: modo, actualizadoEn: new Date() })
+      .where(
+        and(
+          eq(tenantsQlik.id, tenantQlikId),
+          eq(tenantsQlik.organizacionId, organizacionId),
+        ),
+      )
+      .returning();
+    return fila ? mapearTenantQlik(fila) : null;
+  },
+
   async eliminarTenantQlik(
     db: DbType,
     organizacionId: string,

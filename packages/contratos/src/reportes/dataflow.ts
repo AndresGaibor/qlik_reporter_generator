@@ -29,6 +29,42 @@ export type ProgresoEjecucionReporte = z.infer<
   typeof esquemaProgresoEjecucionReporte
 >;
 
+export const esquemaEstadoDespachoEjecucionReporte = z.enum([
+  "pendiente",
+  "reservado",
+  "preparando_worker",
+  "enviando",
+  "confirmado",
+  "resultado_desconocido",
+  "rechazado",
+]);
+export type EstadoDespachoEjecucionReporte = z.infer<
+  typeof esquemaEstadoDespachoEjecucionReporte
+>;
+
+export const esquemaEstadoReconciliacionEjecucionReporte = z.enum([
+  "pendiente",
+  "actualizado",
+  "reintentando",
+  "bloqueado_credenciales",
+  "requiere_revision",
+]);
+export type EstadoReconciliacionEjecucionReporte = z.infer<
+  typeof esquemaEstadoReconciliacionEjecucionReporte
+>;
+
+export const esquemaResultadoInicioEjecucionReporte = z.object({
+  ejecucionReporteId: z.string().uuid(),
+  estado: esquemaEstadoEjecucionReporte,
+  runId: z.string().nullable(),
+  carpetaDescargas: z.string(),
+  estadoDespacho: esquemaEstadoDespachoEjecucionReporte.optional(),
+  mensaje: z.string().optional(),
+});
+export type ResultadoInicioEjecucionReporte = z.infer<
+  typeof esquemaResultadoInicioEjecucionReporte
+>;
+
 export const esquemaRiesgoEjecucionReporte = z.object({
   codigo: z.literal("JOIN_ALTO_VOLUMEN"),
   severidad: z.literal("alta"),
@@ -145,6 +181,24 @@ export const esquemaDetalleEjecucionReporte = z
     scriptExportacion: z.string(),
     uriBaseGcs: z.string().startsWith("gs://"),
     estado: esquemaEstadoEjecucionReporte,
+    estadoDespacho: esquemaEstadoDespachoEjecucionReporte.nullable().optional(),
+    estadoReconciliacion: esquemaEstadoReconciliacionEjecucionReporte
+      .nullable()
+      .optional(),
+    proximaReconciliacionEn: z.string().datetime().nullable().optional(),
+    ultimaReconciliacionEn: z.string().datetime().nullable().optional(),
+    referenciaDiagnostico: z.string().nullable().optional(),
+    mensajeEstado: z.string().nullable().optional(),
+    cancelacionServicios: z
+      .record(
+        z.enum(["qlikAutomate", "talend", "bigquery", "archivos"]),
+        z.object({
+          estado: z.string(),
+          detalle: z.string().nullable().optional(),
+        }),
+      )
+      .nullable()
+      .optional(),
     progreso: esquemaProgresoEjecucionReporte.nullable().optional(),
     cancelacionSolicitadaEn: z.string().datetime().nullable().optional(),
     canceladaPorUsuarioId: z.string().uuid().nullable().optional(),

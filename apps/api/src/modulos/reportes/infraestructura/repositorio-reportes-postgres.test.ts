@@ -132,10 +132,18 @@ describe("RepositorioReportesPostgres", () => {
       new Date("2026-08-19T00:00:00Z"),
     );
 
-    expect(
-      (condicion as { queryChunks: Array<{ name?: string }> }).queryChunks[1]
-        ?.name,
-    ).toBe("id");
+    const nombres: string[] = [];
+    const visitar = (valor: unknown) => {
+      if (!valor || typeof valor !== "object") return;
+      if ("name" in valor && typeof valor.name === "string")
+        nombres.push(valor.name);
+      if ("queryChunks" in valor && Array.isArray(valor.queryChunks))
+        valor.queryChunks.forEach(visitar);
+    };
+    visitar(condicion);
+    expect(nombres).toContain("id");
+    expect(nombres).toContain("estado");
+    expect(nombres).not.toContain("run_id_qlik");
   });
 
   describe("JobBigQuery methods", () => {

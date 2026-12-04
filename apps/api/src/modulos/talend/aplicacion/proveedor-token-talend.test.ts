@@ -66,3 +66,84 @@ describe("ProveedorTokenTalend", () => {
     ).rejects.toThrow("HTTP 401");
   });
 });
+
+describe("ProveedorTokenTalend — aislamiento y errores", () => {
+  it("no comparte tokens entre tenants distintos", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            access_token: `tok-${fetchMock.mock.calls.length}`,
+            expires_in: 600,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    const proveedor = new ProveedorTokenTalend(fetchMock as never, () => 0);
+    const base = { region: "us", clientId: "cid", clientSecret: "secret" };
+    const uno = await proveedor.obtenerToken({
+      ...base,
+      claveAislamiento: "org-1:tenant-1:v1",
+    });
+    const dos = await proveedor.obtenerToken({
+      ...base,
+      claveAislamiento: "org-2:tenant-2:v1",
+    });
+    expect(uno).not.toBe(dos);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("renueva antes de la expiración informada por Talend", async () => {
+    let ahora = 0;
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ access_token: "tok-1", expires_in: 30 }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+    );
+    const proveedor = new ProveedorTokenTalend(fetchMock as never, () => ahora);
+    const config = { region: "us", clientId: "cid", clientSecret: "secret" };
+    await proveedor.obtenerToken(config);
+    ahora = 26_000;
+    await proveedor.obtenerToken(config);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("rechaza una respuesta sin vigencia", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ access_token: "tok-1" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    const proveedor = new ProveedorTokenTalend(fetchMock as never);
+    await expect(
+      proveedor.obtenerToken({
+        region: "us",
+        clientId: "cid",
+        clientSecret: "secret",
+      }),
+    ).rejects.toThrow("vigencia");
+  });
+
+  it("clasifica el tiempo agotado sin exponer credenciales", async () => {
+    const fetchMock = vi.fn(async () => {
+      const error = new Error("timeout");
+      error.name = "TimeoutError";
+      throw error;
+    });
+    const proveedor = new ProveedorTokenTalend(fetchMock as never);
+    await expect(
+      proveedor.obtenerToken({
+        region: "us",
+        clientId: "cid",
+        clientSecret: "no-debe-salir",
+      }),
+    ).rejects.toMatchObject({ codigo: "TIEMPO_AGOTADO" });
+  });
+});

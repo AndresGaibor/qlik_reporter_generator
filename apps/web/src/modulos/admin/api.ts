@@ -13,6 +13,7 @@ import type {
   CrearTenant,
   CrearTenantQlik,
   DetalleTenant,
+  ModoEjecucion,
   ResultadoPruebaTalend,
   Superadmin,
   TenantQlik,
@@ -34,6 +35,7 @@ export type {
   ConfigurarTalend,
   ResultadoPruebaTalend,
   DetalleTenant,
+  ModoEjecucion,
   Superadmin,
   TenantResumen,
   ActualizarUsuario,
@@ -137,6 +139,17 @@ export function marcarTenantQlikPrincipal(
 ) {
   return clienteApi.put<TenantQlik>(
     `/admin/organizaciones/${encodeURIComponent(organizacionId)}/tenants-qlik/${encodeURIComponent(tenantQlikId)}/principal`,
+  );
+}
+
+export function configurarModoEjecucionTenant(
+  organizacionId: string,
+  tenantQlikId: string,
+  modo: ModoEjecucion,
+) {
+  return clienteApi.put<TenantQlik>(
+    `/admin/organizaciones/${encodeURIComponent(organizacionId)}/tenants-qlik/${encodeURIComponent(tenantQlikId)}/modo-ejecucion`,
+    { modo },
   );
 }
 

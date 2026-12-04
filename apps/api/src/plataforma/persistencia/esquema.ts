@@ -83,6 +83,7 @@ export const tenantsQlik = pgTable(
     nombre: text("nombre"),
     estado: text("estado").notNull().default("activo"),
     esPrincipal: boolean("es_principal").notNull().default(false),
+    modoEjecucion: text("modo_ejecucion").notNull().default("qlik_automate"),
     automatizacionBaseIdQlik: text("automatizacion_base_id_qlik"),
     automatizacionBaseNombre: text("automatizacion_base_nombre"),
     dataflowBaseIdQlik: text("dataflow_base_id_qlik"),
@@ -105,6 +106,10 @@ export const tenantsQlik = pgTable(
     ckEstado: check(
       "tenants_estado_check",
       sql`${t.estado} IN ('activo', 'desconectado', 'suspendido')`,
+    ),
+    ckModoEjecucion: check(
+      "tenants_modo_ejecucion_check",
+      sql`${t.modoEjecucion} IN ('qlik_automate', 'talend_api')`,
     ),
   }),
 );
@@ -286,12 +291,32 @@ export const ejecucionesReportes = pgTable(
     flujoEspacioIdQlik: text("flujo_espacio_id_qlik"),
     automatizacionIdQlik: text("automatizacion_id_qlik").notNull(),
     runIdQlik: text("run_id_qlik"),
+    modoEjecucion: text("modo_ejecucion").notNull().default("qlik_automate"),
+    ejecucionIdTalend: text("ejecucion_id_talend"),
+    configuracionEjecutorId: text("configuracion_ejecutor_id"),
     hashDataflowSha256: text("hash_dataflow_sha256").notNull(),
     scriptDataflow: text("script_dataflow").notNull(),
     sqlBigQueryCompilado: text("sql_bigquery_compilado").notNull(),
     scriptExportacion: text("script_exportacion").notNull(),
     uriBaseGcs: text("uri_base_gcs").notNull(),
     estado: text("estado").notNull().default("preparando"),
+    estadoDespacho: text("estado_despacho").notNull().default("pendiente"),
+    estadoReconciliacion: text("estado_reconciliacion")
+      .notNull()
+      .default("pendiente"),
+    claveIdempotencia: text("clave_idempotencia"),
+    hashSolicitud: text("hash_solicitud"),
+    intentosDespacho: integer("intentos_despacho").notNull().default(0),
+    despachoIniciadoEn: timestamp("despacho_iniciado_en"),
+    proximaReconciliacionEn: timestamp("proxima_reconciliacion_en"),
+    ultimaReconciliacionEn: timestamp("ultima_reconciliacion_en"),
+    reconciliacionError: text("reconciliacion_error"),
+    referenciaDiagnostico: text("referencia_diagnostico"),
+    versionRegistro: integer("version_registro").notNull().default(1),
+    workerReservadoEn: timestamp("worker_reservado_en"),
+    workerLeaseHasta: timestamp("worker_lease_hasta"),
+    contratoWorkerJson: jsonb("contrato_worker_json"),
+    cancelacionDetalleJson: jsonb("cancelacion_detalle_json"),
     cancelacionSolicitadaEn: timestamp("cancelacion_solicitada_en"),
     canceladaPorUsuarioId: uuid("cancelada_por_usuario_id").references(
       () => usuarios.id,
@@ -359,6 +384,24 @@ export const ejecucionesReportes = pgTable(
       "ejecuciones_reportes_version_formula_costo_check",
       sql`${t.versionFormulaCosto} IS NULL OR ${t.versionFormulaCosto} >= 1`,
     ),
+    ckEstadoDespacho: check(
+      "ejecuciones_reportes_estado_despacho_check",
+      sql`${t.estadoDespacho} IN ('pendiente', 'reservado', 'preparando_worker', 'enviando', 'confirmado', 'resultado_desconocido', 'rechazado')`,
+    ),
+    ckEstadoReconciliacion: check(
+      "ejecuciones_reportes_estado_reconciliacion_check",
+      sql`${t.estadoReconciliacion} IN ('pendiente', 'actualizado', 'reintentando', 'bloqueado_credenciales', 'requiere_revision')`,
+    ),
+    ckModoEjecucion: check(
+      "ejecuciones_reportes_modo_ejecucion_check",
+      sql`${t.modoEjecucion} IN ('qlik_automate', 'talend_api')`,
+    ),
+    idxDespachoPendiente: index(
+      "idx_ejecuciones_reportes_despacho_pendiente",
+    ).on(t.estadoDespacho, t.creadoEn),
+    idxReconciliacionPendiente: index(
+      "idx_ejecuciones_reportes_reconciliacion_pendiente",
+    ).on(t.estadoReconciliacion, t.proximaReconciliacionEn),
   }),
 );
 
@@ -639,6 +682,62 @@ export const jobsBigQueryEjecucion = pgTable(
     ckEstado: check(
       "jobs_bigquery_estado_check",
       sql`${t.estado} IN ('pendiente', 'running', 'done', 'error')`,
+    ),
+  }),
+);
+
+export const trabajosEjecucion = pgTable(
+  "trabajos_ejecucion",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizacionId: uuid("organizacion_id")
+      .notNull()
+      .references(() => organizaciones.id, { onDelete: "cascade" }),
+    tenantQlikId: uuid("tenant_qlik_id")
+      .notNull()
+      .references(() => tenantsQlik.id, { onDelete: "cascade" }),
+    ejecucionReporteId: uuid("ejecucion_reporte_id")
+      .notNull()
+      .references(() => ejecucionesReportes.id, { onDelete: "cascade" }),
+    tipo: text("tipo").notNull(),
+    estado: text("estado").notNull().default("pendiente"),
+    intentos: integer("intentos").notNull().default(0),
+    maxIntentos: integer("max_intentos").notNull().default(5),
+    disponibleEn: timestamp("disponible_en").notNull().defaultNow(),
+    leaseHasta: timestamp("lease_hasta"),
+    leasePropietario: text("lease_propietario"),
+    versionReserva: integer("version_reserva").notNull().default(0),
+    ultimoErrorCodigo: text("ultimo_error_codigo"),
+    ultimoErrorMensaje: text("ultimo_error_mensaje"),
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+    actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
+    finalizadoEn: timestamp("finalizado_en"),
+  },
+  (t) => ({
+    uqTrabajoPorEjecucion: unique("uq_trabajo_ejecucion_tipo").on(
+      t.ejecucionReporteId,
+      t.tipo,
+    ),
+    idxPendientes: index("idx_trabajos_ejecucion_pendientes").on(
+      t.estado,
+      t.disponibleEn,
+    ),
+    idxTenant: index("idx_trabajos_ejecucion_tenant").on(
+      t.organizacionId,
+      t.tenantQlikId,
+      t.estado,
+    ),
+    ckTipo: check(
+      "trabajos_ejecucion_tipo_check",
+      sql`${t.tipo} IN ('despacho', 'reconciliacion', 'cancelacion')`,
+    ),
+    ckEstado: check(
+      "trabajos_ejecucion_estado_check",
+      sql`${t.estado} IN ('pendiente', 'reservado', 'finalizado', 'fallido', 'bloqueado')`,
+    ),
+    ckIntentos: check(
+      "trabajos_ejecucion_intentos_check",
+      sql`${t.intentos} >= 0 AND ${t.maxIntentos} > 0`,
     ),
   }),
 );

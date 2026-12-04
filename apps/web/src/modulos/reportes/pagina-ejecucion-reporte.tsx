@@ -148,7 +148,10 @@ export function PaginaEjecucionReporte({
     );
   }
 
-  const estado = presentarEstadoEjecucionReporte(ejecucionValida.estado);
+  const estado = presentarEstadoEjecucionReporte(ejecucionValida.estado, {
+    estadoDespacho: ejecucionValida.estadoDespacho,
+    estadoReconciliacion: ejecucionValida.estadoReconciliacion,
+  });
   const enCurso = esEstadoEjecucionEnCurso(ejecucionValida.estado);
 
   return (

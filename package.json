@@ -3,7 +3,7 @@
   "private": true,
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "bun run --parallel dev:api dev:web",
+    "dev": "bun run --parallel dev:api dev:web dev:motor",
     "dev:api": "bun run --cwd apps/api dev",
     "dev:web": "bun run --cwd apps/web dev",
     "build": "bun run --cwd packages/contratos build && bun run --cwd apps/api build && bun run --cwd apps/web build",
@@ -19,7 +19,8 @@
     "db:seed": "bun run --cwd apps/api db:seed",
     "agents:docs": "python3 scripts/agents/generate-agent-docs.py && python3 scripts/agents/enrich-agent-docs.py",
     "agents:index": "python3 scripts/agents/generate-agent-docs.py && python3 scripts/agents/enrich-agent-docs.py",
-    "agents:check": "bun run agents:docs && python3 scripts/agents/check-agent-docs.py && python3 scripts/agents/check-agent-quality.py"
+    "agents:check": "bun run agents:docs && python3 scripts/agents/check-agent-docs.py && python3 scripts/agents/check-agent-quality.py",
+    "dev:motor": "bun run --cwd apps/api motor"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.0",

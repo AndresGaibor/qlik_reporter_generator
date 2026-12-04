@@ -13,10 +13,12 @@ import type {
   ContextoObtenerOCrearAutomatizacionPersonal,
   ObtenerOCrearAutomatizacionPersonal,
 } from "./obtener-o-crear-automatizacion-personal.js";
-import {
-  type AlcanceBigQueryReporte,
-  prepararDataflowActual,
+import type {
+  AlcanceBigQueryReporte,
+  PreparacionDataflowActual,
 } from "./preflight-dataflow.js";
+import { prepararEjecucionReporte } from "./preparar-ejecucion-reporte.js";
+import type { AutomatizacionPersonalPersistida } from "./puertos/puerto-repositorio-automatizaciones-personales.js";
 import type { PuertoRepositorioReportes } from "./puertos/puerto-repositorio-reportes.js";
 import { inyectarContextoTalend } from "./servicio-contexto-talend.js";
 const VERSION_COMPILADOR = 3;
@@ -62,63 +64,6 @@ export class EjecutarReporte {
     ejecucionReporteId: string;
     carpetaDescargas: string;
   }> {
-    const flujo = (await this.qlik.listarFlujos()).find(
-      (item) => item.id === entrada.flujoIdQlik,
-    );
-    if (!flujo)
-      throw new ErrorAplicacion(
-        "DATAFLOW_NO_ENCONTRADO",
-        "El Dataflow no está disponible en el tenant",
-        404,
-      );
-
-    const preparacion = await prepararDataflowActual(
-      this.qlik,
-      flujo.id,
-      this.alcanceBigQuery,
-      flujo.appId ?? flujo.id,
-    );
-    if (
-      (preparacion.riesgosEjecucion ?? []).length > 0 &&
-      entrada.confirmacionRiesgo?.hashDataflowSha256 !==
-        preparacion.hashDataflowSha256
-    ) {
-      throw new ErrorAplicacion(
-        "EXECUTION_RISK_CONFIRMATION_REQUIRED",
-        "Se requiere confirmación para ejecutar este reporte",
-        409,
-        {
-          riesgosEjecucion: preparacion.riesgosEjecucion ?? [],
-          hashDataflowSha256: preparacion.hashDataflowSha256,
-        },
-      );
-    }
-    if (!preparacion.compatible) {
-      throw new ErrorAplicacion(
-        "DATAFLOW_NO_COMPATIBLE",
-        "El Dataflow actual contiene operaciones no soportadas; no se inició Talend",
-        422,
-        { operacionesNoSoportadas: preparacion.operacionesNoSoportadas },
-      );
-    }
-    if (!this.alcanceBigQuery.credencialesJson?.trim()) {
-      throw new ErrorAplicacion(
-        "BIGQUERY_CREDENCIALES_NO_CONFIGURADAS",
-        "La conexión BigQuery del tenant no tiene credenciales JSON configuradas",
-        422,
-      );
-    }
-    if (!this.alcanceBigQuery.estimador) {
-      throw new ErrorAplicacion(
-        "BIGQUERY_ESTIMADOR_NO_CONFIGURADO",
-        "No se pudo validar BigQuery antes de iniciar Talend",
-        500,
-      );
-    }
-    await this.alcanceBigQuery.estimador.estimarConsulta(
-      preparacion.sqlBigQuery,
-    );
-
     const workers = this.workers;
     if (!workers) {
       throw new ErrorAplicacion(
@@ -127,8 +72,14 @@ export class EjecutarReporte {
         500,
       );
     }
-    const worker = await workers.ejecutar(
-      this.resolverContextoWorker(entrada, flujo),
+    const { flujo, preparacion, worker } = await prepararEjecucionReporte(
+      entrada,
+      {
+        qlik: this.qlik,
+        alcanceBigQuery: this.alcanceBigQuery,
+        workers,
+        resolverContextoWorker: this.resolverContextoWorker,
+      },
     );
     const resultado = await this.crearAuditoriaYEjecutar(
       entrada,
@@ -145,14 +96,8 @@ export class EjecutarReporte {
   private async crearAuditoriaYEjecutar(
     entrada: EntradaEjecutarReporte,
     flujo: { id: string; name: string; spaceId?: string | null },
-    worker: Awaited<
-      ReturnType<
-        NonNullable<
-          Pick<ObtenerOCrearAutomatizacionPersonal, "ejecutar">
-        >["ejecutar"]
-      >
-    >,
-    preparacion: Awaited<ReturnType<typeof prepararDataflowActual>>,
+    worker: AutomatizacionPersonalPersistida,
+    preparacion: PreparacionDataflowActual,
   ): Promise<{
     runId: string;
     ejecucionReporteId: string;
@@ -192,6 +137,8 @@ export class EjecutarReporte {
         flujoNombreSnapshot: flujo.name,
         flujoEspacioIdQlik: flujo.spaceId ?? null,
         automatizacionIdQlik: worker.automatizacionIdQlik,
+        modoEjecucion: "qlik_automate",
+        configuracionEjecutorId: worker.id,
         hashDataflowSha256: preparacion.hashDataflowSha256,
         scriptDataflow: preparacion.scriptDataflow,
         sqlBigQueryCompilado: preparacion.sqlBigQuery,
@@ -283,7 +230,7 @@ export function construirCarpetaDescargasReporte(
   return `${segmento}/`;
 }
 
-function construirUriEjecucion(
+export function construirUriEjecucion(
   uriBase: string,
   nombreReporte: string,
   ejecucionId: string,

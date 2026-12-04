@@ -3,6 +3,7 @@ import {
   esquemaConfigurarAutomatizacionBase,
   esquemaConfigurarBigQuery,
   esquemaConfigurarDataflowBase,
+  esquemaConfigurarModoEjecucion,
   esquemaConfigurarTalend,
   esquemaCredencialesBigQuery,
 } from "@qlik/contratos/admin";
@@ -162,6 +163,40 @@ export function crearRutasConfiguracionTenant({
   rutas.put(
     "/tenants/:id/qlik/:tenantQlikId/automatizacion-base",
     handlerAutomatizacionBase,
+  );
+
+  rutas.put(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/modo-ejecucion",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        const entrada = esquemaConfigurarModoEjecucion.parse(
+          await c.req.json(),
+        );
+        if (entrada.modo === "talend_api") {
+          throw new ErrorAplicacion(
+            "TALEND_API_NO_HABILITADA",
+            "La ejecución directa con Service Account está preparada, pero su activación requiere una validación funcional que aún no está disponible. Se conserva Qlik Automate.",
+            422,
+          );
+        }
+        const resultado = await repositorio.configurarModoEjecucion(
+          organizacionId,
+          tenantQlikId,
+          entrada.modo,
+        );
+        if (!resultado) {
+          return responderError(c, "Tenant Qlik no encontrado", 404, {
+            codigo: "NO_ENCONTRADO",
+          });
+        }
+        return responderExito(c, resultado);
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
   );
 
   const handlerObtenerBigQuery = async (c: Context) => {

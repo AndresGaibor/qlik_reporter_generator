@@ -9,7 +9,7 @@ const TERMINALES = new Map<string, "error" | "detenida">([
   ["exceeded limit", "error"],
   ["stopped", "detenida"],
 ]);
-const SNIPPET_ESPERA_TALEND = "087a1ce0-037c-11ee-9163-4dcbc6412d48";
+export const SNIPPET_ESPERA_TALEND = "087a1ce0-037c-11ee-9163-4dcbc6412d48";
 
 export class SincronizarEjecucionesReporte {
   constructor(
@@ -187,6 +187,13 @@ export class SincronizarEjecucionesReporte {
 
     const mensaje = extraerMensajeError(ejecucion.error);
     const etapa = contieneTalend(ejecucion.error) ? "talend" : "ejecucion-qlik";
+    const autenticacion = clasificarAutenticacionTalend(ejecucion.error);
+    if (autenticacion) {
+      return {
+        etapa: "talend-autenticacion",
+        mensaje: autenticacion,
+      };
+    }
 
     return {
       etapa,
@@ -195,6 +202,23 @@ export class SincronizarEjecucionesReporte {
         `La ejecución Qlik finalizó con estado ${ejecucion.status || resumen.status}`,
     };
   }
+}
+
+function clasificarAutenticacionTalend(error: unknown): string | null {
+  for (const item of normalizarErrores(error)) {
+    const endpoint = comoRegistro(item.endpoint);
+    const datasource = textoNoVacio(endpoint?.datasource);
+    if (!`${datasource ?? ""}`.toLowerCase().includes("talend")) continue;
+    const response = comoRegistro(item.response);
+    const status = Number(response?.status);
+    if (status === 401) {
+      return "Talend rechazó la autenticación de la conexión utilizada por Qlik Automate. Un administrador debe verificar el Personal Access Token y sus permisos.";
+    }
+    if (status === 403) {
+      return "Talend rechazó la operación por permisos insuficientes. Un administrador debe revisar el Personal Access Token y el acceso a la tarea.";
+    }
+  }
+  return null;
 }
 
 function extraerMensajeError(error: unknown): string | null {
