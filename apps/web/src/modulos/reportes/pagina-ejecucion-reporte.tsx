@@ -31,7 +31,7 @@ import type { DetalleEjecucionReporte } from "@qlik/contratos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function PaginaEjecucionReporte({
   id,
@@ -60,8 +60,18 @@ export function PaginaEjecucionReporte({
     queryFn: () => obtenerEjecucionReporte(id, ejecucionId),
     retry: false,
     enabled: Boolean(tenantId),
-    refetchInterval: (consulta) =>
-      esEstadoEjecucionEnCurso(consulta.state.data?.estado) ? 2_000 : false,
+    refetchInterval: (consulta) => {
+      const datos = consulta.state.data;
+      if (esEstadoEjecucionEnCurso(datos?.estado)) return 2_000;
+      if (datos?.resultado?.estado === "pendiente") return 3_000;
+      if (
+        datos?.estado === "completada" &&
+        !datos.resultado &&
+        consulta.state.dataUpdateCount < 40
+      )
+        return 5_000;
+      return false;
+    },
   });
 
   const ejecucionValida: DetalleEjecucionReporte | null =
@@ -80,6 +90,8 @@ export function PaginaEjecucionReporte({
       : listarDescargas,
     retry: false,
     enabled: Boolean(tenantId) && Boolean(ejecucionValida),
+    refetchInterval:
+      ejecucionValida?.resultado?.estado === "pendiente" ? 5_000 : false,
   });
   const resumenDescarga = descargas.data?.find(
     (descarga) => descarga.id === ejecucionId,
@@ -89,6 +101,11 @@ export function PaginaEjecucionReporte({
     : resumenDescarga
       ? "permitido"
       : "denegado";
+
+  const estadoResultado = ejecucionValida?.resultado?.estado;
+  useEffect(() => {
+    if (estadoResultado === "disponible") void descargas.refetch();
+  }, [estadoResultado, descargas.refetch]);
 
   const cancelar = useMutation({
     mutationFn: () => cancelarEjecucionReporte(id, ejecucionId),

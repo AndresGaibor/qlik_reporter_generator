@@ -83,7 +83,7 @@ test("distingue archivos pendientes, eliminados y con error parcial", () => {
     resultado: { estado: "pendiente", partesDescarga: null, tamanoBytes: null },
   });
   expect(pendiente).toContain("todavía se están preparando");
-  expect(pendiente).toContain("Actualizar estado");
+  expect(pendiente).toContain("se actualiza automáticamente");
   expect(pendiente).not.toContain("Ver archivos generados");
 
   const eliminado = renderizar({

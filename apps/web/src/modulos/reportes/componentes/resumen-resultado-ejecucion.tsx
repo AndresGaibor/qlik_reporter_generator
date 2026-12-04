@@ -186,14 +186,9 @@ function EstadoArchivos({
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Mensaje icono={<Clock3 className="h-4 w-4" />}>
-          La ejecución terminó y los archivos todavía se están preparando.
+          La ejecución terminó y los archivos todavía se están preparando. Esta
+          vista se actualiza automáticamente.
         </Mensaje>
-        <Tooltip contenido="Vuelve a consultar si los archivos ya están disponibles.">
-          <Button size="sm" variant="outline" onClick={onActualizar}>
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-            Actualizar estado
-          </Button>
-        </Tooltip>
       </div>
     );
   }
