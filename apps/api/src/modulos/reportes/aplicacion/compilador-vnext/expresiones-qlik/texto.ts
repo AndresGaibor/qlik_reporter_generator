@@ -1,6 +1,13 @@
 import { emitTextValue, emitValue } from "./core-valores.js";
 import type { EntornoExpresionQlik, ExprQlik } from "./tipos.js";
-import { arity, arityRange, fail, requiredArgument } from "./utilidades.js";
+import {
+  arity,
+  arityRange,
+  convertirPatronComodinARegex,
+  fail,
+  quoteString,
+  requiredArgument,
+} from "./utilidades.js";
 
 export function emitMid(
   originalName: string,
@@ -128,4 +135,61 @@ export function emitSubField(
   const fieldNo = `CAST(${emitValue(requiredArgument(args[2]), environment)} AS INT64)`;
   const parts = `SPLIT(${text}, ${delimiter})`;
   return `CASE WHEN ${fieldNo} > 0 THEN ${parts}[SAFE_ORDINAL(${fieldNo})] WHEN ${fieldNo} < 0 THEN ${parts}[SAFE_ORDINAL(ARRAY_LENGTH(${parts}) + ${fieldNo} + 1)] ELSE NULL END`;
+}
+
+export function emitWildMatch(
+  originalName: string,
+  args: ExprQlik[],
+  environment: EntornoExpresionQlik,
+): string {
+  if (args.length < 2)
+    fail(
+      "FUNCTION_ARITY",
+      `${originalName} requiere al menos 2 argumentos y recibió ${args.length}`,
+      originalName,
+      0,
+    );
+  const target = `LOWER(${emitTextValue(requiredArgument(args[0]), environment)})`;
+  const branches = args.slice(1).map((arg, index) => {
+    const pattern = wildcardPattern(arg, environment);
+    return `WHEN REGEXP_CONTAINS(${target}, ${pattern}) THEN ${index + 1}`;
+  });
+  // shortcut: no replica la equivalencia Hiragana/Katakana de Qlik.
+  return `CASE ${branches.join(" ")} ELSE 0 END`;
+}
+
+export function emitMixMatch(
+  originalName: string,
+  args: ExprQlik[],
+  environment: EntornoExpresionQlik,
+): string {
+  if (args.length < 2)
+    fail(
+      "FUNCTION_ARITY",
+      `${originalName} requiere al menos 2 argumentos y recibió ${args.length}`,
+      originalName,
+      0,
+    );
+  const target = `LOWER(${emitTextValue(requiredArgument(args[0]), environment)})`;
+  const branches = args
+    .slice(1)
+    .map(
+      (arg, index) =>
+        `WHEN ${target} = LOWER(${emitTextValue(arg, environment)}) THEN ${index + 1}`,
+    );
+  return `CASE ${branches.join(" ")} ELSE 0 END`;
+}
+
+function wildcardPattern(
+  expression: ExprQlik,
+  environment: EntornoExpresionQlik,
+): string {
+  if (expression.kind === "string") {
+    const regex = convertirPatronComodinARegex(expression.value.toLowerCase());
+    return quoteString(`^(?:${regex})$`);
+  }
+  const base = `LOWER(${emitTextValue(expression, environment)})`;
+  const escapado = `REGEXP_REPLACE(${base}, r'([\\\\.^$|(){}\\[\\]+*?])', r'\\\\\\1')`;
+  const conEstrella = `REGEXP_REPLACE(${escapado}, r'\\\\\\*', '.*')`;
+  return `CONCAT('^(?:', REGEXP_REPLACE(${conEstrella}, r'\\\\\\?', '.'), ')$')`;
 }

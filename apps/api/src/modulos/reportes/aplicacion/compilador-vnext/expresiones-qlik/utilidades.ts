@@ -116,3 +116,10 @@ export function fail(
     snippet: source.slice(Math.max(0, offset - 40), offset + 120),
   });
 }
+
+export function convertirPatronComodinARegex(patron: string): string {
+  return patron
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\\\*/g, ".*")
+    .replace(/\\\?/g, ".");
+}

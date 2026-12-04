@@ -10,9 +10,11 @@ import type { EntornoExpresionQlik, ExprQlik } from "./tipos.js";
 import {
   arity,
   arityRange,
+  convertirPatronComodinARegex,
   fail,
   parenthesize,
   quoteIdentifier,
+  quoteString,
   requiredArgument,
 } from "./utilidades.js";
 
@@ -46,6 +48,11 @@ export function emitBinary(
     return emitNumericValue(expression, environment);
   }
   if (op === "&") return emitConcat(expression, environment);
+  if (op === "like") {
+    const texto = emitTextValue(expression.left, environment);
+    const patron = emitLikePattern(expression.right, environment);
+    return `CASE WHEN ${texto} IS NULL OR ${patron.base} IS NULL THEN NULL WHEN REGEXP_CONTAINS(${texto}, ${patron.regex}) THEN -1 ELSE 0 END`;
+  }
   if (["bitand", "bitor", "bitxor", "<<", ">>"].includes(op))
     return emitBitwiseBinary(expression, environment);
   if (["=", "<>", "<", ">", "<=", ">=", "precedes", "follows"].includes(op)) {
@@ -157,6 +164,8 @@ export function emitCondition(
       return emitComparisonCondition(expression, environment);
     if (["and", "or", "xor"].includes(expression.operator))
       return emitLogicalCondition(expression, environment);
+    if (expression.operator === "like")
+      return emitLikeCondition(expression, environment);
   }
   if (expression.kind === "unary" && expression.operator === "not")
     return `NOT (${emitCondition(expression.operand, environment)})`;
@@ -167,6 +176,8 @@ export function emitComparisonCondition(
   expression: Extract<ExprQlik, { kind: "binary" }>,
   environment: EntornoExpresionQlik,
 ): string {
+  if (expression.operator === "like")
+    return emitLikeCondition(expression, environment);
   const left = emitComparisonOperand(
     expression.left,
     expression.right,
@@ -184,6 +195,32 @@ export function emitComparisonCondition(
   if (expression.operator === "<>")
     return `((${left} IS NULL) != (${right} IS NULL) OR ${left} != ${right})`;
   return `${left} ${expression.operator} ${right}`;
+}
+
+function emitLikeCondition(
+  expression: Extract<ExprQlik, { kind: "binary" }>,
+  environment: EntornoExpresionQlik,
+): string {
+  const texto = emitTextValue(expression.left, environment);
+  const patron = emitLikePattern(expression.right, environment);
+  return `CASE WHEN ${texto} IS NULL OR ${patron.base} IS NULL THEN NULL WHEN REGEXP_CONTAINS(${texto}, ${patron.regex}) THEN TRUE ELSE FALSE END`;
+}
+
+function emitLikePattern(
+  expression: ExprQlik,
+  environment: EntornoExpresionQlik,
+): { base: string; regex: string } {
+  if (expression.kind === "string") {
+    const regex = quoteString(
+      `^(?:${convertirPatronComodinARegex(expression.value)})$`,
+    );
+    return { base: quoteString(expression.value), regex };
+  }
+  const base = emitTextValue(expression, environment);
+  const escapado = `REGEXP_REPLACE(${base}, r'([\\\\.^$|(){}\\[\\]+*?])', r'\\\\\\1')`;
+  const conEstrella = `REGEXP_REPLACE(${escapado}, r'\\\\\\*', '.*')`;
+  const regex = `CONCAT('^(?:', REGEXP_REPLACE(${conEstrella}, r'\\\\\\?', '.'), ')$')`;
+  return { base, regex };
 }
 
 export function emitComparisonOperand(

@@ -354,6 +354,22 @@ describe("parser de expresiones Qlik vNext / parser, texto, JSON y regex", () =>
     );
   });
 
+  it("like convierte * y ? en un regex anclado y preserva NULL", () => {
+    const sql = compile("[texto] like 'a*?c'");
+    expect(sql).toContain("REGEXP_CONTAINS");
+    expect(sql).toContain("^(?:a.*.c)$");
+    expect(sql).toContain("THEN -1");
+    expect(sql).toContain("THEN NULL");
+    expect(compileCondition("[texto] like 'a*'")).toContain("REGEXP_CONTAINS");
+    expect(compileCondition("not [texto] like 'a*'")).toContain("NOT (");
+  });
+
+  it("like dinámico escapa el patrón antes de aplicar comodines", () => {
+    const sql = compile("[texto] like [patron]");
+    expect(sql).toContain("REGEXP_REPLACE");
+    expect(sql).toContain(".*");
+  });
+
   it("MatchRegEx exige match completo y conserva la variante I", () => {
     const exact = compile("MatchRegEx([texto], '[a-z]+', '[0-9]+')");
     expect(exact).toContain("REGEXP_CONTAINS");

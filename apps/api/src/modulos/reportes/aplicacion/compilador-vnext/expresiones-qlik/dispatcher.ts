@@ -86,9 +86,11 @@ import {
   emitIndex,
   emitMatch,
   emitMid,
+  emitMixMatch,
   emitSubField,
   emitSubStringCount,
   emitTextBetween,
+  emitWildMatch,
 } from "./texto.js";
 import type { EntornoExpresionQlik, ExprQlik } from "./tipos.js";
 import { arity, arityRange, fail, requiredArgument } from "./utilidades.js";
@@ -228,13 +230,10 @@ export function emitCall(
   }
   if (["isnum", "istext"].includes(name))
     return emitTypePredicate(name, expression.name, args, environment);
-  if (["mixmatch", "wildmatch"].includes(name))
-    fail(
-      "FUNCTION_REQUIRES_QLIK_COLLATION",
-      `${expression.name} requiere la collation Qlik exacta, incluida equivalencia Hiragana/Katakana`,
-      expression.name,
-      0,
-    );
+  if (name === "wildmatch")
+    return emitWildMatch(expression.name, args, environment);
+  if (name === "mixmatch")
+    return emitMixMatch(expression.name, args, environment);
   if (name === "applycodepage")
     fail(
       "FUNCTION_REQUIRES_EXACT_CODEPAGE",

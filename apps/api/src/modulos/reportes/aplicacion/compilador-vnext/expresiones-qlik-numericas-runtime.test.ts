@@ -120,14 +120,8 @@ describe("parser de expresiones Qlik vNext / numéricas y runtime", () => {
       "CASE WHEN `a` IS NOT NULL",
     );
     expect(compile("Pick(2, [a], [b])")).toContain("CASE WHEN");
-    expectCode(
-      () => compile("MixMatch([x], 'a', 'b')"),
-      "FUNCTION_REQUIRES_QLIK_COLLATION",
-    );
-    expectCode(
-      () => compile("WildMatch([x], 'a*')"),
-      "FUNCTION_REQUIRES_QLIK_COLLATION",
-    );
+    expect(compile("MixMatch([x], 'a', 'b')")).toContain("LOWER(");
+    expect(compile("WildMatch([x], 'a*')")).toContain("REGEXP_CONTAINS");
   });
 
   it("no sustituye hashes Qlik por hashes BigQuery incompatibles", () => {
