@@ -146,6 +146,48 @@ export class ClienteHttpQlik implements ServicioQlik {
     return respuesta.data ?? [];
   }
 
+  async listarConectoresAutomatizacion(): Promise<
+    ConectorAutomatizacionQlik[]
+  > {
+    const respuesta = await this.solicitarJson<
+      ListaQlik<ConectorAutomatizacionQlik>
+    >({ metodo: "GET", ruta: "/api/workflows/connectors" });
+    return respuesta.data ?? [];
+  }
+
+  async listarConexionesAutomatizacion(
+    consulta: Record<string, string | number | boolean | undefined> = {},
+  ): Promise<ConexionAutomatizacionQlik[]> {
+    const respuesta = await this.solicitarJson<
+      ListaQlik<ConexionAutomatizacionQlik>
+    >({
+      metodo: "GET",
+      ruta: "/api/workflows/automation-connections",
+      consulta,
+    });
+    return respuesta.data ?? [];
+  }
+
+  obtenerConexionAutomatizacion(id: string) {
+    return this.solicitarJson<ConexionAutomatizacionQlik>({
+      metodo: "GET",
+      ruta: `/api/workflows/automation-connections/${encodeURIComponent(id)}`,
+    });
+  }
+
+  async verificarConexionAutomatizacion(id: string) {
+    const respuesta = await this.solicitarJson<Record<string, unknown>>({
+      metodo: "POST",
+      ruta: `/api/workflows/automation-connections/${encodeURIComponent(id)}/actions/check`,
+      cuerpo: {},
+    });
+    return {
+      conectada:
+        respuesta.is_connected === true || respuesta.connected === true,
+      detalle: respuesta,
+    };
+  }
+
   obtenerAutomatizacion(id: string) {
     return this.solicitarJson<AutomatizacionQlik>({
       metodo: "GET",

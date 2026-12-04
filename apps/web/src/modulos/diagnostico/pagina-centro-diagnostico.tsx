@@ -187,11 +187,7 @@ function PanelIncidentes() {
     return (
       <DetalleIncidentePanel
         id={seleccionado}
-        hostQlik={
-          sesion.data?.tenantsDisponibles.find(
-            (tenant) => tenant.id === tenantQlikId,
-          )?.host
-        }
+        tenants={sesion.data?.tenantsDisponibles ?? []}
         onVolver={() => setSeleccionado(null)}
       />
     );

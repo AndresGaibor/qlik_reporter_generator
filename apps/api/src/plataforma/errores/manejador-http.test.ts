@@ -49,8 +49,8 @@ describe("manejador HTTP", () => {
         401,
         "QLIK_401",
         "Qlik rechazó la solicitud",
-        "sesión expirada",
-        { apiToken: "no-debe-salir" },
+        { message: "sesión expirada", apiToken: "no-debe-salir" },
+        "INC-QLIK1",
       );
     });
     const respuesta = await app.request("/qlik");
