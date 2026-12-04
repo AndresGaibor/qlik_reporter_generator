@@ -19,8 +19,11 @@ import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { BarraUsuario, HeaderLink } from "./componentes-header";
 import { VistaContext } from "./contexto-vista";
+import {
+  leerModoUsuarioFinal,
+  persistirModoUsuarioFinal,
+} from "./modo-usuario-final";
 import { NAVEGACION } from "./navegacion";
-import { leerModoUsuarioFinal, persistirModoUsuarioFinal } from "./modo-usuario-final";
 
 const WEB_INTEGRATION_ID =
   import.meta.env.VITE_QLIK_WEB_INTEGRATION_ID?.trim() ?? "";
@@ -35,7 +38,8 @@ export function LayoutPrincipal() {
   const ubicacion = useLocation();
   const { mostrarError } = useNotificaciones();
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
-  const [modoUsuarioFinal, setModoUsuarioFinal] = useState(leerModoUsuarioFinal);
+  const [modoUsuarioFinal, setModoUsuarioFinal] =
+    useState(leerModoUsuarioFinal);
   const cierreAutomaticoEnCurso = useRef(false);
 
   const esLogin = ubicacion.pathname === "/login";

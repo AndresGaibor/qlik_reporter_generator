@@ -1,13 +1,11 @@
 import type { Registrador } from "../../../../plataforma/observabilidad/registrador.js";
+import type { ErrorParaDiagnostico } from "../../../diagnostico/aplicacion/servicio-diagnostico.js";
 import type { PuertoMotorEjecuciones } from "./puerto-motor-ejecucion.js";
 import type {
   ConfiguracionMotorEjecucion,
   TrabajoEjecucionPersistido,
 } from "./tipos.js";
-import {
-  calcularReintento,
-  esEjecucionTerminal,
-} from "./transiciones.js";
+import { calcularReintento, esEjecucionTerminal } from "./transiciones.js";
 
 export interface ManejadorTrabajo {
   ejecutar(trabajo: TrabajoEjecucionPersistido): Promise<number | null>;
@@ -24,6 +22,9 @@ export interface DependenciasMotorEjecuciones {
   cancelacion: ManejadorReconciliacion;
   configuracion: ConfiguracionMotorEjecucion;
   registrador: Registrador;
+  diagnostico?: {
+    registrarError(entrada: ErrorParaDiagnostico): Promise<unknown>;
+  };
 }
 
 export class MotorEjecuciones {
@@ -237,6 +238,7 @@ export class MotorEjecuciones {
             ultimaReconciliacionEn: new Date(),
           },
         );
+        this.registrarIncidente(trabajo, "DESPACHO_INCIERTO", mensaje);
         return;
       }
       await this.dependencias.motor.actualizarEjecucionCondicional(
@@ -252,6 +254,7 @@ export class MotorEjecuciones {
         },
       );
       await this.dependencias.motor.liberarWorkerSiTerminal(ejecucion.id);
+      this.registrarIncidente(trabajo, "DESPACHO_RECHAZADO", mensaje);
       return;
     }
     await this.dependencias.motor.actualizarEjecucionCondicional(
@@ -264,6 +267,27 @@ export class MotorEjecuciones {
         ultimaReconciliacionEn: new Date(),
       },
     );
+    this.registrarIncidente(trabajo, "RECONCILIACION_AGOTADA", mensaje);
+  }
+
+  private registrarIncidente(
+    trabajo: TrabajoEjecucionPersistido,
+    codigo: string,
+    mensaje: string,
+  ) {
+    void this.dependencias.diagnostico?.registrarError({
+      codigo,
+      estadoHttp: 500,
+      servicio: "motor_ejecuciones",
+      operacion: trabajo.tipo,
+      mensajeTecnico: mensaje,
+      organizacionId: trabajo.organizacionId,
+      tenantQlikId: trabajo.tenantQlikId,
+      ejecucionId: trabajo.ejecucionReporteId,
+      entidadTipo: "ejecucion",
+      entidadId: trabajo.ejecucionReporteId,
+      agruparPorEjecucion: true,
+    });
   }
 
   private async registrarMetricas(): Promise<void> {

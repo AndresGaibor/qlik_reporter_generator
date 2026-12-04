@@ -1,10 +1,15 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   responderError,
   responderExito,
 } from "../../../nucleo/http/respuestas.js";
 import type { Registrador } from "../../../plataforma/observabilidad/registrador.js";
+import type {
+  CambiosIntentoLogin,
+  EntradaIntentoLogin,
+  PuertoDiagnosticoAutenticacion,
+} from "../aplicacion/puertos/puerto-diagnostico-autenticacion.js";
 import type { ServicioAutenticacionQlik } from "../aplicacion/servicio-autenticacion.js";
 import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 
@@ -14,6 +19,8 @@ const COOKIE_VERIFICADOR = "oauth_verifier";
 const COOKIE_TENANT_QLIK = "oauth_tenant_qlik";
 const COOKIE_CONFIGURACION_OAUTH = "oauth_configuracion_id";
 const COOKIE_RETORNO = "oauth_retorno";
+const COOKIE_INTENTO = "oauth_intento";
+const COOKIE_REFERENCIA_INTENTO = "oauth_intento_referencia";
 
 export function crearRutasAutenticacionQlik(
   servicio: ServicioAutenticacionQlik,
@@ -21,6 +28,7 @@ export function crearRutasAutenticacionQlik(
     frontendUrl: string;
     produccion: boolean;
     registrador?: Registrador;
+    diagnostico?: PuertoDiagnosticoAutenticacion;
   },
 ) {
   const rutas = new Hono();
@@ -31,6 +39,30 @@ export function crearRutasAutenticacionQlik(
     path: "/",
   };
 
+  const registrarIntento = async (c: Context, entrada: EntradaIntentoLogin) => {
+    if (!opciones.diagnostico) return null;
+    try {
+      return await opciones.diagnostico.crearIntento({
+        ...entrada,
+        idSolicitud: (c.get("solicitudId") as string | undefined) ?? null,
+      });
+    } catch {
+      return null;
+    }
+  };
+
+  const cerrarIntento = async (
+    intento: { id: string } | null,
+    cambios: CambiosIntentoLogin,
+  ) => {
+    if (!intento || !opciones.diagnostico) return;
+    try {
+      await opciones.diagnostico.actualizarIntento(intento.id, cambios);
+    } catch {
+      // El diagnóstico no debe bloquear el flujo de acceso.
+    }
+  };
+
   rutas.get("/iniciar", async (c) => {
     const host = c.req.query("host")?.trim();
     if (!host) {
@@ -38,23 +70,45 @@ export function crearRutasAutenticacionQlik(
         codigo: "TENANT_QLIK_REQUERIDO",
       });
     }
+    const intento = await registrarIntento(c, {
+      metodo: "qlik_oauth",
+      proposito: "login",
+      correoDeclarado: null,
+    });
     let inicio: Awaited<ReturnType<ServicioAutenticacionQlik["iniciar"]>>;
     try {
       inicio = await servicio.iniciar(host);
     } catch (error) {
+      await cerrarIntento(intento, {
+        resultado: "fallido",
+        etapaFallo: "resolucion_tenant",
+        codigoError: "TENANT_QLIK_INVALIDO",
+        finalizado: true,
+      });
       const acceptHeader = c.req.header("accept") ?? "";
       if (acceptHeader.includes("application/json")) {
         return responderError(
           c,
           error instanceof Error ? error.message : "Tenant Qlik inválido",
           400,
-          { codigo: "TENANT_QLIK_INVALIDO" },
+          {
+            codigo: "TENANT_QLIK_INVALIDO",
+            ...(intento ? { referencia: intento.referencia } : {}),
+          },
         );
       }
       const url = new URL("/login", opciones.frontendUrl);
       url.searchParams.set("oauth_error", "tenant_not_found");
+      if (intento) url.searchParams.set("referencia", intento.referencia);
       return c.redirect(url.toString());
     }
+    const scopeIntento = await opciones.diagnostico
+      ?.obtenerScopeTenant(inicio.tenantQlikId)
+      .catch(() => null);
+    await cerrarIntento(intento, {
+      tenantQlikId: inicio.tenantQlikId,
+      organizacionId: scopeIntento?.organizacionId ?? null,
+    });
     setCookie(c, COOKIE_ESTADO, inicio.estado, {
       ...cookieSegura,
       maxAge: 600,
@@ -67,6 +121,16 @@ export function crearRutasAutenticacionQlik(
       ...cookieSegura,
       maxAge: 600,
     });
+    if (intento) {
+      setCookie(c, COOKIE_INTENTO, intento.id, {
+        ...cookieSegura,
+        maxAge: 600,
+      });
+      setCookie(c, COOKIE_REFERENCIA_INTENTO, intento.referencia, {
+        ...cookieSegura,
+        maxAge: 600,
+      });
+    }
     if (inicio.configuracionOauthId) {
       setCookie(c, COOKIE_CONFIGURACION_OAUTH, inicio.configuracionOauthId, {
         ...cookieSegura,
@@ -97,12 +161,23 @@ export function crearRutasAutenticacionQlik(
         codigo: "CORREO_REQUERIDO",
       });
     }
+    const intento = await registrarIntento(c, {
+      metodo: "qlik_oauth_correo",
+      proposito: "login",
+      correoDeclarado: correo,
+    });
     let inicio: Awaited<
       ReturnType<ServicioAutenticacionQlik["iniciarPorCorreo"]>
     >;
     try {
       inicio = await servicio.iniciarPorCorreo(correo);
     } catch (error) {
+      await cerrarIntento(intento, {
+        resultado: "fallido",
+        etapaFallo: "resolucion_usuario",
+        codigoError: "USUARIO_TENANT_NO_ENCONTRADO",
+        finalizado: true,
+      });
       const acceptHeader = c.req.header("accept") ?? "";
       if (acceptHeader.includes("application/json")) {
         return responderError(
@@ -111,13 +186,24 @@ export function crearRutasAutenticacionQlik(
             ? error.message
             : "Usuario o tenant no encontrado",
           400,
-          { codigo: "USUARIO_TENANT_NO_ENCONTRADO" },
+          {
+            codigo: "USUARIO_TENANT_NO_ENCONTRADO",
+            ...(intento ? { referencia: intento.referencia } : {}),
+          },
         );
       }
       const url = new URL("/login", opciones.frontendUrl);
       url.searchParams.set("oauth_error", "user_not_found");
+      if (intento) url.searchParams.set("referencia", intento.referencia);
       return c.redirect(url.toString());
     }
+    const scopeIntento = await opciones.diagnostico
+      ?.obtenerScopeTenant(inicio.tenantQlikId)
+      .catch(() => null);
+    await cerrarIntento(intento, {
+      tenantQlikId: inicio.tenantQlikId,
+      organizacionId: scopeIntento?.organizacionId ?? null,
+    });
     setCookie(c, COOKIE_ESTADO, inicio.estado, {
       ...cookieSegura,
       maxAge: 600,
@@ -130,6 +216,16 @@ export function crearRutasAutenticacionQlik(
       ...cookieSegura,
       maxAge: 600,
     });
+    if (intento) {
+      setCookie(c, COOKIE_INTENTO, intento.id, {
+        ...cookieSegura,
+        maxAge: 600,
+      });
+      setCookie(c, COOKIE_REFERENCIA_INTENTO, intento.referencia, {
+        ...cookieSegura,
+        maxAge: 600,
+      });
+    }
     if (inicio.configuracionOauthId) {
       setCookie(c, COOKIE_CONFIGURACION_OAUTH, inicio.configuracionOauthId, {
         ...cookieSegura,
@@ -160,11 +256,35 @@ export function crearRutasAutenticacionQlik(
     const tenantQlikId = getCookie(c, COOKIE_TENANT_QLIK);
     const configuracionOauthId = getCookie(c, COOKIE_CONFIGURACION_OAUTH);
     const retorno = normalizarRutaRetorno(getCookie(c, COOKIE_RETORNO));
+    const intentoId = getCookie(c, COOKIE_INTENTO);
+    const referenciaIntento = getCookie(c, COOKIE_REFERENCIA_INTENTO);
+    const intento = intentoId ? { id: intentoId } : null;
     deleteCookie(c, COOKIE_ESTADO, { path: "/" });
     deleteCookie(c, COOKIE_VERIFICADOR, { path: "/" });
     deleteCookie(c, COOKIE_TENANT_QLIK, { path: "/" });
     deleteCookie(c, COOKIE_CONFIGURACION_OAUTH, { path: "/" });
     deleteCookie(c, COOKIE_RETORNO, { path: "/" });
+    deleteCookie(c, COOKIE_INTENTO, { path: "/" });
+    deleteCookie(c, COOKIE_REFERENCIA_INTENTO, { path: "/" });
+
+    const errorProveedor = c.req.query("error");
+    if (errorProveedor) {
+      const cancelado = errorProveedor === "access_denied";
+      await cerrarIntento(intento, {
+        resultado: cancelado ? "cancelado" : "fallido",
+        etapaFallo: "callback",
+        codigoError: errorProveedor,
+        finalizado: true,
+      });
+      const url = new URL(retorno ?? "/login", opciones.frontendUrl);
+      url.searchParams.set(
+        "oauth_error",
+        cancelado ? "access_denied" : "oauth_provider_error",
+      );
+      if (referenciaIntento)
+        url.searchParams.set("referencia", referenciaIntento);
+      return c.redirect(url.toString());
+    }
 
     if (
       !codigo ||
@@ -181,6 +301,12 @@ export function crearRutasAutenticacionQlik(
         tieneVerificador: Boolean(verificador),
         tieneTenant: Boolean(tenantQlikId),
       });
+      await cerrarIntento(intento, {
+        resultado: "fallido",
+        etapaFallo: "validacion_state",
+        codigoError: "OAUTH_ESTADO_INVALIDO",
+        finalizado: true,
+      });
       const acceptHeader = c.req.header("accept") ?? "";
       if (
         acceptHeader.includes("application/json") ||
@@ -188,10 +314,13 @@ export function crearRutasAutenticacionQlik(
       ) {
         return responderError(c, "Estado OAuth inválido", 400, {
           codigo: "OAUTH_ESTADO_INVALIDO",
+          ...(referenciaIntento ? { referencia: referenciaIntento } : {}),
         });
       }
       const url = new URL(retorno ?? "/login", opciones.frontendUrl);
       url.searchParams.set("oauth_error", "oauth_state_invalid");
+      if (referenciaIntento)
+        url.searchParams.set("referencia", referenciaIntento);
       return c.redirect(url.toString());
     }
 
@@ -211,6 +340,22 @@ export function crearRutasAutenticacionQlik(
         ...cookieSegura,
         maxAge: 60 * 60 * 24 * 7,
       });
+      const [publica, scope] = await Promise.all([
+        servicio.consultarSesion(tokenSesion).catch(() => null),
+        opciones.diagnostico
+          ?.obtenerScopeTenant(tenantQlikId)
+          .catch(() => null),
+      ]);
+      await cerrarIntento(intento, {
+        resultado: "exitoso",
+        tenantQlikId,
+        organizacionId: scope?.organizacionId ?? null,
+        usuarioId: publica?.usuario?.id ?? null,
+        etapaFallo: null,
+        codigoError: null,
+        estadoHttpProveedor: null,
+        finalizado: true,
+      });
       const url = new URL(retorno ?? "/", opciones.frontendUrl);
       if (retorno) url.searchParams.set("oauth_verificado", "1");
       return c.redirect(url.toString());
@@ -225,7 +370,25 @@ export function crearRutasAutenticacionQlik(
         mensaje:
           error instanceof Error ? error.message : "Error OAuth desconocido",
       });
+      const resultado =
+        error instanceof ErrorOAuthQlik &&
+        (error.estadoHttp === 401 || error.estadoHttp === 403)
+          ? "denegado"
+          : "fallido";
+      await cerrarIntento(intento, {
+        resultado,
+        etapaFallo:
+          error instanceof ErrorOAuthQlik && error.etapa === "token"
+            ? "intercambio_codigo"
+            : "consulta_identidad",
+        codigoError,
+        estadoHttpProveedor:
+          error instanceof ErrorOAuthQlik ? error.estadoHttp : null,
+        finalizado: true,
+      });
       url.searchParams.set("oauth_error", codigoError);
+      if (referenciaIntento)
+        url.searchParams.set("referencia", referenciaIntento);
       return c.redirect(url.toString());
     }
   });

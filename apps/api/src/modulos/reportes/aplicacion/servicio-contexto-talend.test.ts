@@ -80,7 +80,6 @@ describe("contrato Talend moderno", () => {
   });
 });
 
-
 describe("extraerTareaIdTalend", () => {
   it("toma el identificador real del bloque executeTask", () => {
     expect(

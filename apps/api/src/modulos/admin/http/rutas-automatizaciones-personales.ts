@@ -15,6 +15,9 @@ import {
   type ContextoAutomatizacionPersonal,
   ReemplazarAutomatizacionPersonal,
 } from "../../reportes/aplicacion/reemplazar-automatizacion-personal.js";
+import { VERSION_CONTRATO_TALEND } from "../../reportes/aplicacion/servicio-contexto-talend.js";
+import { validarContratoTalend } from "../../reportes/aplicacion/servicio-contexto-talend.js";
+import { ObtenerOCrearAutomatizacionPersonal } from "../../reportes/aplicacion/obtener-o-crear-automatizacion-personal.js";
 import type {
   PuertoConsultaIdentidadQlikAdmin,
   RepositorioAdministracion,
@@ -63,17 +66,50 @@ export function crearRutasAutomatizacionesPersonales(
         const usuariosPorId = new Map(
           usuarios.map((usuario) => [usuario.id, usuario]),
         );
+        const workersPorUsuario = new Map(
+          workers.map((worker) => [worker.usuarioId, worker]),
+        );
         const datos = await Promise.all(
           workers.map(async (worker) => {
             const usuario = usuariosPorId.get(worker.usuarioId);
-            const identidad = await dependencias.resolverIdentidadQlik.obtener(
-              worker.usuarioId,
-              tenantQlikId,
-            );
-            return mapearWorker(worker, usuario, identidad);
+            const [identidad, activas] = await Promise.all([
+              dependencias.resolverIdentidadQlik.obtener(
+                worker.usuarioId,
+                tenantQlikId,
+              ),
+              dependencias.hayEjecucionesActivas?.(
+                worker.automatizacionIdQlik,
+              ) ?? Promise.resolve(false),
+            ]);
+            return mapearWorker(worker, usuario, identidad, activas);
           }),
         );
-        return responderExito(c, datos);
+        const sinWorker = usuarios
+          .filter((usuario) => !workersPorUsuario.has(usuario.id))
+          .map((usuario) => ({
+            id: `usuario:${usuario.id}`,
+            tipo: "sin_worker" as const,
+            usuarioId: usuario.id,
+            usuarioNombre: usuario.nombre,
+            usuarioCorreo: usuario.correo,
+            usuarioIdQlik: null,
+            usuarioNombreQlik: null,
+            usuarioCorreoQlik: null,
+            automatizacionIdQlik: null,
+            automatizacionNombre: null,
+            estado: "sin_aprovisionar",
+            mensajeError: null,
+            estadoAdministrativo: "pendiente_revision",
+            compatibilidad: "no_verificado",
+            disponibilidad: "no_aplica",
+            saludIntegracion: "configuracion_pendiente",
+            contratoVersion: null,
+            contratoEsperado: VERSION_CONTRATO_TALEND,
+            ejecucionesActivas: false,
+            ultimaVerificacion: null,
+            ultimaEjecucionExitosa: null,
+          }));
+        return responderExito(c, [...datos, ...sinWorker]);
       } catch (error) {
         return responderErrorAdmin(c, error);
       }
@@ -112,6 +148,16 @@ export function crearRutasAutomatizacionesPersonales(
             422,
           );
         }
+        if (
+          dependencias.hayEjecucionesActivas &&
+          (await dependencias.hayEjecucionesActivas(worker.automatizacionIdQlik))
+        ) {
+          throw new ErrorAplicacion(
+            "WORKER_BUSY",
+            "Este worker está procesando un reporte. No es posible modificarlo hasta comprobar que la ejecución terminó.",
+            409,
+          );
+        }
         const identidad = await dependencias.resolverIdentidadQlik.obtener(
           worker.usuarioId,
           tenantQlikId,
@@ -125,12 +171,14 @@ export function crearRutasAutomatizacionesPersonales(
         }
 
         const qlik = await dependencias.resolverQlik(c);
-        const bloqueo = dependencias.bloqueoEjecucion ?? {
-          ejecutarExclusivo: async <T>(
-            _clave: string,
-            tarea: () => Promise<T>,
-          ) => tarea(),
-        };
+        const bloqueo = dependencias.bloqueoEjecucion;
+        if (!bloqueo) {
+          throw new ErrorAplicacion(
+            "WORKER_LOCK_UNAVAILABLE",
+            "La infraestructura de bloqueo no está disponible; no se puede recrear el worker con seguridad",
+            503,
+          );
+        }
         const servicio = new ReemplazarAutomatizacionPersonal(
           qlik,
           dependencias.repositorioAutomatizacionesPersonales,
@@ -154,16 +202,153 @@ export function crearRutasAutomatizacionesPersonales(
     },
   );
 
+  rutas.post(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/workers/:workerId/verificar",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        const workerId = obtenerParametroRequerido(c, "workerId");
+        exigirAccesoOrganizacion(
+          await dependencias.resolverContexto(c),
+          organizacionId,
+        );
+        const workers =
+          await dependencias.repositorioAutomatizacionesPersonales.listarPorTenant(
+            tenantQlikId,
+            organizacionId,
+          );
+        const worker = workers.find((item) => item.id === workerId);
+        if (!worker) {
+          return responderError(c, "Worker no encontrado", 404, {
+            codigo: "NO_ENCONTRADO",
+          });
+        }
+        const qlik = await dependencias.resolverQlik(c);
+        const automatizacion = await qlik.obtenerAutomatizacion(
+          worker.automatizacionIdQlik,
+        );
+        const problemas = validarContratoTalendSeguro(
+          automatizacion.workspace ?? {},
+        );
+        return responderExito(c, {
+          workerId: worker.id,
+          automatizacionIdQlik: worker.automatizacionIdQlik,
+          existe: true,
+          nombre: automatizacion.name,
+          propietarioId: automatizacion.ownerId ?? null,
+          contratoVersion: worker.contratoVersion,
+          contratoEsperado: VERSION_CONTRATO_TALEND,
+          compatible: problemas.length === 0,
+          problemas,
+          ejecucionesActivas:
+            (await dependencias.hayEjecucionesActivas?.(
+              worker.automatizacionIdQlik,
+            )) ?? false,
+          verificadoEn: new Date().toISOString(),
+        });
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
+  rutas.post(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/workers/aprovisionar",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        exigirAccesoOrganizacion(
+          await dependencias.resolverContexto(c),
+          organizacionId,
+        );
+        const cuerpo = (await c.req.json()) as { usuarioId?: string };
+        if (!cuerpo.usuarioId) {
+          throw new ErrorAplicacion(
+            "USUARIO_REQUERIDO",
+            "Indica el usuario autorizado que necesita un worker",
+            422,
+          );
+        }
+        const tenant = (
+          await dependencias.repositorio.listarTenantsQlik(organizacionId)
+        ).find((item) => item.id === tenantQlikId);
+        if (!tenant?.automatizacionBaseIdQlik) {
+          throw new ErrorAplicacion(
+            "SIN_AUTOMATIZACION_BASE",
+            "Configura una automatización base para este tenant antes de aprovisionar workers",
+            422,
+          );
+        }
+        const identidad = await dependencias.resolverIdentidadQlik.obtener(
+          cuerpo.usuarioId,
+          tenantQlikId,
+        );
+        if (!identidad) {
+          throw new ErrorAplicacion(
+            "IDENTIDAD_QLIK_NO_ENCONTRADA",
+            "El usuario no tiene una identidad Qlik vinculada en este tenant",
+            422,
+          );
+        }
+        if (!dependencias.bloqueoEjecucion) {
+          throw new ErrorAplicacion(
+            "WORKER_LOCK_UNAVAILABLE",
+            "La infraestructura de bloqueo no está disponible; no se puede aprovisionar el worker",
+            503,
+          );
+        }
+        const qlik = await dependencias.resolverQlik(c);
+        const servicio = new ObtenerOCrearAutomatizacionPersonal(
+          qlik,
+          dependencias.repositorioAutomatizacionesPersonales,
+          dependencias.bloqueoEjecucion,
+          dependencias.registrador,
+        );
+        return responderExito(
+          c,
+          await servicio.ejecutar({
+            organizacionId,
+            tenantQlikId,
+            usuarioId: cuerpo.usuarioId,
+            usuarioIdQlik: identidad.usuarioIdQlik,
+            plantillaIdQlik: tenant.automatizacionBaseIdQlik,
+            plantillaNombre:
+              tenant.automatizacionBaseNombre ?? "Automatización base",
+          }),
+          201,
+        );
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
   return rutas;
+}
+
+function validarContratoTalendSeguro(workspace: Record<string, unknown>) {
+  try {
+    validarContratoTalend(workspace);
+    return [];
+  } catch (error) {
+    return error instanceof Error
+      ? error.message.split("; ").filter(Boolean)
+      : ["El contrato del workspace no es válido"];
+  }
 }
 
 function mapearWorker(
   worker: AutomatizacionPersonalPersistida,
   usuario: UsuarioAdministrable | undefined,
   identidad: Awaited<ReturnType<PuertoConsultaIdentidadQlikAdmin["obtener"]>>,
+  ejecucionesActivas = false,
 ) {
+  const obsoleto = worker.contratoVersion !== VERSION_CONTRATO_TALEND;
   return {
     id: worker.id,
+    tipo: "worker" as const,
     usuarioId: worker.usuarioId,
     usuarioNombre: usuario?.nombre ?? null,
     usuarioCorreo: usuario?.correo ?? null,
@@ -174,5 +359,22 @@ function mapearWorker(
     automatizacionNombre: worker.automatizacionNombreSnapshot,
     estado: worker.estado,
     mensajeError: worker.mensajeError ?? null,
+    estadoAdministrativo:
+      worker.estado === "activo"
+        ? "activo"
+        : worker.estado === "error"
+          ? "pendiente_revision"
+          : "suspendido",
+    compatibilidad: obsoleto ? "obsoleto" : "vigente",
+    disponibilidad: ejecucionesActivas ? "en_ejecucion" : "disponible",
+    saludIntegracion:
+      worker.estado === "error"
+        ? "conexion_rechazada"
+        : "estado_desconocido",
+    contratoVersion: worker.contratoVersion,
+    contratoEsperado: VERSION_CONTRATO_TALEND,
+    ejecucionesActivas,
+    ultimaVerificacion: null,
+    ultimaEjecucionExitosa: null,
   };
 }

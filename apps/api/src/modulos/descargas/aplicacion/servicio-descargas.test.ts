@@ -26,9 +26,7 @@ function crearRepoMock() {
     ),
     marcarEjecucionCompletada: vi.fn(async () => undefined),
     marcarGcsFinalizada: vi.fn(async () => undefined),
-    listarResultadosEjecuciones: vi.fn(
-      async () => new Map<string, unknown>(),
-    ),
+    listarResultadosEjecuciones: vi.fn(async () => new Map<string, unknown>()),
     guardarResultadoEjecucion: vi.fn(async () => undefined),
     listarJobsBigQueryPorEjecucionIds: vi.fn(
       async () => new Map<string, unknown[]>(),
@@ -744,7 +742,6 @@ describe("ServicioDescargas", () => {
     );
   });
 
-
   it("persiste el conteo y tamaño reales cuando las partes normalizadas terminan", async () => {
     const repo = crearRepoMock();
     const servicio = new ServicioDescargas(
@@ -777,5 +774,4 @@ describe("ServicioDescargas", () => {
       }),
     );
   });
-
 });

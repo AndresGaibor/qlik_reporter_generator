@@ -100,7 +100,7 @@ export function crearResumenConfiguracion(
       etiqueta: "Talend",
       estado:
         parametros.talend?.estado === "activo"
-          ? "Verificada"
+          ? "Configurada"
           : parametros.talend?.estado === "error"
             ? "Con error"
             : "Pendiente",
@@ -111,6 +111,10 @@ export function crearResumenConfiguracion(
           : parametros.talend?.estado === "error"
             ? "error"
             : "pendiente",
+      detalle:
+        parametros.talend?.estado === "activo"
+          ? "Salud en Estado de integraciones"
+          : undefined,
     },
     {
       id: "usuarios",

@@ -15,7 +15,15 @@ export function responderError(
   c: Context,
   mensaje: string,
   estado: ContentfulStatusCode,
-  opciones: { codigo?: string; detalles?: unknown; trazaId?: string } = {},
+  opciones: {
+    codigo?: string;
+    detalles?: unknown;
+    trazaId?: string;
+    referencia?: string;
+    reintentable?: boolean;
+    retryAfterSeconds?: number;
+    accionRecomendada?: string;
+  } = {},
 ) {
   return c.json(respuestaFallida(mensaje, opciones), estado);
 }

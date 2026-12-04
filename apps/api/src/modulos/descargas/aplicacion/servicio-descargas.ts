@@ -271,7 +271,9 @@ export class ServicioDescargas implements IServicioDescargas {
           ? {
               estado: resultadoPersistido.estado,
               filasExportadas:
-                registrosExportados != null ? String(registrosExportados) : null,
+                registrosExportados != null
+                  ? String(registrosExportados)
+                  : null,
               fuenteFilasExportadas,
               partesDescarga: resultadoPersistido.partesDescarga,
               tamanoBytes:
@@ -358,7 +360,9 @@ export class ServicioDescargas implements IServicioDescargas {
   }
 }
 
-function obtenerRegistrosEscritos(job: JobBigQueryPersistido | undefined): number | null {
+function obtenerRegistrosEscritos(
+  job: JobBigQueryPersistido | undefined,
+): number | null {
   const plan = job?.metadataJson?.queryPlan;
   if (!Array.isArray(plan)) return null;
   let maximo: number | null = null;

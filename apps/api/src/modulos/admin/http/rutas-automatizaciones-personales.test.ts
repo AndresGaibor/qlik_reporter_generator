@@ -8,7 +8,16 @@ import { crearRutasConfiguracionTenant } from "./rutas-configuracion-tenant.js";
 
 function crearApp(dependencias: Record<string, unknown>) {
   const app = new Hono();
-  app.route("/api/admin", crearRutasConfiguracionTenant(dependencias as never));
+  const conBloqueo = {
+    bloqueoEjecucion: {
+      ejecutarExclusivo: async (
+        _clave: string,
+        tarea: () => Promise<unknown>,
+      ) => tarea(),
+    },
+    ...dependencias,
+  };
+  app.route("/api/admin", crearRutasConfiguracionTenant(conBloqueo as never));
   if (
     dependencias.repositorioAutomatizacionesPersonales &&
     dependencias.resolverIdentidadQlik &&
@@ -16,7 +25,7 @@ function crearApp(dependencias: Record<string, unknown>) {
   ) {
     app.route(
       "/api/admin",
-      crearRutasAutomatizacionesPersonales(dependencias as never),
+      crearRutasAutomatizacionesPersonales(conBloqueo as never),
     );
   }
   return app;

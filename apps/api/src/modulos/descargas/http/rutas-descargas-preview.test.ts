@@ -23,7 +23,9 @@ describe("preview de usuario final para administradores", () => {
         obtenerEjecucionDescarga: async () => null,
       } as unknown as PuertoRepositorioReportes,
       resolverAlmacenamiento: async () =>
-        ({ listar: async () => [] }) as unknown as PuertoAlmacenamientoDescargas,
+        ({
+          listar: async () => [],
+        }) as unknown as PuertoAlmacenamientoDescargas,
     });
     const app = new Hono().route("/api/descargas", rutas);
 

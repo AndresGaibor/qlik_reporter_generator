@@ -1,9 +1,9 @@
 import { ErrorAplicacion } from "../../../../nucleo/errores/error-aplicacion.js";
+import { generarUuid } from "../../../../nucleo/valores/generar-uuid.js";
 import {
   type Registrador,
   registradorConsola,
 } from "../../../../plataforma/observabilidad/registrador.js";
-import { generarUuid } from "../../../../nucleo/valores/generar-uuid.js";
 import type { PuertoQlik } from "../../../qlik/aplicacion/puertos/puerto-qlik.js";
 import {
   construirConsultasTalendBigQuery,

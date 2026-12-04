@@ -75,6 +75,7 @@ services:
       CIFRADO_CLAVE_PRINCIPAL: ${CIFRADO_CLAVE_PRINCIPAL:-}
       DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD}@postgres:5432/qlik_automatizaciones
       MOTOR_EJECUCION_ACTIVO: ${MOTOR_EJECUCION_ACTIVO:-true}
+      MOTOR_MODO: ${MOTOR_MODO:-activo}
     depends_on:
       migrate:
         condition: service_completed_successfully

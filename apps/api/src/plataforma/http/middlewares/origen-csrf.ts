@@ -32,12 +32,9 @@ export function crearMiddlewareOrigenCsrf(
     }
 
     if (!origenPermitido) {
-      const origen = c.req.header("origin");
-      if (!origen)
-        return responderError(c, "Origen de solicitud no permitido", 403, {
-          codigo: "ORIGEN_NO_PERMITIDO",
-        });
-      return siguiente();
+      return responderError(c, "No hay un origen autorizado configurado", 403, {
+        codigo: "ORIGEN_NO_CONFIGURADO",
+      });
     }
 
     const origen = c.req.header("origin");

@@ -103,6 +103,7 @@ export class ReemplazarAutomatizacionPersonal {
           persistida,
           contexto,
           "recreacion_manual",
+          true,
         );
       })
       .then((resultado) => {
@@ -160,7 +161,19 @@ export class ReemplazarAutomatizacionPersonal {
     anterior: AutomatizacionPersonalPersistida,
     contexto: ContextoAutomatizacionPersonal,
     motivo: MotivoReparacion,
+    verificarActividad = false,
   ): Promise<AutomatizacionPersonalPersistida> {
+    if (
+      verificarActividad &&
+      this.hayEjecucionesActivas &&
+      (await this.hayEjecucionesActivas(anterior.automatizacionIdQlik))
+    ) {
+      throw new ErrorAplicacion(
+        "WORKER_BUSY",
+        "Este worker está procesando un reporte. No es posible modificarlo hasta comprobar que la ejecución terminó.",
+        409,
+      );
+    }
     this.registrador?.info("worker.reparacion.iniciada", {
       usuarioId: contexto.usuarioId,
       tenantQlikId: contexto.tenantQlikId,

@@ -374,14 +374,9 @@ export class ReconciliarEjecucionReporte {
     mensaje: string,
     error: unknown,
   ): Promise<number | null> {
-    const errores =
-      (ejecucion.erroresReconciliacionConsecutivos ?? 0) + 1;
+    const errores = (ejecucion.erroresReconciliacionConsecutivos ?? 0) + 1;
     const intentos = (ejecucion.intentosReconciliacion ?? 0) + 1;
-    const proxima = calcularReintento(
-      error,
-      errores,
-      this.configuracion,
-    );
+    const proxima = calcularReintento(error, errores, this.configuracion);
     if (errores >= this.configuracion.maxIntentosReconciliacion) {
       await this.marcarReconciliacion(
         ejecucion.id,
@@ -413,8 +408,7 @@ export class ReconciliarEjecucionReporte {
     motivo: string | undefined,
   ): Promise<number | null> {
     const ejecucion = await this.motor.obtenerEjecucion(ejecucionId);
-    const errores =
-      (ejecucion?.erroresReconciliacionConsecutivos ?? 0) + 1;
+    const errores = (ejecucion?.erroresReconciliacionConsecutivos ?? 0) + 1;
     if (errores >= this.configuracion.maxIntentosReconciliacion) {
       await this.marcarReconciliacion(
         ejecucionId,

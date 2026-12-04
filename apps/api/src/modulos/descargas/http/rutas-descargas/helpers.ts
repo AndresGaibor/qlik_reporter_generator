@@ -115,10 +115,7 @@ export function esAdministradorEfectivo(
   const cookies = c.req.header("Cookie") ?? "";
   const previsualizandoUsuarioFinal = cookies
     .split(";")
-    .some(
-      (cookie) =>
-        cookie.trim() === `${COOKIE_MODO_USUARIO_FINAL}=1`,
-    );
+    .some((cookie) => cookie.trim() === `${COOKIE_MODO_USUARIO_FINAL}=1`);
   return esAdministrador(sesion) && !previsualizandoUsuarioFinal;
 }
 

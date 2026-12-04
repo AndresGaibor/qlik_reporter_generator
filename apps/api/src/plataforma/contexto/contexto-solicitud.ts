@@ -31,8 +31,8 @@ export function obtenerContextoSolicitud(c: Context): ContextoSolicitud {
   const agenteUsuario = c.req.header("user-agent");
   return {
     idSolicitud:
+      (c.get("solicitudId") as string | undefined) ??
       c.res.headers.get("x-request-id") ??
-      c.req.header("x-request-id") ??
       generarUuid(),
     ...(ip ? { ip } : {}),
     ...(agenteUsuario ? { agenteUsuario } : {}),

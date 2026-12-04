@@ -11,7 +11,8 @@
     "./flujos": "./src/flujos/index.ts",
     "./admin": "./src/admin/index.ts",
     "./destinos": "./src/destinos/index.ts",
-    "./descargas": "./src/descargas/index.ts"
+    "./descargas": "./src/descargas/index.ts",
+    "./diagnostico": "./src/diagnostico/index.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

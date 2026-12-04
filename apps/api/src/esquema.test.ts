@@ -255,6 +255,10 @@ describe("Esquema Drizzle", () => {
       "0015_versionar_workers_personales",
       "0016_mixed_professor_monster",
       "0017_modo_ejecucion",
+      "0018_supreme_obadiah_stane",
+      "0019_gigantic_vivisector",
+      "0020_validar_contrato_version",
+      "0021_salud_integraciones",
     ]);
   });
 
@@ -292,6 +296,11 @@ describe("Esquema Drizzle", () => {
       "proxima_reconciliacion_en",
       "ultima_reconciliacion_en",
       "reconciliacion_error",
+      "intentos_reconciliacion",
+      "errores_reconciliacion_consecutivos",
+      "ultima_reconciliacion_exitosa_en",
+      "ultima_evidencia_remota_en",
+      "motivo_bloqueo",
       "referencia_diagnostico",
       "version_registro",
       "worker_reservado_en",

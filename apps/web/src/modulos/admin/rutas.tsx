@@ -1,4 +1,5 @@
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
+import { PaginaCentroDiagnostico } from "@/modulos/diagnostico/pagina-centro-diagnostico";
 import {
   type AnyRoute,
   createRoute,
@@ -43,5 +44,17 @@ export function crearRutasAdmin(rutaRaiz: AnyRoute) {
     component: PaginaSuperadmins,
   });
 
-  return [configuracion, listadoHeredado, detalleHeredado, superadmins];
+  const diagnostico = createRoute({
+    getParentRoute: () => rutaRaiz,
+    path: "/configuracion/diagnostico",
+    component: PaginaCentroDiagnostico,
+  });
+
+  return [
+    configuracion,
+    listadoHeredado,
+    detalleHeredado,
+    superadmins,
+    diagnostico,
+  ];
 }

@@ -1,4 +1,4 @@
-import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
+import { ErrorClienteApi } from "@/compartido/api/cliente";
 import { Button } from "@/compartido/componentes/ui/button";
 import {
   Card,
@@ -39,16 +39,19 @@ const MENSAJES_PERMITIDOS: Record<string, string> = {
 };
 
 function obtenerMensajeSeguro(errorParam: string): string {
-  const decoded = decodeURIComponent(errorParam);
+  const decoded = decodeURIComponent(errorParam).slice(0, 120);
   return (
     MENSAJES_PERMITIDOS[decoded] ??
-    `El inicio de sesión falló con el código "${decoded || "sin código del proveedor"}".`
+    "No pudimos completar el inicio de sesión. Comparte la referencia con tu administrador."
   );
 }
 
 export function PaginaLogin() {
-  const { mostrarError } = useNotificaciones();
-  const [errorOAuth, setErrorOAuth] = useState<string | null>(null);
+  const [errorOAuth, setErrorOAuth] = useState<{
+    mensaje: string;
+    referencia?: string;
+  } | null>(null);
+  const [referenciaCopiada, setReferenciaCopiada] = useState(false);
   const [correo, setCorreo] = useState("");
   const [hostManual, setHostManual] = useState("");
   const [modoAvanzado, setModoAvanzado] = useState(false);
@@ -59,14 +62,14 @@ export function PaginaLogin() {
     const oauthError = params.get("oauth_error");
 
     if (oauthError) {
-      const mensaje = obtenerMensajeSeguro(oauthError);
-      mostrarError(mensaje);
-      setErrorOAuth(mensaje);
+      setErrorOAuth({
+        mensaje: obtenerMensajeSeguro(oauthError),
+        referencia: params.get("referencia") ?? undefined,
+      });
       // Limpiar el query param sin recargar
-      const cleanUrl = window.location.pathname;
-      history.replaceState(null, "", cleanUrl);
+      history.replaceState(null, "", window.location.pathname);
     }
-  }, [mostrarError]);
+  }, []);
 
   const [cargando, setCargando] = useState(false);
 
@@ -81,23 +84,25 @@ export function PaginaLogin() {
         : await iniciarSesionPorCorreo(correo.trim());
 
       if (!data.exito || !data.datos?.url) {
-        const msg =
-          data.error?.mensaje ??
-          "Tu correo no está registrado en el sistema. Contacta al administrador para solicitar acceso.";
-        setErrorOAuth(msg);
-        mostrarError(msg);
+        setErrorOAuth({
+          mensaje:
+            data.error?.mensaje ??
+            "Tu correo no está registrado en el sistema. Contacta al administrador para solicitar acceso.",
+          referencia: data.error?.referencia,
+        });
         setCargando(false);
         return;
       }
 
       window.location.href = data.datos.url;
     } catch (err) {
-      const msg =
-        err instanceof Error && err.message.trim()
-          ? err.message
-          : `El inicio de sesión falló sin detalle (${typeof err})`;
-      setErrorOAuth(msg);
-      mostrarError(msg);
+      setErrorOAuth({
+        mensaje:
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : "El inicio de sesión falló sin detalle.",
+        referencia: err instanceof ErrorClienteApi ? err.referencia : undefined,
+      });
       setCargando(false);
     }
   };
@@ -124,7 +129,28 @@ export function PaginaLogin() {
               className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-red-800 text-sm"
             >
               <p className="font-medium">No pudimos iniciar sesión</p>
-              <p>{errorOAuth}</p>
+              <p>{errorOAuth.mensaje}</p>
+              {errorOAuth.referencia && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs">
+                    Referencia: {errorOAuth.referencia}
+                  </span>
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    onClick={() => {
+                      void navigator.clipboard
+                        ?.writeText(errorOAuth.referencia ?? "")
+                        .then(() => setReferenciaCopiada(true))
+                        .catch(() => undefined);
+                    }}
+                  >
+                    {referenciaCopiada
+                      ? "Referencia copiada"
+                      : "Copiar referencia"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

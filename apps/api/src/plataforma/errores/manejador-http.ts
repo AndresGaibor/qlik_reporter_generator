@@ -1,14 +1,20 @@
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { ZodError } from "zod";
+import type { ServicioDiagnostico } from "../../modulos/diagnostico/aplicacion/servicio-diagnostico.js";
 import { ErrorApiQlik } from "../../modulos/qlik/infraestructura/error-api-qlik.js";
 import { ErrorAplicacion } from "../../nucleo/errores/error-aplicacion.js";
 import { responderError } from "../../nucleo/http/respuestas.js";
+import { obtenerContextoSolicitud } from "../contexto/contexto-solicitud.js";
 import type { Registrador } from "../observabilidad/registrador.js";
 
-export function crearManejadorErrores(registrador: Registrador) {
-  return (error: Error, c: Context) => {
-    const trazaId = c.req.header("x-request-id");
+export function crearManejadorErrores(
+  registrador: Registrador,
+  diagnostico?: ServicioDiagnostico,
+) {
+  return async (error: Error, c: Context) => {
+    const contexto = obtenerContextoSolicitud(c);
+    const trazaId = contexto.idSolicitud;
 
     if (error instanceof ZodError) {
       const primerError = error.errors[0];
@@ -23,6 +29,23 @@ export function crearManejadorErrores(registrador: Registrador) {
     }
 
     if (error instanceof ErrorAplicacion) {
+      const referencia =
+        error.referencia ??
+        (error.estadoHttp >= 500 || error.estadoHttp === 429
+          ? (
+              await diagnostico?.registrarError({
+                codigo: error.codigo,
+                estadoHttp: error.estadoHttp,
+                operacion: `${c.req.method} ${c.req.path}`,
+                mensajeTecnico: error.message,
+                organizacionId: contexto.organizacionId,
+                tenantQlikId: contexto.tenantQlikId,
+                usuarioId: contexto.usuarioId,
+                idSolicitud: trazaId,
+                detalle: { detalles: error.detalles },
+              })
+            )?.referencia
+          : undefined);
       return responderError(
         c,
         error.message,
@@ -31,6 +54,16 @@ export function crearManejadorErrores(registrador: Registrador) {
           codigo: error.codigo,
           detalles: error.detalles,
           trazaId,
+          ...(referencia ? { referencia } : {}),
+          ...(error.reintentable !== undefined
+            ? { reintentable: error.reintentable }
+            : {}),
+          ...(error.retryAfterSeconds !== undefined
+            ? { retryAfterSeconds: error.retryAfterSeconds }
+            : {}),
+          ...(error.accionRecomendada
+            ? { accionRecomendada: error.accionRecomendada }
+            : {}),
         },
       );
     }
@@ -45,16 +78,32 @@ export function crearManejadorErrores(registrador: Registrador) {
         mensajeOriginal: error.message,
         ruta: error.ruta,
       });
+      const incidente = await diagnostico?.registrarError({
+        codigo: error.codigoError
+          ? `QLIK_${error.codigoError}`
+          : `QLIK_HTTP_${error.estadoHttp}`,
+        estadoHttp: error.estadoHttp,
+        servicio: "qlik_automate",
+        operacion: `${c.req.method} ${c.req.path}`,
+        mensajeTecnico: error.message,
+        organizacionId: contexto.organizacionId,
+        tenantQlikId: contexto.tenantQlikId,
+        usuarioId: contexto.usuarioId,
+        idSolicitud: trazaId,
+        idSolicitudProveedor: error.trazaId,
+        detalle: { ruta: error.ruta },
+      });
       return responderError(
         c,
         error.mensajeParaUsuario,
         estado as ContentfulStatusCode,
         {
           codigo: error.codigoError ? `QLIK_${error.codigoError}` : "QLIK_API",
-          detalles: error.retryAfter
-            ? { retryAfterSeconds: error.retryAfter }
-            : error.cuerpo,
-          trazaId: error.trazaId ?? trazaId,
+          trazaId,
+          ...(incidente ? { referencia: incidente.referencia } : {}),
+          ...(error.retryAfter
+            ? { retryAfterSeconds: error.retryAfter, reintentable: true }
+            : {}),
         },
       );
     }
@@ -65,15 +114,29 @@ export function crearManejadorErrores(registrador: Registrador) {
       stack: error.stack,
     });
 
+    const incidente = await diagnostico?.registrarError({
+      codigo: "ERROR_INTERNO",
+      estadoHttp: 500,
+      servicio: "aplicacion",
+      operacion: `${c.req.method} ${c.req.path}`,
+      mensajeTecnico: error.message,
+      organizacionId: contexto.organizacionId,
+      tenantQlikId: contexto.tenantQlikId,
+      usuarioId: contexto.usuarioId,
+      idSolicitud: trazaId,
+      detalle: { stack: error.stack },
+    });
+    const referencia = incidente?.referencia ?? trazaId;
+
     return responderError(
       c,
-      trazaId
-        ? `Error interno del servidor. Referencia: ${trazaId}`
-        : "Error interno del servidor sin referencia de traza",
+      `Error interno del servidor. Referencia: ${referencia}`,
       500,
       {
         codigo: "INTERNO",
         trazaId,
+        referencia,
+        reintentable: true,
       },
     );
   };

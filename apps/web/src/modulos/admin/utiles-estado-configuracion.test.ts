@@ -19,7 +19,7 @@ describe("crearResumenConfiguracion", () => {
       "Verificado",
       "Configurada",
       "Conectada",
-      "Verificada",
+      "Configurada",
       "1 usuario autorizado",
     ]);
     expect(items.every((item) => item.completo)).toBe(true);

@@ -14,7 +14,9 @@ test("persiste el preview en sesión y cookie para que el backend reduzca privil
   persistirModoUsuarioFinal(true);
 
   expect(leerModoUsuarioFinal()).toBe(true);
-  expect(window.sessionStorage.getItem("qlik-report:modo-usuario-final")).toBe("1");
+  expect(window.sessionStorage.getItem("qlik-report:modo-usuario-final")).toBe(
+    "1",
+  );
   expect(document.cookie).toContain(`${COOKIE_MODO_USUARIO_FINAL}=1`);
 });
 
@@ -23,6 +25,8 @@ test("al salir del preview elimina la señal de backend", () => {
   persistirModoUsuarioFinal(false);
 
   expect(leerModoUsuarioFinal()).toBe(false);
-  expect(window.sessionStorage.getItem("qlik-report:modo-usuario-final")).toBe("0");
+  expect(window.sessionStorage.getItem("qlik-report:modo-usuario-final")).toBe(
+    "0",
+  );
   expect(document.cookie).not.toContain(`${COOKIE_MODO_USUARIO_FINAL}=1`);
 });

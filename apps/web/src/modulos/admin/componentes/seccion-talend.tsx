@@ -11,8 +11,10 @@ import { useEffect, useState } from "react";
 import {
   configurarModoEjecucionTenant,
   guardarConfiguracionTalend,
+  listarConexionesTalend,
   obtenerConfiguracionTalend,
   probarConfiguracionTalend,
+  verificarConexionTalend,
 } from "../api";
 
 const REGIONES = [
@@ -69,6 +71,23 @@ export function SeccionTalend({
       else mostrarError(resultado.mensaje);
       await cliente.invalidateQueries({
         queryKey: ["admin-talend", organizacionId, tenantQlikId],
+      });
+    },
+    onError: (error: Error) => mostrarError(error.message),
+  });
+  const conexiones = useQuery({
+    queryKey: ["admin-talend-conexiones", organizacionId, tenantQlikId],
+    queryFn: () => listarConexionesTalend(organizacionId, tenantQlikId),
+    retry: false,
+  });
+  const verificarConexion = useMutation({
+    mutationFn: (conexionId: string) =>
+      verificarConexionTalend(organizacionId, tenantQlikId, conexionId),
+    onSuccess: async (resultado) => {
+      if (resultado.conectada) mostrarExito(resultado.mensaje);
+      else mostrarError(resultado.mensaje);
+      await cliente.invalidateQueries({
+        queryKey: ["admin-talend-conexiones", organizacionId, tenantQlikId],
       });
     },
     onError: (error: Error) => mostrarError(error.message),
@@ -268,6 +287,51 @@ export function SeccionTalend({
             Guardar
           </Button>
         </div>
+      </div>
+
+      <div className="rounded-md border border-line-200 p-3">
+        <p className="text-sm font-semibold text-ink-800">
+          Conexiones de Talend en Qlik Automate
+        </p>
+        {conexiones.isLoading ? (
+          <p className="mt-1 text-xs text-ink-500">Consultando conexiones…</p>
+        ) : conexiones.isError ? (
+          <p className="mt-1 text-xs text-danger-700">
+            No se pudieron consultar: {conexiones.error.message}
+          </p>
+        ) : (conexiones.data ?? []).length === 0 ? (
+          <p className="mt-1 text-xs text-ink-500">
+            No hay conexiones del conector Talend visibles para este tenant.
+          </p>
+        ) : (
+          <div className="mt-2 space-y-2">
+            {conexiones.data?.map((conexion) => (
+              <div
+                key={conexion.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded bg-app/40 p-2 text-xs"
+              >
+                <div>
+                  <p className="font-medium text-ink-900">{conexion.nombre}</p>
+                  <p className="text-ink-500">
+                    Región: {conexion.region ?? "no informada"} · Propietario:{" "}
+                    <span className="font-mono">{conexion.propietarioId}</span>{" "}
+                    · Conectada: {String(conexion.conectada)}
+                  </p>
+                  <p className="font-mono text-[11px] text-ink-400">
+                    {conexion.id}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => verificarConexion.mutate(conexion.id)}
+                  loading={verificarConexion.isPending}
+                >
+                  Verificar
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <a

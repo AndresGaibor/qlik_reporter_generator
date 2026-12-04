@@ -1291,6 +1291,24 @@ describe("motor persistente de reportes", () => {
     expect(listarEjecuciones).not.toHaveBeenCalled();
   });
 
+  it("rechaza nuevas ejecuciones mientras el motor drena", async () => {
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "df-1", appId: "app-1", name: "Ventas" },
+        ]),
+      },
+      { motorModo: "drenando" },
+    );
+    const respuesta = await app.request("/api/reportes/df-1/ejecuciones", {
+      method: "POST",
+      headers: { "Idempotency-Key": "clave-prueba-123" },
+    });
+    expect(respuesta.status).toBe(503);
+    const cuerpo = (await respuesta.json()) as { error: { codigo: string } };
+    expect(cuerpo.error.codigo).toBe("MOTOR_NO_ACEPTA_EJECUCIONES");
+  });
+
   it("exige Idempotency-Key y acepta sin runId remoto", async () => {
     let recibida: EntradaSolicitarEjecucionReporte | undefined;
     const app = appCon(

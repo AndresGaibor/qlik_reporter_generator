@@ -134,6 +134,27 @@
       "when": 1796386342945,
       "tag": "0018_supreme_obadiah_stane",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796387193323,
+      "tag": "0019_gigantic_vivisector",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796387500000,
+      "tag": "0020_validar_contrato_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796387707195,
+      "tag": "0021_salud_integraciones",
+      "breakpoints": true
     }
   ]
 }

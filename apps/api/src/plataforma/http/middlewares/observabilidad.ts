@@ -7,13 +7,24 @@ export function crearMiddlewareObservabilidad(
 ): MiddlewareHandler {
   return async (c, siguiente) => {
     const inicio = Date.now();
-    const trazaId = c.req.header("x-request-id") ?? generarUuid();
-    c.header("x-request-id", trazaId);
+    const idSolicitud = generarUuid();
+    const idSolicitudExterna = c.req.header("x-request-id");
+    c.set("solicitudId", idSolicitud);
+    if (
+      idSolicitudExterna &&
+      /^[A-Za-z0-9._:-]{1,120}$/.test(idSolicitudExterna)
+    ) {
+      c.set("solicitudIdExterna", idSolicitudExterna);
+    }
+    c.header("x-request-id", idSolicitud);
 
     await siguiente();
 
     registrador.info("http.solicitud", {
-      trazaId,
+      trazaId: idSolicitud,
+      ...(c.get("solicitudIdExterna")
+        ? { trazaExterna: c.get("solicitudIdExterna") }
+        : {}),
       metodo: c.req.method,
       ruta: c.req.path,
       estado: c.res.status,

@@ -1,5 +1,6 @@
 export interface RegistroAuditoria {
   organizacionId: string;
+  tenantQlikId?: string;
   usuarioId?: string;
   accion: string;
   entidadTipo: string;

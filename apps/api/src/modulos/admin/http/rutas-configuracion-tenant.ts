@@ -396,5 +396,77 @@ export function crearRutasConfiguracionTenant({
     },
   );
 
+  rutas.get(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/talend/conexiones",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        const qlik = await resolverQlik(c);
+        const [conectores, conexiones] = await Promise.all([
+          qlik.listarConectoresAutomatizacion(),
+          qlik.listarConexionesAutomatizacion({ limit: 100 }),
+        ]);
+        const idsTalend = new Set(
+          conectores
+            .filter((conector) =>
+              `${conector.name ?? ""}`.toLowerCase().includes("talend"),
+            )
+            .map((conector) => conector.id),
+        );
+        return responderExito(
+          c,
+          conexiones
+            .filter((conexion) => idsTalend.has(conexion.connectorId))
+            .map((conexion) => ({
+              id: conexion.id,
+              nombre: conexion.name,
+              propietarioId: conexion.ownerId ?? null,
+              espacioId: conexion.spaceId ?? null,
+              conectorId: conexion.connectorId,
+              conectada: conexion.isConnected ?? null,
+              region: leerParametroConexion(conexion, "region"),
+              actualizadoEn: conexion.updatedAt ?? null,
+            })),
+        );
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
+  rutas.post(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/talend/conexiones/:conexionId/verificar",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        const conexionId = obtenerParametroRequerido(c, "conexionId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        const qlik = await resolverQlik(c);
+        const resultado =
+          await qlik.verificarConexionAutomatizacion(conexionId);
+        return responderExito(c, {
+          conexionId,
+          conectada: resultado.conectada,
+          verificadoEn: new Date().toISOString(),
+          mensaje: resultado.conectada
+            ? "Qlik Automate informó la conexión como conectada. No se ejecutó ninguna tarea."
+            : "Qlik Automate informó la conexión como no conectada. Verifica el Personal Access Token.",
+        });
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
   return rutas;
+}
+
+function leerParametroConexion(conexion: {
+  params?: Array<Record<string, unknown>>;
+}, nombre: string): string | null {
+  const parametro = conexion.params?.find((item) => item.name === nombre);
+  return typeof parametro?.value === "string" ? parametro.value : null;
 }

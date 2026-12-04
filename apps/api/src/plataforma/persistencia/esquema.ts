@@ -535,6 +535,9 @@ export const auditoriaEventos = pgTable(
       () => organizaciones.id,
       { onDelete: "set null" },
     ),
+    tenantQlikId: uuid("tenant_qlik_id").references(() => tenantsQlik.id, {
+      onDelete: "set null",
+    }),
     usuarioId: uuid("usuario_id").references(() => usuarios.id, {
       onDelete: "set null",
     }),
@@ -554,6 +557,10 @@ export const auditoriaEventos = pgTable(
   (t) => ({
     idxOrgFecha: index("idx_auditoria_org_fecha").on(
       t.organizacionId,
+      t.creadoEn,
+    ),
+    idxTenantFecha: index("idx_auditoria_tenant_fecha").on(
+      t.tenantQlikId,
       t.creadoEn,
     ),
     idxUsuarioFecha: index("idx_auditoria_usuario_fecha").on(
@@ -754,3 +761,244 @@ export const trabajosEjecucion = pgTable(
     ),
   }),
 );
+
+export const incidentesOperativos = pgTable(
+  "incidentes_operativos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    referenciaPublica: text("referencia_publica").notNull().unique(),
+    organizacionId: uuid("organizacion_id").references(
+      () => organizaciones.id,
+      { onDelete: "set null" },
+    ),
+    tenantQlikId: uuid("tenant_qlik_id").references(() => tenantsQlik.id, {
+      onDelete: "set null",
+    }),
+    servicio: text("servicio").notNull(),
+    operacion: text("operacion").notNull(),
+    etapa: text("etapa"),
+    codigo: text("codigo").notNull(),
+    categoria: text("categoria").notNull(),
+    severidad: text("severidad").notNull(),
+    estado: text("estado").notNull().default("abierto"),
+    entidadTipo: text("entidad_tipo"),
+    entidadId: text("entidad_id"),
+    ejecucionId: uuid("ejecucion_id").references(() => ejecucionesReportes.id, {
+      onDelete: "set null",
+    }),
+    usuarioId: uuid("usuario_id").references(() => usuarios.id, {
+      onDelete: "set null",
+    }),
+    huellaAgrupacion: text("huella_agrupacion").notNull().unique(),
+    cantidadOcurrencias: integer("cantidad_ocurrencias").notNull().default(1),
+    primeraOcurrenciaEn: timestamp("primera_ocurrencia_en")
+      .notNull()
+      .defaultNow(),
+    ultimaOcurrenciaEn: timestamp("ultima_ocurrencia_en")
+      .notNull()
+      .defaultNow(),
+    ultimoDiagnostico: jsonb("ultimo_diagnostico"),
+    reconocidoPor: uuid("reconocido_por").references(() => usuarios.id, {
+      onDelete: "set null",
+    }),
+    reconocidoEn: timestamp("reconocido_en"),
+    resueltoPor: uuid("resuelto_por").references(() => usuarios.id, {
+      onDelete: "set null",
+    }),
+    resueltoEn: timestamp("resuelto_en"),
+    motivoResolucion: text("motivo_resolucion"),
+    cierreTipo: text("cierre_tipo"),
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+    actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
+  },
+  (t) => ({
+    idxScopeFecha: index("idx_incidentes_scope_fecha").on(
+      t.organizacionId,
+      t.tenantQlikId,
+      t.creadoEn,
+    ),
+    idxEstadoSeveridad: index("idx_incidentes_estado_severidad").on(
+      t.estado,
+      t.severidad,
+      t.ultimaOcurrenciaEn,
+    ),
+    idxReferencia: index("idx_incidentes_referencia").on(t.referenciaPublica),
+    idxEjecucion: index("idx_incidentes_ejecucion").on(t.ejecucionId),
+    ckServicio: check(
+      "incidentes_servicio_check",
+      sql`${t.servicio} IN ('autenticacion', 'qlik_oauth', 'qlik_automate', 'talend', 'bigquery', 'almacenamiento', 'motor_ejecuciones', 'aplicacion')`,
+    ),
+    ckCategoria: check(
+      "incidentes_categoria_check",
+      sql`${t.categoria} IN ('autenticacion', 'autorizacion', 'configuracion', 'conectividad', 'limite_solicitudes', 'incompatibilidad', 'validacion', 'concurrencia', 'persistencia', 'procesamiento', 'almacenamiento', 'resultado_desconocido')`,
+    ),
+    ckSeveridad: check(
+      "incidentes_severidad_check",
+      sql`${t.severidad} IN ('advertencia', 'error', 'critica')`,
+    ),
+    ckEstado: check(
+      "incidentes_estado_check",
+      sql`${t.estado} IN ('abierto', 'reconocido', 'en_recuperacion', 'requiere_revision', 'resuelto')`,
+    ),
+    ckCierre: check(
+      "incidentes_cierre_check",
+      sql`${t.cierreTipo} IS NULL OR ${t.cierreTipo} IN ('recuperacion', 'administrativo')`,
+    ),
+  }),
+);
+
+export const eventosIncidente = pgTable(
+  "eventos_incidente",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    incidenteId: uuid("incidente_id")
+      .notNull()
+      .references(() => incidentesOperativos.id, { onDelete: "cascade" }),
+    tipo: text("tipo").notNull(),
+    codigo: text("codigo"),
+    resultado: text("resultado"),
+    etapa: text("etapa"),
+    estadoHttpProveedor: integer("estado_http_proveedor"),
+    idSolicitud: text("id_solicitud"),
+    idSolicitudProveedor: text("id_solicitud_proveedor"),
+    actorTipo: text("actor_tipo").notNull().default("sistema"),
+    actorId: uuid("actor_id").references(() => usuarios.id, {
+      onDelete: "set null",
+    }),
+    intento: integer("intento"),
+    duracionMs: integer("duracion_ms"),
+    detalleSanitizado: jsonb("detalle_sanitizado"),
+    creadoEn: timestamp("creado_en").notNull().defaultNow(),
+  },
+  (t) => ({
+    idxIncidenteFecha: index("idx_eventos_incidente_fecha").on(
+      t.incidenteId,
+      t.creadoEn,
+    ),
+    ckTipo: check(
+      "eventos_incidente_tipo_check",
+      sql`${t.tipo} IN ('ocurrencia', 'reconocimiento', 'accion', 'cierre', 'reapertura')`,
+    ),
+    ckActor: check(
+      "eventos_incidente_actor_check",
+      sql`${t.actorTipo} IN ('sistema', 'usuario', 'administrador')`,
+    ),
+    ckDuracion: check(
+      "eventos_incidente_duracion_check",
+      sql`${t.duracionMs} IS NULL OR ${t.duracionMs} >= 0`,
+    ),
+  }),
+);
+
+export const intentosAutenticacion = pgTable(
+  "intentos_autenticacion",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    referenciaPublica: text("referencia_publica").notNull().unique(),
+    organizacionId: uuid("organizacion_id").references(
+      () => organizaciones.id,
+      { onDelete: "set null" },
+    ),
+    tenantQlikId: uuid("tenant_qlik_id").references(() => tenantsQlik.id, {
+      onDelete: "set null",
+    }),
+    usuarioId: uuid("usuario_id").references(() => usuarios.id, {
+      onDelete: "set null",
+    }),
+    correoDeclarado: text("correo_declarado"),
+    metodo: text("metodo").notNull(),
+    proposito: text("proposito").notNull().default("login"),
+    resultado: text("resultado").notNull().default("pendiente"),
+    etapaFallo: text("etapa_fallo"),
+    codigoError: text("codigo_error"),
+    estadoHttpProveedor: integer("estado_http_proveedor"),
+    idSolicitud: text("id_solicitud"),
+    iniciadoEn: timestamp("iniciado_en").notNull().defaultNow(),
+    finalizadoEn: timestamp("finalizado_en"),
+    duracionMs: integer("duracion_ms"),
+  },
+  (t) => ({
+    idxScopeFecha: index("idx_intentos_auth_scope_fecha").on(
+      t.organizacionId,
+      t.tenantQlikId,
+      t.iniciadoEn,
+    ),
+    idxResultado: index("idx_intentos_auth_resultado").on(
+      t.resultado,
+      t.iniciadoEn,
+    ),
+    idxReferencia: index("idx_intentos_auth_referencia").on(
+      t.referenciaPublica,
+    ),
+    ckResultado: check(
+      "intentos_auth_resultado_check",
+      sql`${t.resultado} IN ('pendiente', 'exitoso', 'fallido', 'denegado', 'cancelado', 'expirado', 'abandonado')`,
+    ),
+    ckDuracion: check(
+      "intentos_auth_duracion_check",
+      sql`${t.duracionMs} IS NULL OR ${t.duracionMs} >= 0`,
+    ),
+  }),
+);
+
+export const estadoIntegraciones = pgTable(
+  "estado_integraciones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizacionId: uuid("organizacion_id")
+      .notNull()
+      .references(() => organizaciones.id, { onDelete: "cascade" }),
+    tenantQlikId: uuid("tenant_qlik_id")
+      .notNull()
+      .references(() => tenantsQlik.id, { onDelete: "cascade" }),
+    integracion: text("integracion").notNull(),
+    configuracionId: text("configuracion_id"),
+    versionConfiguracion: text("version_configuracion"),
+    nivel: integer("nivel").notNull().default(2),
+    alcance: text("alcance").notNull(),
+    estado: text("estado").notNull(),
+    resultadoJson: jsonb("resultado_json")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    capacidadesVerificadas: text("capacidades_verificadas")
+      .array()
+      .notNull()
+      .default([]),
+    capacidadesNoVerificadas: text("capacidades_no_verificadas")
+      .array()
+      .notNull()
+      .default([]),
+    codigoError: text("codigo_error"),
+    incidenteId: uuid("incidente_id"),
+    duracionMs: integer("duracion_ms").notNull().default(0),
+    verificadoEn: timestamp("verificado_en").notNull().defaultNow(),
+    actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
+  },
+  (t) => ({
+    uqIntegracionTenant: unique("uq_estado_integracion_tenant").on(
+      t.tenantQlikId,
+      t.integracion,
+    ),
+    idxTenant: index("idx_estado_integraciones_tenant").on(
+      t.organizacionId,
+      t.tenantQlikId,
+    ),
+    ckIntegracion: check(
+      "estado_integraciones_integracion_check",
+      sql`${t.integracion} IN ('postgres', 'qlik', 'qlik_automate', 'talend_pat', 'talend_service_account', 'bigquery', 'gcs', 'motor')`,
+    ),
+    ckNivel: check(
+      "estado_integraciones_nivel_check",
+      sql`${t.nivel} IN (1, 2, 3)`,
+    ),
+  }),
+);
+
+export const motorInstancias = pgTable("motor_instancias", {
+  id: text("id").primaryKey(),
+  version: text("version").notNull().default("1"),
+  iniciadoEn: timestamp("iniciado_en").notNull().defaultNow(),
+  ultimoLatido: timestamp("ultimo_latido").notNull().defaultNow(),
+  actualizadoEn: timestamp("actualizado_en").notNull().defaultNow(),
+});

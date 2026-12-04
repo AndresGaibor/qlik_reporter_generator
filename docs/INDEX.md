@@ -21,6 +21,7 @@ Target Path: `/Users/andresgaibor/code/javascript/qlik_reportes_creator/docs`
 - [Despliegue desde cero](despliegue/LEVANTAR-DESDE-CERO.md)
 - [Checklist de producción](despliegue/CHECKLIST-PRODUCCION.md)
 - [Cloudflare Tunnel](despliegue/CLOUDFLARE-TUNNEL.md)
+- [Centro de diagnóstico](despliegue/DIAGNOSTICO.md)
 
 ## ⚡ REST API Endpoints Specifications
 

@@ -573,9 +573,7 @@ export class RepositorioMotorPostgres implements PuertoMotorEjecuciones {
         (SELECT count(*)::int FROM ejecuciones_reportes WHERE estado = 'cancelando') AS cancelaciones_pendientes,
         (SELECT EXTRACT(EPOCH FROM (now() - max(ultima_reconciliacion_exitosa_en)))::int FROM ejecuciones_reportes WHERE ultima_reconciliacion_exitosa_en IS NOT NULL) AS segundos_desde_ultima_verificacion
     `);
-    const fila = Array.from(
-      resultado as ArrayLike<Record<string, unknown>>,
-    )[0];
+    const fila = Array.from(resultado as ArrayLike<Record<string, unknown>>)[0];
     return {
       trabajosPendientes: Number(fila?.trabajos_pendientes ?? 0),
       trabajosReservados: Number(fila?.trabajos_reservados ?? 0),

@@ -32,6 +32,9 @@ import { crearRutasPanelAutomatizaciones } from "./modulos/automatizaciones/publ
 import { parsearUriGcsPermitida } from "./modulos/descargas/aplicacion/puerto-almacenamiento-descargas.js";
 import { crearRutasDescargas } from "./modulos/descargas/http/rutas-descargas.js";
 import { ClienteGcs } from "./modulos/descargas/infraestructura/cliente-gcs.js";
+import { ServicioDiagnostico } from "./modulos/diagnostico/aplicacion/servicio-diagnostico.js";
+import { crearRutasDiagnostico } from "./modulos/diagnostico/http/rutas-diagnostico.js";
+import { RepositorioDiagnosticoPostgres } from "./modulos/diagnostico/infraestructura/repositorio-diagnostico-postgres.js";
 import { ConsultaFlujosQlik } from "./modulos/flujos/infraestructura/consulta-flujos-qlik.js";
 import { crearRutasFlujos } from "./modulos/flujos/publico.js";
 import type { PuertoLecturaBigQuery } from "./modulos/google-cloud/aplicacion/puerto-lectura-bigquery.js";
@@ -57,6 +60,8 @@ import {
 import { RepositorioAutomatizacionesPersonalesPostgres } from "./modulos/reportes/infraestructura/repositorio-automatizaciones-personales-postgres.js";
 import { RepositorioMotorPostgres } from "./modulos/reportes/infraestructura/repositorio-motor-postgres.js";
 import { RepositorioReportesPostgres } from "./modulos/reportes/infraestructura/repositorio-reportes-postgres.js";
+import { ServicioSaludIntegraciones } from "./modulos/salud/aplicacion/servicio-salud.js";
+import { RepositorioSaludPostgres } from "./modulos/salud/infraestructura/repositorio-salud-postgres.js";
 import { ConfiguracionAppPostgres } from "./modulos/setup/infraestructura/configuracion-app-postgres.js";
 import { crearRutasSetup } from "./modulos/setup/publico.js";
 import { ServicioTalendPostgres } from "./modulos/talend/infraestructura/servicio-talend-postgres.js";
@@ -268,6 +273,11 @@ export async function crearAplicacion(
 
   const idempotencia = dependencias.idempotencia ?? new IdempotenciaPostgres();
   const auditoria = dependencias.auditoria ?? new AuditoriaPostgres();
+  const repositorioDiagnostico = new RepositorioDiagnosticoPostgres();
+  const diagnostico = new ServicioDiagnostico(
+    repositorioDiagnostico,
+    registrador,
+  );
   const repositorioAdministracion =
     dependencias.repositorioAdministracion ??
     new RepositorioAdministracionPostgres(db, servicioCifrado);
@@ -388,6 +398,7 @@ export async function crearAplicacion(
       frontendUrl,
       produccion,
       registrador,
+      diagnostico,
     }),
   );
 
@@ -536,26 +547,26 @@ export async function crearAplicacion(
             },
           }
         : configuracionMotor.usarDespachoLegacy
-        ? {
-            resolverEjecutarReporte: async (c: Context) => {
-              const contexto = await construirContextoEjecucionReporte(c);
-              const caso = new EjecutarReporte(
-                contexto.qlik,
-                repositorioReportes,
-                bloqueosEjecucion,
-                contexto.bigQuery,
-                generarUuid,
-                contexto.resolverContextoWorker,
-                contexto.worker,
-              );
-              return caso.ejecutar.bind(caso);
-            },
-          }
-        : {
-            motorEjecuciones: repositorioMotor,
-            motorEjecucionActivo: true,
-            motorModo: configuracionMotor.modo,
-          }),
+          ? {
+              resolverEjecutarReporte: async (c: Context) => {
+                const contexto = await construirContextoEjecucionReporte(c);
+                const caso = new EjecutarReporte(
+                  contexto.qlik,
+                  repositorioReportes,
+                  bloqueosEjecucion,
+                  contexto.bigQuery,
+                  generarUuid,
+                  contexto.resolverContextoWorker,
+                  contexto.worker,
+                );
+                return caso.ejecutar.bind(caso);
+              },
+            }
+          : {
+              motorEjecuciones: repositorioMotor,
+              motorEjecucionActivo: true,
+              motorModo: configuracionMotor.modo,
+            }),
     }),
   );
   aplicacion.route("/api/qlik", crearRutasProxyQlik(resolverQlik));
@@ -576,6 +587,25 @@ export async function crearAplicacion(
     servicioCifrado,
   );
   const servicioTalend = new ServicioTalendPostgres(db, servicioCifrado);
+  const servicioSalud = new ServicioSaludIntegraciones(
+    db,
+    new RepositorioSaludPostgres(db),
+    {
+      obtenerTalend: servicioTalend.obtener.bind(servicioTalend),
+      probarTalend: servicioTalend.probar.bind(servicioTalend),
+      obtenerBigQuery: servicioBigQueryAdmin.obtenerBigQuery.bind(
+        servicioBigQueryAdmin,
+      ),
+      probarBigQuery: servicioBigQueryAdmin.probarBigQuery.bind(
+        servicioBigQueryAdmin,
+      ),
+    },
+  );
+
+  aplicacion.route(
+    "/api/admin/diagnostico",
+    crearRutasDiagnostico(diagnostico, resolverContextoAdmin),
+  );
 
   aplicacion.route(
     "/api/admin",
@@ -590,6 +620,8 @@ export async function crearAplicacion(
         ? (id) =>
             repositorioReportes.tieneEjecucionesActivasPorAutomatizacion(id)
         : undefined,
+      servicioSalud,
+      resolverTenantActivo: async (c) => (await resolverSesion(c)).tenantId,
       resolverIdentidadQlik: resolverIdentidadQlikAdmin,
       obtenerBigQuery: servicioBigQueryAdmin.obtenerBigQuery.bind(
         servicioBigQueryAdmin,
@@ -673,7 +705,7 @@ export async function crearAplicacion(
       codigo: "RUTA_NO_ENCONTRADA",
     }),
   );
-  aplicacion.onError(crearManejadorErrores(registrador));
+  aplicacion.onError(crearManejadorErrores(registrador, diagnostico));
 
   return aplicacion;
 }

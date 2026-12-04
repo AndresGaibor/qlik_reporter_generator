@@ -10,6 +10,9 @@ export class ErrorClienteApi extends Error {
     public readonly estado: number,
     public readonly codigo?: string,
     public readonly detalles?: unknown,
+    public readonly referencia?: string,
+    public readonly reintentable?: boolean,
+    public readonly retryAfterSeconds?: number,
   ) {
     super(mensaje);
     this.name = "ErrorClienteApi";
@@ -162,7 +165,14 @@ export class ClienteApi {
 
     if (!respuesta.ok || !contenido.exito) {
       const error = contenido.exito
-        ? { mensaje: undefined, codigo: undefined, detalles: undefined }
+        ? {
+            mensaje: undefined,
+            codigo: undefined,
+            detalles: undefined,
+            referencia: undefined,
+            reintentable: undefined,
+            retryAfterSeconds: undefined,
+          }
         : contenido.error;
       const mensajeFinal = mensajeAmigable(
         respuesta.status,
@@ -178,6 +188,9 @@ export class ClienteApi {
         respuesta.status,
         error.codigo,
         error.detalles,
+        error.referencia,
+        error.reintentable,
+        error.retryAfterSeconds,
       );
     }
     return contenido.datos;

@@ -5,6 +5,10 @@ export const esquemaErrorApi = z.object({
   mensaje: z.string(),
   detalles: z.unknown().optional(),
   trazaId: z.string().optional(),
+  referencia: z.string().optional(),
+  reintentable: z.boolean().optional(),
+  retryAfterSeconds: z.number().int().positive().optional(),
+  accionRecomendada: z.string().optional(),
 });
 
 export type ErrorApi = z.infer<typeof esquemaErrorApi>;

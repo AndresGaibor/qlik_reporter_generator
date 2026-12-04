@@ -3,6 +3,7 @@ import { ErrorAplicacion } from "../../../../nucleo/errores/error-aplicacion.js"
 import { generarUuid } from "../../../../nucleo/valores/generar-uuid.js";
 import type { Registrador } from "../../../../plataforma/observabilidad/registrador.js";
 import { describirErrorEjecucion } from "../errores-ejecucion.js";
+import type { ErrorParaDiagnostico } from "../../../diagnostico/aplicacion/servicio-diagnostico.js";
 import { inyectarContextoTalend } from "../servicio-contexto-talend.js";
 import { SNIPPET_ESPERA_TALEND } from "../sincronizar-ejecuciones-reporte.js";
 import type { PuertoContextoEjecucion } from "./puerto-contexto-ejecucion.js";
@@ -23,6 +24,9 @@ export class DespacharEjecucionReporte {
     private readonly configuracion: ConfiguracionMotorEjecucion,
     private readonly registrador: Registrador,
     private readonly ahora: () => Date = () => new Date(),
+    private readonly diagnostico?: {
+      registrarError(entrada: ErrorParaDiagnostico): Promise<unknown>;
+    },
   ) {}
 
   async ejecutar(trabajo: TrabajoEjecucionPersistido): Promise<number | null> {
@@ -175,6 +179,33 @@ export class DespacharEjecucionReporte {
       }
       const clasificacion = clasificarFalloDespacho(error);
       const mensaje = mensajeSeguro(error);
+      const detalleError = describirErrorEjecucion(error);
+      const codigoIncidente =
+        detalleError.etapa === "talend-autenticacion"
+          ? "TALEND_AUTENTICACION"
+          : clasificacion === "desconocido"
+            ? "DESPACHO_INCIERTO"
+            : "DESPACHO_RECHAZADO";
+      const incidente = await this.diagnostico?.registrarError({
+        codigo: codigoIncidente,
+        estadoHttp: 500,
+        servicio:
+          codigoIncidente === "TALEND_AUTENTICACION"
+            ? "talend"
+            : "qlik_automate",
+        operacion: "despacho",
+        etapa: detalleError.etapa,
+        mensajeTecnico: detalleError.mensaje ?? mensaje,
+        organizacionId: ejecucion.organizacionId,
+        tenantQlikId: ejecucion.tenantQlikId,
+        ejecucionId: ejecucion.id,
+        entidadTipo: "worker",
+        entidadId: ejecucion.automatizacionIdQlik,
+        agruparPorEjecucion: true,
+      });
+      const referenciaDiagnostico =
+        (incidente as { referencia?: string } | null)?.referencia ??
+        `diag-${generarUuid().slice(0, 8)}`;
       if (clasificacion === "desconocido") {
         await this.motor.actualizarEjecucionCondicional(
           ejecucion.id,
@@ -183,7 +214,7 @@ export class DespacharEjecucionReporte {
             estadoDespacho: "resultado_desconocido",
             estadoReconciliacion: "reintentando",
             reconciliacionError: mensaje,
-            referenciaDiagnostico: `diag-${generarUuid().slice(0, 8)}`,
+            referenciaDiagnostico,
             proximaReconciliacionEn: new Date(
               this.ahora().getTime() +
                 this.configuracion.intervaloDesconocidoMs,
@@ -205,7 +236,7 @@ export class DespacharEjecucionReporte {
           estadoReconciliacion: "actualizado",
           etapaError: "despacho",
           mensajeError: mensaje,
-          referenciaDiagnostico: `diag-${generarUuid().slice(0, 8)}`,
+          referenciaDiagnostico,
           finalizadoEn: this.ahora(),
         },
       );

@@ -81,6 +81,18 @@ export function PanelErrorEjecucion({
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {esAdmin && (
+          <Tooltip contenido="Abre el centro de diagnóstico filtrado por esta ejecución.">
+            <Button variant="outline" asChild>
+              <Link
+                to="/configuracion/diagnostico"
+                search={{ ejecucion: ejecucion.id }}
+              >
+                Ver diagnóstico
+              </Link>
+            </Button>
+          </Tooltip>
+        )}
         {hostQlik && ejecucion.automatizacionIdQlik && (
           <EnlaceAutomatizacionQlik
             host={hostQlik}

@@ -1,4 +1,4 @@
-import { act, type FormEvent } from "react";
+import { type FormEvent, act } from "react";
 import { type Root, createRoot } from "react-dom/client";
 import { afterEach, expect, test } from "vitest";
 import { type EstadoBusqueda, useBusqueda } from "./use-busqueda";
@@ -38,9 +38,7 @@ test("restaura la búsqueda desde la URL", () => {
 test("escribe y limpia la búsqueda en la URL", () => {
   montar();
   act(() => api.setBusquedaTemp("  ventas  "));
-  act(() =>
-    api.buscar({ preventDefault: () => undefined } as FormEvent),
-  );
+  act(() => api.buscar({ preventDefault: () => undefined } as FormEvent));
 
   expect(new URLSearchParams(window.location.search).get("busqueda")).toBe(
     "ventas",

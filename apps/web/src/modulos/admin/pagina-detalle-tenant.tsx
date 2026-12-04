@@ -25,6 +25,7 @@ import { SeccionDataflowBaseTenant } from "./componentes/seccion-dataflow-base-t
 import { SeccionInfoTenant } from "./componentes/seccion-info-tenant";
 import { SeccionOauthQlik } from "./componentes/seccion-oauth-qlik";
 import { SeccionQlikCloud } from "./componentes/seccion-qlik-cloud";
+import { SeccionSaludTenant } from "./componentes/seccion-salud-tenant";
 import { SeccionTalend } from "./componentes/seccion-talend";
 import { SeccionUsuarios } from "./componentes/seccion-usuarios";
 import { useDetalleTenantMutations } from "./hooks/useDetalleTenantMutations";
@@ -170,7 +171,17 @@ export function PaginaDetalleTenant({
         <PageHeader
           title="Configuración"
           description="Administra Qlik Cloud, BigQuery, el acceso OAuth, la automatización base y los usuarios autorizados."
-          actions={<EstadoConfiguracion tenant={tenant} />}
+          actions={
+            <div className="flex items-center gap-3">
+              <Link
+                to="/configuracion/diagnostico"
+                className="text-sm font-semibold text-brand-700 hover:underline"
+              >
+                Centro de diagnóstico
+              </Link>
+              <EstadoConfiguracion tenant={tenant} />
+            </div>
+          }
         />
       ) : (
         <>
@@ -245,6 +256,15 @@ export function PaginaDetalleTenant({
               tenantQlikId={tenantQlikPrincipal?.id}
             />
           </SeccionAnclada>
+
+          {tenantQlikPrincipal && (
+            <SeccionAnclada id="salud">
+              <SeccionSaludTenant
+                organizacionId={tenantId}
+                tenantQlikId={tenantQlikPrincipal.id}
+              />
+            </SeccionAnclada>
+          )}
 
           {tenantQlikPrincipal && (
             <SeccionAnclada id="talend">

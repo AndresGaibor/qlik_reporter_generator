@@ -1,3 +1,5 @@
+import { ServicioDiagnostico } from "../../modulos/diagnostico/aplicacion/servicio-diagnostico.js";
+import { RepositorioDiagnosticoPostgres } from "../../modulos/diagnostico/infraestructura/repositorio-diagnostico-postgres.js";
 import { CancelarEjecucionPersistenteReporte } from "../../modulos/reportes/aplicacion/motor/cancelar-ejecucion-persistente.js";
 import { DespacharEjecucionReporte } from "../../modulos/reportes/aplicacion/motor/despachar-ejecucion-reporte.js";
 import { MotorEjecuciones } from "../../modulos/reportes/aplicacion/motor/motor-ejecuciones.js";
@@ -36,6 +38,10 @@ export async function componerMotorEjecuciones(
   const repositorioMotor = new RepositorioMotorPostgres(db);
   const repositorioReportes = new RepositorioReportesPostgres(db);
   const contexto = new ResolutorContextoEjecucionPostgres(db);
+  const diagnostico = new ServicioDiagnostico(
+    new RepositorioDiagnosticoPostgres(),
+    registrador,
+  );
 
   const motor = new MotorEjecuciones({
     motor: repositorioMotor,
@@ -44,6 +50,8 @@ export async function componerMotorEjecuciones(
       contexto,
       configuracion,
       registrador,
+      undefined,
+      diagnostico,
     ),
     reconciliacion: new ReconciliarEjecucionReporte(
       repositorioMotor,
@@ -60,6 +68,7 @@ export async function componerMotorEjecuciones(
     ),
     configuracion,
     registrador,
+    diagnostico,
   });
   return { configuracion, motor };
 }

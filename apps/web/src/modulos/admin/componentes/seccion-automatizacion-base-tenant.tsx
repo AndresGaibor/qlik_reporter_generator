@@ -129,19 +129,43 @@ function DiagnosticoWorkers({
 }) {
   const [workers, setWorkers] = useState<WorkerDiagnostico[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [recreandoId, setRecreandoId] = useState<string | null>(null);
   const { mostrarError } = useNotificaciones();
-  useEffect(() => {
-    let activo = true;
+  const cargar = () => {
+    setCargando(true);
+    setError(null);
     listarWorkersTenant(organizacionId, tenantQlikId)
-      .then((resultado) => activo && setWorkers(resultado))
-      .catch(() => undefined)
-      .finally(() => activo && setCargando(false));
-    return () => {
-      activo = false;
-    };
-  }, [organizacionId, tenantQlikId]);
-  if (!cargando && workers.length === 0) return null;
+      .then((resultado) => setWorkers(resultado))
+      .catch((causa: unknown) =>
+        setError(
+          causa instanceof Error && causa.message
+            ? causa.message
+            : `No se pudo consultar workers (${typeof causa})`,
+        ),
+      )
+      .finally(() => setCargando(false));
+  };
+  useEffect(cargar, [organizacionId, tenantQlikId]);
+  if (error) {
+    return (
+      <div className="rounded-lg border border-danger-200 bg-surface p-3">
+        <p className="text-xs font-semibold text-danger-700">
+          No se pudo consultar los workers: {error}
+        </p>
+        <Button variant="outline" className="mt-2" onClick={cargar}>
+          Reintentar
+        </Button>
+      </div>
+    );
+  }
+  if (!cargando && workers.length === 0) {
+    return (
+      <div className="rounded-lg border border-line-200 bg-surface p-3 text-xs text-ink-500">
+        No hay workers ni usuarios pendientes de aprovisionamiento.
+      </div>
+    );
+  }
   return (
     <div className="rounded-lg border border-line-200 bg-surface p-3">
       <p className="mb-2 text-xs font-semibold text-ink-800">
@@ -178,18 +202,25 @@ function DiagnosticoWorkers({
                   >
                     {worker.estado}
                   </span>
-                  <a
-                    className="text-brand-600 hover:underline"
-                    href={construirUrlVerAutomatizacionQlik(
-                      host,
-                      worker.automatizacionIdQlik,
-                    )}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Ver en Qlik
-                  </a>
-                  {problem && (
+                  {worker.tipo === "sin_worker" && (
+                    <span className="text-ink-500">
+                      Se creará en su primer uso
+                    </span>
+                  )}
+                  {worker.automatizacionIdQlik && (
+                    <a
+                      className="text-brand-600 hover:underline"
+                      href={construirUrlVerAutomatizacionQlik(
+                        host,
+                        worker.automatizacionIdQlik,
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Ver en Qlik
+                    </a>
+                  )}
+                  {problem && worker.tipo !== "sin_worker" && (
                     <button
                       type="button"
                       className="font-semibold text-brand-600 hover:underline disabled:opacity-50"

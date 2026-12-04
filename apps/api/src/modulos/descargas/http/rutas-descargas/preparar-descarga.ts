@@ -12,13 +12,14 @@ export async function prepararDescargaEjecucion(
   dependencias: DependenciasRutasDescargas,
 ) {
   const sesion = await dependencias.resolverSesion(c);
-  const ejecucion = await dependencias.repositorioReportes.obtenerEjecucionDescarga({
-    id,
-    tenantQlikId: sesion.tenantId,
-    organizacionId: sesion.organizacionId,
-    usuarioId: sesion.usuarioId,
-    esAdministrador: esAdministradorEfectivo(c, sesion),
-  });
+  const ejecucion =
+    await dependencias.repositorioReportes.obtenerEjecucionDescarga({
+      id,
+      tenantQlikId: sesion.tenantId,
+      organizacionId: sesion.organizacionId,
+      usuarioId: sesion.usuarioId,
+      esAdministrador: esAdministradorEfectivo(c, sesion),
+    });
   if (!ejecucion)
     throw new ErrorAplicacion(
       "EJECUCION_NO_ENCONTRADA",

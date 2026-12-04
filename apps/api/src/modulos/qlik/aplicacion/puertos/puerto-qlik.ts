@@ -33,6 +33,21 @@ export interface PuertoQlik {
   listarAutomatizaciones(
     consulta?: Record<string, string | number | boolean | undefined>,
   ): Promise<import("../../dominio/modelos-qlik.js").AutomatizacionQlik[]>;
+  listarConectoresAutomatizacion(): Promise<
+    import("../../dominio/modelos-qlik.js").ConectorAutomatizacionQlik[]
+  >;
+  listarConexionesAutomatizacion(
+    consulta?: Record<string, string | number | boolean | undefined>,
+  ): Promise<
+    import("../../dominio/modelos-qlik.js").ConexionAutomatizacionQlik[]
+  >;
+  obtenerConexionAutomatizacion(
+    id: string,
+  ): Promise<import("../../dominio/modelos-qlik.js").ConexionAutomatizacionQlik>;
+  verificarConexionAutomatizacion(id: string): Promise<{
+    conectada: boolean;
+    detalle: Record<string, unknown>;
+  }>;
   obtenerAutomatizacion(
     id: string,
   ): Promise<import("../../dominio/modelos-qlik.js").AutomatizacionQlik>;

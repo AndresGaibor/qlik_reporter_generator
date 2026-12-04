@@ -4,6 +4,8 @@ import type { Registrador } from "../../../plataforma/observabilidad/registrador
 import type { PuertoBloqueoEjecucion } from "../../automatizaciones/aplicacion/puertos/puerto-bloqueo-ejecucion.js";
 import type { ServicioQlik } from "../../qlik/publico.js";
 import type { PuertoRepositorioAutomatizacionesPersonales } from "../../reportes/aplicacion/puertos/puerto-repositorio-automatizaciones-personales.js";
+import type { ServicioSaludIntegraciones } from "../../salud/aplicacion/servicio-salud.js";
+import { crearRutasSalud } from "../../salud/http/rutas-salud.js";
 import type { RepositorioAdministracion } from "../aplicacion/puertos/repositorio-administracion.js";
 import type { PuertoConsultaIdentidadQlikAdmin } from "../aplicacion/puertos/repositorio-administracion.js";
 import { crearRutasAutomatizacionesPersonales } from "./rutas-automatizaciones-personales.js";
@@ -48,6 +50,8 @@ export interface DependenciasRutasAdmin extends OpcionesConfiguracionOAuth {
   bloqueoEjecucion?: PuertoBloqueoEjecucion;
   registrador?: Registrador;
   hayEjecucionesActivas?: (automatizacionIdQlik: string) => Promise<boolean>;
+  servicioSalud?: ServicioSaludIntegraciones;
+  resolverTenantActivo?: (c: import("hono").Context) => Promise<string>;
 }
 
 export function crearRutasAdmin({
@@ -68,6 +72,8 @@ export function crearRutasAdmin({
   hayEjecucionesActivas,
   repositorioAutomatizacionesPersonales,
   resolverIdentidadQlik,
+  servicioSalud,
+  resolverTenantActivo,
 }: DependenciasRutasAdmin) {
   const rutas = new Hono();
 
@@ -113,6 +119,18 @@ export function crearRutasAdmin({
       auditoria,
     }),
   );
+  if (servicioSalud) {
+    rutas.route(
+      "/",
+      crearRutasSalud({
+        servicio: servicioSalud,
+        repositorio,
+        resolverContexto,
+        resolverQlik,
+        resolverTenantActivo,
+      }),
+    );
+  }
   rutas.route("/", crearRutasSuperadmins({ repositorio, resolverContexto }));
 
   return rutas;

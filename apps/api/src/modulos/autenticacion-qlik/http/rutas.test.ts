@@ -69,6 +69,7 @@ describe("rutas OAuth Qlik", () => {
         completarRecibido = entrada;
         return { tokenSesion: "sesion-1" };
       },
+      consultarSesion: async () => null,
     } as unknown as ServicioAutenticacionQlik;
     const app = new Hono();
     app.route(

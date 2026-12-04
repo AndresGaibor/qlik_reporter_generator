@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "bun:test";
 import type { EntradaSolicitudPersistida } from "./puerto-motor-ejecucion.js";
-import { SolicitarEjecucionReporte } from "./solicitar-ejecucion-reporte.js";
+import {
+  SolicitarEjecucionReporte,
+  alcanceIdempotencia,
+} from "./solicitar-ejecucion-reporte.js";
 
 const SCRIPT =
   "LIB CONNECT TO [Google BigQuery:Prod]; SQL SELECT id FROM `p.d.t`;";
@@ -17,12 +20,13 @@ function montar(
   existente:
     | { hashSolicitud: string; respuesta?: Record<string, unknown> }
     | undefined,
+  script = SCRIPT,
 ) {
   const qlik = {
     listarFlujos: vi.fn(async () => [
       { id: "df-1", appId: "app-1", name: "Ventas" },
     ]),
-    obtenerScriptApp: vi.fn(async () => ({ script: SCRIPT })),
+    obtenerScriptApp: vi.fn(async () => ({ script })),
   };
   const worker = { id: "worker-db", automatizacionIdQlik: "worker-1" };
   const motor = {
@@ -125,4 +129,75 @@ describe("solicitud idempotente de ejecución", () => {
       estadoHttp: 409,
     });
   });
+});
+
+describe("continuidad entre riesgo e idempotencia", () => {
+  it("la confirmación de riesgo no crea dos ejecuciones", async () => {
+    const riesgo = (
+      await Bun.file(
+        new URL(
+          "../../fixtures/compiler-corpus/qlik/regression-bq-inventario-if-outer-join.qlik",
+          import.meta.url,
+        ),
+      ).text()
+    )
+      .replace("OUTER JOIN", "FULL JOIN")
+      .replaceAll("ID_UOP", "FECHA");
+    const { caso, motor } = montar(undefined, riesgo);
+
+    const primerError = await caso.ejecutar(entrada).catch((error) => error);
+    expect(primerError).toMatchObject({
+      codigo: "EXECUTION_RISK_CONFIRMATION_REQUIRED",
+    });
+    expect(motor.crearSolicitudIdempotente).not.toHaveBeenCalled();
+
+    await caso.ejecutar({
+      ...entrada,
+      confirmacionRiesgo: {
+        hashDataflowSha256: primerError.detalles.hashDataflowSha256,
+      },
+    });
+    expect(motor.crearSolicitudIdempotente).toHaveBeenCalledTimes(1);
+  });
+
+  it("un Dataflow modificado invalida la confirmación anterior", async () => {
+    const riesgo = (
+      await Bun.file(
+        new URL(
+          "../../fixtures/compiler-corpus/qlik/regression-bq-inventario-if-outer-join.qlik",
+          import.meta.url,
+        ),
+      ).text()
+    )
+      .replace("OUTER JOIN", "FULL JOIN")
+      .replaceAll("ID_UOP", "FECHA");
+    const { caso: inicial, motor } = montar(undefined, riesgo);
+    const error = await inicial.ejecutar(entrada).catch((e) => e);
+    const hashAnterior = error.detalles.hashDataflowSha256;
+
+    const modificado = `${riesgo}\n// cambio posterior`;
+    const { caso: cambiado } = montar(undefined, modificado);
+    await expect(
+      cambiado.ejecutar({
+        ...entrada,
+        confirmacionRiesgo: { hashDataflowSha256: hashAnterior },
+      }),
+    ).rejects.toMatchObject({ codigo: "EXECUTION_RISK_CONFIRMATION_REQUIRED" });
+    expect(motor.crearSolicitudIdempotente).not.toHaveBeenCalled();
+  });
+});
+
+it("el alcance de idempotencia separa organización, tenant, usuario y reporte", () => {
+  const base = {
+    organizacionId: "org",
+    tenantId: "tenant",
+    usuarioId: "user",
+    flujoIdQlik: "df",
+  };
+  expect(alcanceIdempotencia(base)).not.toBe(
+    alcanceIdempotencia({ ...base, tenantId: "otro" }),
+  );
+  expect(alcanceIdempotencia(base)).not.toBe(
+    alcanceIdempotencia({ ...base, usuarioId: "otro" }),
+  );
 });
