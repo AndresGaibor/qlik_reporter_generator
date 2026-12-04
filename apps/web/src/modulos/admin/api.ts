@@ -447,3 +447,21 @@ export function verificarConexionTalend(
     `/admin/organizaciones/${encodeURIComponent(organizacionId)}/tenants-qlik/${encodeURIComponent(tenantQlikId)}/talend/conexiones/${encodeURIComponent(conexionId)}/verificar`,
   );
 }
+
+export function actualizarPatConexionTalend(
+  organizacionId: string,
+  tenantQlikId: string,
+  conexionId: string,
+  apiToken: string,
+) {
+  return clienteApi.put<{
+    conexionId: string;
+    actualizada: boolean;
+    conectada: boolean;
+    validacion: string;
+    mensaje: string;
+  }>(
+    `/admin/organizaciones/${encodeURIComponent(organizacionId)}/tenants-qlik/${encodeURIComponent(tenantQlikId)}/talend/conexiones/${encodeURIComponent(conexionId)}/pat`,
+    { apiToken, confirmar: true },
+  );
+}

@@ -327,6 +327,173 @@ export function crearRutasAutomatizacionesPersonales(
     },
   );
 
+  rutas.post(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/workers/:workerId/reasignar-conexion",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        const workerId = obtenerParametroRequerido(c, "workerId");
+        exigirAccesoOrganizacion(
+          await dependencias.resolverContexto(c),
+          organizacionId,
+        );
+        const cuerpo = (await c.req.json()) as {
+          conexionId?: string;
+          confirmar?: boolean;
+        };
+        if (!cuerpo.conexionId || cuerpo.confirmar !== true) {
+          throw new ErrorAplicacion(
+            "CONFIRMACION_REQUERIDA",
+            "Indica la conexión y confirma la reasignación",
+            422,
+          );
+        }
+        const workers =
+          await dependencias.repositorioAutomatizacionesPersonales.listarPorTenant(
+            tenantQlikId,
+            organizacionId,
+          );
+        const worker = workers.find((item) => item.id === workerId);
+        if (!worker) {
+          return responderError(c, "Worker no encontrado", 404, {
+            codigo: "NO_ENCONTRADO",
+          });
+        }
+        if (!dependencias.bloqueoEjecucion) {
+          throw new ErrorAplicacion(
+            "WORKER_LOCK_UNAVAILABLE",
+            "La infraestructura de bloqueo no está disponible; no se puede reasignar la conexión",
+            503,
+          );
+        }
+        if (
+          dependencias.hayEjecucionesActivas &&
+          (await dependencias.hayEjecucionesActivas(worker.automatizacionIdQlik))
+        ) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_REASSIGNMENT_BLOCKED",
+            "El worker tiene una ejecución activa; espera a que termine antes de reasignar la conexión",
+            409,
+          );
+        }
+        const identidad = await dependencias.resolverIdentidadQlik.obtener(
+          worker.usuarioId,
+          tenantQlikId,
+        );
+        if (!identidad) {
+          throw new ErrorAplicacion(
+            "IDENTIDAD_QLIK_NO_ENCONTRADA",
+            "El usuario no tiene una identidad Qlik vinculada en este tenant",
+            422,
+          );
+        }
+        const qlik = await dependencias.resolverQlik(c);
+        const [conexion, conectores] = await Promise.all([
+          qlik.obtenerConexionAutomatizacion(cuerpo.conexionId),
+          qlik.listarConectoresAutomatizacion(),
+        ]);
+        const esTalend = conectores.some(
+          (conector) =>
+            conector.id === conexion.connectorId &&
+            `${conector.name ?? ""}`.toLowerCase().includes("talend"),
+        );
+        if (!esTalend) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_MISSING",
+            "La conexión indicada no es del conector Talend",
+            422,
+          );
+        }
+        if (conexion.ownerId !== identidad.usuarioIdQlik) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_NOT_ACCESSIBLE",
+            "La conexión no pertenece al usuario propietario del worker; no se modificó la automatización",
+            403,
+          );
+        }
+        const comprobacion =
+          await qlik.verificarConexionAutomatizacion(conexion.id);
+        if (!comprobacion.conectada) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_AUTH_REJECTED",
+            "Talend rechazó la autenticación de la conexión seleccionada; no se modificó la automatización",
+            422,
+          );
+        }
+        const resultado = await dependencias.bloqueoEjecucion.ejecutarExclusivo(
+          `automatizacion-personal:${tenantQlikId}:${worker.usuarioId}`,
+          async () => {
+            const automatizacion = await qlik.obtenerAutomatizacion(
+              worker.automatizacionIdQlik,
+            );
+            const workspace = structuredClone(
+              automatizacion.workspace ?? {},
+            ) as Record<string, unknown>;
+            const idsTalend = new Set(
+              conectores
+                .filter((conector) =>
+                  `${conector.name ?? ""}`.toLowerCase().includes("talend"),
+                )
+                .map((conector) => conector.id),
+            );
+            const idsTalendEnWorkspace = new Set<string>();
+            for (const id of extraerDatasources(workspace)) {
+              try {
+                const actual = await qlik.obtenerConexionAutomatizacion(id);
+                if (idsTalend.has(actual.connectorId)) {
+                  idsTalendEnWorkspace.add(id);
+                }
+              } catch {
+                // Una referencia no legible no se modifica.
+              }
+            }
+            const reemplazadas = reemplazarConexionTalend(
+              workspace,
+              conexion.id,
+              idsTalendEnWorkspace,
+            );
+            if (reemplazadas === 0) {
+              throw new ErrorAplicacion(
+                "TALEND_CONNECTION_MISSING",
+                "La automatización no referencia una conexión de Talend reemplazable",
+                422,
+              );
+            }
+            await qlik.actualizarAutomatizacion(
+              worker.automatizacionIdQlik,
+              {
+                name: automatizacion.name,
+                schedules: [],
+                workspace,
+                description: automatizacion.description ?? "",
+                maxConcurrentRuns: automatizacion.maxConcurrentRuns ?? 1,
+              },
+            );
+            return { reemplazadas };
+          },
+        );
+        if (!resultado) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_REASSIGNMENT_BLOCKED",
+            "No se pudo adquirir la reserva del worker; no se modificó la automatización",
+            409,
+          );
+        }
+        return responderExito(c, {
+          workerId: worker.id,
+          conexionId: conexion.id,
+          reemplazadas: resultado.reemplazadas,
+          conectada: comprobacion.conectada,
+          mensaje:
+            "Conexión reasignada y validada. No se recreó el worker.",
+        });
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
   return rutas;
 }
 
@@ -377,4 +544,49 @@ function mapearWorker(
     ultimaVerificacion: null,
     ultimaEjecucionExitosa: null,
   };
+}
+
+function extraerDatasources(workspace: Record<string, unknown>): string[] {
+  const ids = new Set<string>();
+  const blocks = Array.isArray(workspace.blocks) ? workspace.blocks : [];
+  for (const bloque of blocks) {
+    if (!bloque || typeof bloque !== "object") continue;
+    const settings = (bloque as Record<string, unknown>).settings;
+    if (!Array.isArray(settings)) continue;
+    for (const setting of settings) {
+      if (!setting || typeof setting !== "object") continue;
+      const item = setting as Record<string, unknown>;
+      if (item.id === "datasource" && typeof item.value === "string") {
+        ids.add(item.value);
+      }
+    }
+  }
+  return [...ids];
+}
+
+function reemplazarConexionTalend(
+  workspace: Record<string, unknown>,
+  nuevaConexionId: string,
+  idsTalend: Set<string>,
+): number {
+  let reemplazadas = 0;
+  const blocks = Array.isArray(workspace.blocks) ? workspace.blocks : [];
+  for (const bloque of blocks) {
+    if (!bloque || typeof bloque !== "object") continue;
+    const settings = (bloque as Record<string, unknown>).settings;
+    if (!Array.isArray(settings)) continue;
+    for (const setting of settings) {
+      if (!setting || typeof setting !== "object") continue;
+      const item = setting as Record<string, unknown>;
+      if (
+        item.id === "datasource" &&
+        typeof item.value === "string" &&
+        idsTalend.has(item.value)
+      ) {
+        item.value = nuevaConexionId;
+        reemplazadas += 1;
+      }
+    }
+  }
+  return reemplazadas;
 }

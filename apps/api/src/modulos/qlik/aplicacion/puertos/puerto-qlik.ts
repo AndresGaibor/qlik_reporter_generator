@@ -50,6 +50,13 @@ export interface PuertoQlik {
     conectada: boolean;
     detalle: Record<string, unknown>;
   }>;
+  actualizarConexionAutomatizacion(
+    id: string,
+    entrada: {
+      name?: string;
+      params?: Array<{ id: string; value: string }>;
+    },
+  ): Promise<import("../../dominio/modelos-qlik.js").ConexionAutomatizacionQlik>;
   obtenerAutomatizacion(
     id: string,
   ): Promise<import("../../dominio/modelos-qlik.js").AutomatizacionQlik>;

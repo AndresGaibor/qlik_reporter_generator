@@ -12,6 +12,7 @@ import {
   configurarModoEjecucionTenant,
   guardarConfiguracionTalend,
   listarConexionesTalend,
+  actualizarPatConexionTalend,
   obtenerConfiguracionTalend,
   probarConfiguracionTalend,
   verificarConexionTalend,
@@ -321,13 +322,29 @@ export function SeccionTalend({
                     {conexion.id}
                   </p>
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() => verificarConexion.mutate(conexion.id)}
-                  loading={verificarConexion.isPending}
-                >
-                  Verificar
-                </Button>
+                <div className="flex flex-col items-end gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => verificarConexion.mutate(conexion.id)}
+                    loading={verificarConexion.isPending}
+                  >
+                    Verificar
+                  </Button>
+                  <FormularioPat
+                    organizacionId={organizacionId}
+                    tenantQlikId={tenantQlikId}
+                    conexionId={conexion.id}
+                    onActualizado={async () => {
+                      await cliente.invalidateQueries({
+                        queryKey: [
+                          "admin-talend-conexiones",
+                          organizacionId,
+                          tenantQlikId,
+                        ],
+                      });
+                    }}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -344,5 +361,81 @@ export function SeccionTalend({
         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
       </a>
     </section>
+  );
+}
+
+function FormularioPat({
+  organizacionId,
+  tenantQlikId,
+  conexionId,
+  onActualizado,
+}: {
+  organizacionId: string;
+  tenantQlikId: string;
+  conexionId: string;
+  onActualizado: () => Promise<void>;
+}) {
+  const { mostrarError, mostrarExito } = useNotificaciones();
+  const [abierto, setAbierto] = useState(false);
+  const [token, setToken] = useState("");
+  const [confirmar, setConfirmar] = useState(false);
+  const actualizar = useMutation({
+    mutationFn: () =>
+      actualizarPatConexionTalend(
+        organizacionId,
+        tenantQlikId,
+        conexionId,
+        token,
+      ),
+    onSuccess: async (resultado) => {
+      setToken("");
+      setConfirmar(false);
+      setAbierto(false);
+      if (resultado.conectada) mostrarExito(resultado.mensaje);
+      else mostrarError(resultado.mensaje);
+      await onActualizado();
+    },
+    onError: (error: Error) => mostrarError(error.message),
+  });
+  if (!abierto) {
+    return (
+      <Button variant="outline" onClick={() => setAbierto(true)}>
+        Actualizar PAT
+      </Button>
+    );
+  }
+  return (
+    <div className="w-full space-y-2 rounded border border-line-200 p-2">
+      <p className="text-[13px] text-ink-600">
+        Solo el propietario de la conexión puede actualizarla. El token se
+        valida contra Talend antes de guardarse y no se muestra de nuevo.
+      </p>
+      <Input
+        type="password"
+        placeholder="Personal Access Token"
+        value={token}
+        onChange={(evento) => setToken(evento.target.value)}
+      />
+      <label className="flex items-center gap-2 text-[13px] text-ink-700">
+        <input
+          type="checkbox"
+          checked={confirmar}
+          onChange={(evento) => setConfirmar(evento.target.checked)}
+        />
+        Confirmo que autorizo reemplazar el token de esta conexión.
+      </label>
+      <div className="flex gap-2">
+        <Button
+          onClick={() => actualizar.mutate()}
+          loading={actualizar.isPending}
+          disabled={!confirmar || token.trim().length < 20}
+        >
+          Validar y actualizar
+        </Button>
+        <Button variant="outline" onClick={() => setAbierto(false)}>
+          Cancelar
+        </Button>
+      </div>
+    </div>
   );
 }

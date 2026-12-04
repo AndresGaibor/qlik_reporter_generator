@@ -260,3 +260,9 @@ export type ConfiguracionTalend = z.infer<typeof esquemaConfiguracionTalend>;
 export type ResultadoPruebaTalend = z.infer<
   typeof esquemaResultadoPruebaTalend
 >;
+
+export const esquemaActualizarPatTalend = z.object({
+  apiToken: z.string().trim().min(20).max(4000),
+  confirmar: z.literal(true),
+});
+export type ActualizarPatTalend = z.infer<typeof esquemaActualizarPatTalend>;

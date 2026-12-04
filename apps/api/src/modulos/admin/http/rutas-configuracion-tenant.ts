@@ -3,6 +3,7 @@ import {
   esquemaConfigurarAutomatizacionBase,
   esquemaConfigurarBigQuery,
   esquemaConfigurarDataflowBase,
+  esquemaActualizarPatTalend,
   esquemaConfigurarModoEjecucion,
   esquemaConfigurarTalend,
   esquemaCredencialesBigQuery,
@@ -18,6 +19,7 @@ import {
   extraerTareaIdTalend,
   validarContratoTalend,
 } from "../../reportes/aplicacion/servicio-contexto-talend.js";
+import { validarPatTalend } from "../../talend/infraestructura/validar-pat-talend.js";
 import type { RepositorioAdministracion } from "../aplicacion/puertos/repositorio-administracion.js";
 import type { ResolverContextoAdmin } from "./rutas-comunes.js";
 import {
@@ -454,6 +456,100 @@ export function crearRutasConfiguracionTenant({
           mensaje: resultado.conectada
             ? "Qlik Automate informó la conexión como conectada. No se ejecutó ninguna tarea."
             : "Qlik Automate informó la conexión como no conectada. Verifica el Personal Access Token.",
+        });
+      } catch (error) {
+        return responderErrorAdmin(c, error);
+      }
+    },
+  );
+
+  rutas.put(
+    "/organizaciones/:id/tenants-qlik/:tenantQlikId/talend/conexiones/:conexionId/pat",
+    async (c) => {
+      try {
+        const organizacionId = obtenerParametroRequerido(c, "id");
+        const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+        const conexionId = obtenerParametroRequerido(c, "conexionId");
+        exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+        const entrada = esquemaActualizarPatTalend.parse(await c.req.json());
+        const qlik = await resolverQlik(c);
+        const [conexion, conectores, yo] = await Promise.all([
+          qlik.obtenerConexionAutomatizacion(conexionId),
+          qlik.listarConectoresAutomatizacion(),
+          qlik.solicitarJson<{ id?: string }>({
+            metodo: "GET",
+            ruta: "/api/v1/users/me",
+          }),
+        ]);
+        const esTalend = conectores.some(
+          (conector) =>
+            conector.id === conexion.connectorId &&
+            `${conector.name ?? ""}`.toLowerCase().includes("talend"),
+        );
+        if (!esTalend) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_MISSING",
+            "La conexión indicada no pertenece al conector de Talend",
+            422,
+          );
+        }
+        if (conexion.ownerId !== yo.id) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_NOT_ACCESSIBLE",
+            "Solo el propietario de la conexión puede actualizar su Personal Access Token desde esta aplicación",
+            403,
+          );
+        }
+        const tenant = (
+          await repositorio.listarTenantsQlik(organizacionId)
+        ).find((item) => item.id === tenantQlikId);
+        let tareaId: string | undefined;
+        if (tenant?.automatizacionBaseIdQlik) {
+          const automatizacion = await qlik.obtenerAutomatizacion(
+            tenant.automatizacionBaseIdQlik,
+          );
+          tareaId =
+            extraerTareaIdTalend(automatizacion.workspace ?? {}) ?? undefined;
+        }
+        const region =
+          leerParametroConexion(conexion, "region") ?? "us";
+        const validacion = await validarPatTalend({
+          region,
+          apiToken: entrada.apiToken,
+          tareaId,
+        });
+        if (validacion.estado !== "aceptado") {
+          throw new ErrorAplicacion(
+            validacion.estado === "rechazado"
+              ? "TALEND_CONNECTION_AUTH_REJECTED"
+              : "TALEND_CONNECTION_CHECK_UNAVAILABLE",
+            `No se actualizó la conexión. ${validacion.detalle}`,
+            validacion.estado === "rechazado" ? 401 : 422,
+          );
+        }
+        const parametroToken = conexion.params?.find(
+          (parametro) => parametro.name === "api_token",
+        );
+        if (!parametroToken || typeof parametroToken.id !== "string") {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_MISSING",
+            "La conexión no expone el parámetro api_token requerido por el conector",
+            422,
+          );
+        }
+        await qlik.actualizarConexionAutomatizacion(conexionId, {
+          params: [{ id: parametroToken.id, value: entrada.apiToken.trim() }],
+        });
+        const comprobacion =
+          await qlik.verificarConexionAutomatizacion(conexionId);
+        return responderExito(c, {
+          conexionId,
+          actualizada: true,
+          conectada: comprobacion.conectada,
+          validacion: validacion.detalle,
+          mensaje: comprobacion.conectada
+            ? "Token actualizado y conexión validada por Qlik Automate."
+            : "Token actualizado, pero Qlik Automate informó la conexión como no conectada.",
         });
       } catch (error) {
         return responderErrorAdmin(c, error);

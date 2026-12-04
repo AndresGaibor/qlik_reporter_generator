@@ -175,6 +175,17 @@ export class ClienteHttpQlik implements ServicioQlik {
     });
   }
 
+  actualizarConexionAutomatizacion(
+    id: string,
+    entrada: { name?: string; params?: Array<{ id: string; value: string }> },
+  ) {
+    return this.solicitarJson<ConexionAutomatizacionQlik>({
+      metodo: "PUT",
+      ruta: `/api/workflows/automation-connections/${encodeURIComponent(id)}`,
+      cuerpo: entrada,
+    });
+  }
+
   async verificarConexionAutomatizacion(id: string) {
     const respuesta = await this.solicitarJson<Record<string, unknown>>({
       metodo: "POST",
