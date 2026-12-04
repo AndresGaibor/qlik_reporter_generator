@@ -1,6 +1,6 @@
 // Estilo "generado por Qlik Dataflow UI":
 // - LOAD RESIDENT + INNER JOIN + GROUP BY explícito con todas las dimensiones
-// El compilador vNext debe emitir GROUP BY ALL en lugar del lista explícita.
+// El compilador vNext debe preservar las claves explícitas de agrupación de Qlik.
 
 SET DateFormat='M/D/YYYY';
 LIB CONNECT TO [Bancolombia prueba:Google_BigQuery_lafavorita-182519];

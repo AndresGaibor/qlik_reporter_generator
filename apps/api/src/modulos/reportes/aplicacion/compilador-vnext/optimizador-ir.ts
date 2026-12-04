@@ -437,7 +437,15 @@ export function optimizarPlanRelacionalVNext(
             }
           }
 
-          if (canInline) {
+          if (
+            canInline &&
+            inputRel.projections.every((original) =>
+              rel.projections.some(
+                (projection) =>
+                  descorchetar(projection.expression) === original.alias,
+              ),
+            )
+          ) {
             const updatedAggregate: RelacionVNext = {
               ...inputRel,
               projections: inlinedProjections,

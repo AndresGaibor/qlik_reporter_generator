@@ -1,9 +1,9 @@
 import {
   type ConfiguracionBigQuery,
+  esquemaActualizarPatTalend,
   esquemaConfigurarAutomatizacionBase,
   esquemaConfigurarBigQuery,
   esquemaConfigurarDataflowBase,
-  esquemaActualizarPatTalend,
   esquemaConfigurarModoEjecucion,
   esquemaConfigurarTalend,
   esquemaCredencialesBigQuery,
@@ -19,7 +19,7 @@ import {
   extraerTareaIdTalend,
   validarContratoTalend,
 } from "../../reportes/aplicacion/servicio-contexto-talend.js";
-import { validarPatTalend } from "../../talend/infraestructura/validar-pat-talend.js";
+import { validarPatTalend } from "../../talend/aplicacion/validar-pat-talend.js";
 import type { RepositorioAdministracion } from "../aplicacion/puertos/repositorio-administracion.js";
 import type { ResolverContextoAdmin } from "./rutas-comunes.js";
 import {
@@ -426,24 +426,29 @@ export function crearRutasConfiguracionTenant({
         const deTalend = conexiones.filter((conexion) =>
           idsTalend.has(conexion.connectorId),
         );
-        const propietarios = new Map<string, { nombre: string | null; correo: string | null }>();
+        const propietarios = new Map<
+          string,
+          { nombre: string | null; correo: string | null }
+        >();
         await Promise.all(
-          [...new Set(deTalend.map((conexion) => conexion.ownerId).filter(Boolean))].map(
-            async (ownerId) => {
-              try {
-                const usuario = await qlik.obtenerUsuario(ownerId as string);
-                propietarios.set(ownerId as string, {
-                  nombre: usuario.name ?? usuario.subject ?? null,
-                  correo: usuario.email ?? null,
-                });
-              } catch {
-                propietarios.set(ownerId as string, {
-                  nombre: null,
-                  correo: null,
-                });
-              }
-            },
-          ),
+          [
+            ...new Set(
+              deTalend.map((conexion) => conexion.ownerId).filter(Boolean),
+            ),
+          ].map(async (ownerId) => {
+            try {
+              const usuario = await qlik.obtenerUsuario(ownerId as string);
+              propietarios.set(ownerId as string, {
+                nombre: usuario.name ?? usuario.subject ?? null,
+                correo: usuario.email ?? null,
+              });
+            } catch {
+              propietarios.set(ownerId as string, {
+                nombre: null,
+                correo: null,
+              });
+            }
+          }),
         );
         const detalles = await Promise.all(
           deTalend.map(async (conexion) => {
@@ -475,10 +480,7 @@ export function crearRutasConfiguracionTenant({
               conectada: conexion.isConnected ?? null,
               region: leerParametroConexion(detalle, "region"),
               actualizadoEn: conexion.updatedAt ?? null,
-              puedeActualizar: puedeGestionarConexion(
-                yo,
-                conexion.ownerId,
-              ),
+              puedeActualizar: puedeGestionarConexion(yo, conexion.ownerId),
             };
           }),
         );
@@ -572,8 +574,7 @@ export function crearRutasConfiguracionTenant({
           tareaId =
             extraerTareaIdTalend(automatizacion.workspace ?? {}) ?? undefined;
         }
-        const region =
-          leerParametroConexion(conexion, "region") ?? "us";
+        const region = leerParametroConexion(conexion, "region") ?? "us";
         const validacion = await validarPatTalend({
           region,
           apiToken: entrada.apiToken,

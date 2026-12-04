@@ -144,7 +144,7 @@ describe("emisión BigQuery vNext fase 1", () => {
     expect(result.sql).toContain("SELECT 'ab' AS texto");
   });
 
-  it("emite GROUP BY ALL en lugar de listar todas las dimensiones explícitamente", () => {
+  it("preserva las dimensiones explícitas de GROUP BY Qlik", () => {
     const result = compilarDataflowVNext(`
       LIB CONNECT TO [Google BigQuery:Prod];
       [Base]: LOAD categoria, monto;
@@ -155,8 +155,7 @@ describe("emisión BigQuery vNext fase 1", () => {
       RESIDENT [Base]
       GROUP BY categoria;
     `);
-    expect(result.sql).toEndWith("GROUP BY ALL");
-    expect(result.sql).not.toMatch(/GROUP BY \`categoria\`/);
+    expect(result.sql).toEndWith("GROUP BY `categoria`");
   });
 
   it("fusiona de forma segura el flujo real de Ventas sin subconsultas redundantes", async () => {
@@ -167,7 +166,7 @@ describe("emisión BigQuery vNext fase 1", () => {
     expect(result.strategy).toBe("single_query");
     expect(result.sql).toContain("INNER JOIN");
     expect(result.sql).toContain("WHERE");
-    expect(result.sql).toContain("GROUP BY ALL");
+    expect(result.sql).toContain("GROUP BY EXTRACT(YEAR FROM");
     expect(result.sql).toContain("SUM(`Cantidad`) AS `Cantidad`");
     expect(result.sql).toContain("SUM(`Costo Neto`) AS `Costo de Venta`");
     expect(result.sql).toContain("SUM(`Venta Neta USD`) AS `Neto Venta`");

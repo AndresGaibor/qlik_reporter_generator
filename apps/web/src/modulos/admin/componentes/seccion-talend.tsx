@@ -9,10 +9,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
+  actualizarPatConexionTalend,
   configurarModoEjecucionTenant,
   guardarConfiguracionTalend,
   listarConexionesTalend,
-  actualizarPatConexionTalend,
   obtenerConfiguracionTalend,
   probarConfiguracionTalend,
   verificarConexionTalend,

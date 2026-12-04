@@ -92,8 +92,48 @@ import {
   emitTextBetween,
   emitWildMatch,
 } from "./texto.js";
+import { tipoCampoBigQuery } from "./tipado-campos.js";
 import type { EntornoExpresionQlik, ExprQlik } from "./tipos.js";
 import { arity, arityRange, fail, requiredArgument } from "./utilidades.js";
+
+// String functions must accept typed non-string values without casting known
+// strings or changing the legacy untyped script contract.
+function argumentoTexto(
+  expression: ExprQlik,
+  environment: EntornoExpresionQlik,
+): string {
+  if (expression.kind === "identifier") {
+    const type = tipoCampoBigQuery(expression.name, environment);
+    if (type || environment.dualComponents?.[expression.name])
+      return emitTextValue(expression, environment);
+  }
+  if (expression.kind === "string") return emitValue(expression, environment);
+  if (expression.kind === "identifier")
+    return emitValue(expression, environment);
+  if (
+    expression.kind === "call" &&
+    [
+      "upper",
+      "lower",
+      "trim",
+      "ltrim",
+      "rtrim",
+      "left",
+      "right",
+      "mid",
+      "replace",
+      "capitalize",
+      "keepchar",
+      "purgechar",
+      "text",
+      "subfield",
+    ].includes(expression.name.toLowerCase())
+  )
+    return emitValue(expression, environment);
+  if (expression.kind === "binary" && expression.operator === "&")
+    return emitValue(expression, environment);
+  return emitTextValue(expression, environment);
+}
 
 export function emitCall(
   expression: Extract<ExprQlik, { kind: "call" }>,
@@ -263,19 +303,19 @@ export function emitCall(
         : name === "rtrim"
           ? "RTRIM"
           : name.toUpperCase();
-    return `${fn}(${emitValue(requiredArgument(args[0]), environment)})`;
+    return `${fn}(${argumentoTexto(requiredArgument(args[0]), environment)})`;
   }
   if (name === "len") {
     arity(expression.name, args, 1);
-    return `LENGTH(${emitValue(requiredArgument(args[0]), environment)})`;
+    return `LENGTH(${argumentoTexto(requiredArgument(args[0]), environment)})`;
   }
   if (name === "left" || name === "right") {
     arity(expression.name, args, 2);
-    return `${name.toUpperCase()}(${emitValue(requiredArgument(args[0]), environment)}, ${emitValue(requiredArgument(args[1]), environment)})`;
+    return `${name.toUpperCase()}(${argumentoTexto(requiredArgument(args[0]), environment)}, ${emitValue(requiredArgument(args[1]), environment)})`;
   }
   if (name === "replace") {
     arity(expression.name, args, 3);
-    return `REPLACE(${args.map((arg) => emitValue(arg, environment)).join(", ")})`;
+    return `REPLACE(${args.map((arg) => argumentoTexto(arg, environment)).join(", ")})`;
   }
   if (name === "mid") return emitMid(expression.name, args, environment);
   if (name === "chr") {
@@ -422,7 +462,7 @@ export function emitCall(
   }
   if (name === "fabs") {
     arity(expression.name, args, 1);
-    return `ABS(${emitValue(requiredArgument(args[0]), environment)})`;
+    return `ABS(${emitNumericArgument(requiredArgument(args[0]), environment)})`;
   }
   if (name === "div") return emitDiv(expression.name, args, environment);
   if (name === "mod") return emitMod(expression.name, args, environment);

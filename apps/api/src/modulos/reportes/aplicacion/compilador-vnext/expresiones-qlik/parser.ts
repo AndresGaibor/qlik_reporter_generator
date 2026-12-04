@@ -46,6 +46,7 @@ export const PRECEDENCE: Record<string, number> = {
   precedes: 30,
   follows: 30,
   like: 30,
+  "not like": 30,
   "&": 35,
   bitor: 37,
   bitxor: 38,
@@ -69,10 +70,15 @@ export function parsearExpresionQlik(text: string): ExprQlik {
   const parseExpression = (minPrecedence = 0): ExprQlik => {
     let left = parsePrefix();
     while (current().kind === "operator") {
-      const operator = current().text.toLowerCase();
+      const negatedLike =
+        current().text.toLowerCase() === "not" &&
+        tokens[index + 1]?.kind === "operator" &&
+        tokens[index + 1]?.text.toLowerCase() === "like";
+      const operator = negatedLike ? "not like" : current().text.toLowerCase();
       const precedence = PRECEDENCE[operator];
       if (precedence === undefined || precedence < minPrecedence) break;
       consume();
+      if (negatedLike) consume();
       const right = parseExpression(precedence + 1);
       left = { kind: "binary", operator, left, right };
     }

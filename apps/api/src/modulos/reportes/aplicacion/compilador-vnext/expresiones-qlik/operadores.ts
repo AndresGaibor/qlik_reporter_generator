@@ -1,3 +1,4 @@
+import { emitirPredicadoComodin } from "./comodines.js";
 import {
   emitNumericComponent,
   emitNumericValue,
@@ -6,15 +7,14 @@ import {
 } from "./core-valores.js";
 import { serializarExpresionQlik } from "./dual.js";
 import { qlikNumeric } from "./numericas.js";
+import { esTipoNumericoBigQuery, tipoCampoBigQuery } from "./tipado-campos.js";
 import type { EntornoExpresionQlik, ExprQlik } from "./tipos.js";
 import {
   arity,
   arityRange,
-  convertirPatronComodinARegex,
   fail,
   parenthesize,
   quoteIdentifier,
-  quoteString,
   requiredArgument,
 } from "./utilidades.js";
 
@@ -48,10 +48,10 @@ export function emitBinary(
     return emitNumericValue(expression, environment);
   }
   if (op === "&") return emitConcat(expression, environment);
-  if (op === "like") {
-    const texto = emitTextValue(expression.left, environment);
-    const patron = emitLikePattern(expression.right, environment);
-    return `CASE WHEN ${texto} IS NULL OR ${patron.base} IS NULL THEN NULL WHEN REGEXP_CONTAINS(${texto}, ${patron.regex}) THEN -1 ELSE 0 END`;
+  if (op === "like" || op === "not like") {
+    const condition = emitLikeCondition(expression, environment);
+    // Evaluate the predicate once, preserving Qlik numeric booleans and NULL.
+    return `CASE (${condition}) WHEN TRUE THEN -1 WHEN FALSE THEN 0 ELSE NULL END`;
   }
   if (["bitand", "bitor", "bitxor", "<<", ">>"].includes(op))
     return emitBitwiseBinary(expression, environment);
@@ -155,6 +155,20 @@ export function emitCondition(
     arity(expression.name, expression.args, 1);
     return `${emitValue(requiredArgument(expression.args[0]), environment)} IS NULL`;
   }
+  if (
+    expression.kind === "call" &&
+    [
+      "index",
+      "len",
+      "match",
+      "mixmatch",
+      "wildmatch",
+      "matchregex",
+      "matchregexi",
+    ].includes(expression.name.toLowerCase())
+  ) {
+    return `COALESCE((${emitValue(expression, environment)}) != 0, FALSE)`;
+  }
   if (expression.kind === "binary") {
     if (
       ["=", "<>", "<", ">", "<=", ">=", "precedes", "follows"].includes(
@@ -164,7 +178,7 @@ export function emitCondition(
       return emitComparisonCondition(expression, environment);
     if (["and", "or", "xor"].includes(expression.operator))
       return emitLogicalCondition(expression, environment);
-    if (expression.operator === "like")
+    if (["like", "not like"].includes(expression.operator))
       return emitLikeCondition(expression, environment);
   }
   if (expression.kind === "unary" && expression.operator === "not")
@@ -176,8 +190,12 @@ export function emitComparisonCondition(
   expression: Extract<ExprQlik, { kind: "binary" }>,
   environment: EntornoExpresionQlik,
 ): string {
-  if (expression.operator === "like")
+  if (["like", "not like"].includes(expression.operator))
     return emitLikeCondition(expression, environment);
+  if (expression.operator === "precedes" || expression.operator === "follows") {
+    const op = expression.operator === "precedes" ? "<" : ">";
+    return `${emitTextValue(expression.left, environment)} ${op} ${emitTextValue(expression.right, environment)}`;
+  }
   const left = emitComparisonOperand(
     expression.left,
     expression.right,
@@ -188,39 +206,83 @@ export function emitComparisonCondition(
     expression.left,
     environment,
   );
-  if (expression.operator === "precedes" || expression.operator === "follows") {
-    const op = expression.operator === "precedes" ? "<" : ">";
-    return `CAST(${left} AS STRING) ${op} CAST(${right} AS STRING)`;
-  }
+  const operator = expression.operator === "<>" ? "!=" : expression.operator;
+  const mixed = emitMixedNumericTextComparison(
+    expression,
+    left,
+    right,
+    operator,
+    environment,
+  );
+  const comparison = mixed ?? `${left} ${operator} ${right}`;
+  // Retain the legacy Qlik-script rule for <>; Dataflow-generated NULL guards
+  // are compiled separately and must not be inferred from the operator alone.
   if (expression.operator === "<>")
-    return `((${left} IS NULL) != (${right} IS NULL) OR ${left} != ${right})`;
-  return `${left} ${expression.operator} ${right}`;
+    return `((${left} IS NULL) != (${right} IS NULL) OR ${comparison})`;
+  return comparison;
+}
+
+function comparisonKind(
+  expression: ExprQlik,
+  environment: EntornoExpresionQlik,
+): "number" | "text" | undefined {
+  if (expression.kind === "number") return "number";
+  if (expression.kind === "string") return "text";
+  if (expression.kind !== "identifier") return undefined;
+  const type = tipoCampoBigQuery(expression.name, environment);
+  if (esTipoNumericoBigQuery(type)) return "number";
+  if (type === "STRING") return "text";
+  return undefined;
+}
+
+function emitMixedNumericTextComparison(
+  expression: Extract<ExprQlik, { kind: "binary" }>,
+  left: string,
+  right: string,
+  operator: string,
+  environment: EntornoExpresionQlik,
+): string | undefined {
+  const leftKind = comparisonKind(expression.left, environment);
+  const rightKind = comparisonKind(expression.right, environment);
+  if (!leftKind || !rightKind || leftKind === rightKind) return undefined;
+  const numericOnLeft = leftKind === "number";
+  const number = numericOnLeft ? left : right;
+  const text = numericOnLeft ? right : left;
+  const textExpression = numericOnLeft ? expression.right : expression.left;
+  // Numeric interpretation in Qlik depends on DecimalSep/ThousandSep. Do not
+  // guess about localized values when no exact conversion has been established.
+  if (environment.dateFormat && /^DATE /.test(text)) return undefined;
+  if (environment.decimalSep && environment.decimalSep !== ".") {
+    fail(
+      "MIXED_COMPARISON_LOCALE_UNSUPPORTED",
+      "La comparación entre texto y número requiere validar el formato decimal de Qlik",
+      expression.operator,
+      0,
+    );
+  }
+  const compare = (numeric: string, textual: string) =>
+    numericOnLeft
+      ? `${numeric} ${operator} ${textual}`
+      : `${textual} ${operator} ${numeric}`;
+  // Explicit conversion avoids GoogleSQL's missing STRING → number coercion.
+  // Use BIGNUMERIC, not FLOAT64, so monetary values retain decimal precision.
+  const numericText = `SAFE_CAST(${text} AS BIGNUMERIC)`;
+  const stringComparison = compare(`CAST(${number} AS STRING)`, text);
+  if (textExpression.kind === "string") {
+    const literal = textExpression.value.trim();
+    if (/^[+-]?\d{1,38}(?:\.\d{1,38})?$/.test(literal))
+      return compare(number, numericText);
+  }
+  return `CASE WHEN ${numericText} IS NOT NULL THEN ${compare(number, numericText)} ELSE ${stringComparison} END`;
 }
 
 function emitLikeCondition(
   expression: Extract<ExprQlik, { kind: "binary" }>,
   environment: EntornoExpresionQlik,
 ): string {
-  const texto = emitTextValue(expression.left, environment);
-  const patron = emitLikePattern(expression.right, environment);
-  return `CASE WHEN ${texto} IS NULL OR ${patron.base} IS NULL THEN NULL WHEN REGEXP_CONTAINS(${texto}, ${patron.regex}) THEN TRUE ELSE FALSE END`;
-}
-
-function emitLikePattern(
-  expression: ExprQlik,
-  environment: EntornoExpresionQlik,
-): { base: string; regex: string } {
-  if (expression.kind === "string") {
-    const regex = quoteString(
-      `^(?:${convertirPatronComodinARegex(expression.value)})$`,
-    );
-    return { base: quoteString(expression.value), regex };
-  }
-  const base = emitTextValue(expression, environment);
-  const escapado = `REGEXP_REPLACE(${base}, r'([\\\\.^$|(){}\\[\\]+*?])', r'\\\\\\1')`;
-  const conEstrella = `REGEXP_REPLACE(${escapado}, r'\\\\\\*', '.*')`;
-  const regex = `CONCAT('^(?:', REGEXP_REPLACE(${conEstrella}, r'\\\\\\?', '.'), ')$')`;
-  return { base, regex };
+  const text = emitTextValue(expression.left, environment);
+  const predicate = emitirPredicadoComodin(text, expression.right, environment);
+  return expression.operator === "not like" ? `NOT (${predicate})` : predicate;
 }
 
 export function emitComparisonOperand(
@@ -229,12 +291,15 @@ export function emitComparisonOperand(
   environment: EntornoExpresionQlik,
 ): string {
   if (expression.kind === "string" && other.kind === "identifier") {
-    const fieldType = environment.fieldTypes?.[other.name]?.toUpperCase();
+    const fieldType = tipoCampoBigQuery(other.name, environment);
     if (fieldType === "DATE") {
       const iso = parseQlikDateLiteral(expression.value, "YYYY-MM-DD");
       if (iso) return `DATE '${iso}'`;
     }
-    if (environment.dateFormat) {
+    // A known text/numeric/other field must never acquire a DATE literal
+    // solely because a global DateFormat is present. Keep the legacy fallback
+    // only when metadata is absent.
+    if ((!fieldType || fieldType === "DATE") && environment.dateFormat) {
       const iso = parseQlikDateLiteral(
         expression.value,
         environment.dateFormat,

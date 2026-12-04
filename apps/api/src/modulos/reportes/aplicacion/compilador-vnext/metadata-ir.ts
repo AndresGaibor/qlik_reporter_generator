@@ -285,10 +285,15 @@ function inferirExpresion(
         mode: "REQUIRED",
       };
     if (node.kind === "string") return { type: "STRING", mode: "REQUIRED" };
-    if (node.kind === "unary") return infer(node.operand);
+    if (node.kind === "unary") {
+      if (["not", "bitnot"].includes(node.operator))
+        return { type: "INT64", mode: "NULLABLE" };
+      return infer(node.operand);
+    }
     if (node.kind === "binary") {
+      if (node.operator === "&") return { type: "STRING", mode: "NULLABLE" };
       if (!["+", "-", "*", "/"].includes(node.operator))
-        return { type: "BOOL", mode: "NULLABLE" };
+        return { type: "INT64", mode: "NULLABLE" };
       return mergeNumeric(
         infer(node.left),
         infer(node.right),
@@ -309,6 +314,13 @@ function inferirExpresion(
         "minute",
         "second",
         "len",
+        "index",
+        "match",
+        "mixmatch",
+        "wildmatch",
+        "matchregex",
+        "matchregexi",
+        "isnull",
         "count",
         "numericcount",
         "textcount",
@@ -319,6 +331,7 @@ function inferirExpresion(
       [
         "upper",
         "lower",
+        "capitalize",
         "trim",
         "ltrim",
         "rtrim",

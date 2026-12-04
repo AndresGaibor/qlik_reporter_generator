@@ -61,7 +61,7 @@ export function emitirUnion(
     )
   ) {
     return relation.inputs
-      .map((id) => emit(id, includeInternal))
+      .map((id) => emitirRamaUnion(byId.get(id), emit(id, includeInternal)))
       .join("\nUNION ALL\n");
   }
 
@@ -75,7 +75,7 @@ export function emitirUnion(
     )
   )
     return flattened
-      .map((input) => emit(input.id, false))
+      .map((input) => emitirRamaUnion(input, emit(input.id, false)))
       .join("\nUNION ALL\n");
 
   return relation.inputs
@@ -96,6 +96,19 @@ export function emitirUnion(
       return `SELECT\n  ${fields}\nFROM ${wrap(emit(id, includeInternal), alias)}`;
     })
     .join("\nUNION ALL\n");
+}
+
+function emitirRamaUnion(
+  input: RelacionVNext | undefined,
+  sql: string,
+): string {
+  // ORDER BY/LIMIT and native SQL can have clauses scoped to the individual
+  // branch; parentheses preserve that scope in a set operation.
+  return input?.op === "sort" ||
+    input?.op === "limit" ||
+    input?.op === "native_sql"
+    ? `(${sql})`
+    : sql;
 }
 
 function componentesInternosCompatibles(

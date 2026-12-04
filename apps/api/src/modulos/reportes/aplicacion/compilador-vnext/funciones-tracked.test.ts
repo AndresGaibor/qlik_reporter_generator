@@ -115,7 +115,7 @@ describe("funciones Qlik tracked con lowering dedicado", () => {
 
   it("rechaza collation y codepage no equivalentes con diagnósticos estables", () => {
     expect(compile("MixMatch([x], 'a', 'b')")).toContain("LOWER(");
-    expect(compile("WildMatch([x], 'a*')")).toContain("REGEXP_CONTAINS");
+    expect(compile("WildMatch([x], 'a*')")).toContain(" LIKE ");
     expectCode("ApplyCodepage([x], 1252)", "FUNCTION_REQUIRES_EXACT_CODEPAGE");
   });
 });

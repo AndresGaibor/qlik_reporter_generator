@@ -5,6 +5,7 @@ import {
   registradorConsola,
 } from "../../../../plataforma/observabilidad/registrador.js";
 import type { PuertoQlik } from "../../../qlik/aplicacion/puertos/puerto-qlik.js";
+import { VERSION_COMPILADOR } from "../compilador-vnext/version.js";
 import {
   construirConsultasTalendBigQuery,
   serializarConsultasTalend,
@@ -21,7 +22,6 @@ import { prepararEjecucionReporte } from "../preparar-ejecucion-reporte.js";
 import { VERSION_CONTRATO_TALEND } from "../servicio-contexto-talend.js";
 import type { PuertoMotorEjecuciones } from "./puerto-motor-ejecucion.js";
 
-const VERSION_COMPILADOR = 3;
 const VIGENCIA_IDEMPOTENCIA_MS = 24 * 60 * 60 * 1000;
 
 export interface EntradaSolicitarEjecucionReporte

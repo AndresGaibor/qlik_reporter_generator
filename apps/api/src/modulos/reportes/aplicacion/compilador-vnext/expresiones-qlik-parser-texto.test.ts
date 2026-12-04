@@ -359,8 +359,8 @@ describe("parser de expresiones Qlik vNext / parser, texto, JSON y regex", () =>
     expect(sql).toContain("REGEXP_CONTAINS");
     expect(sql).toContain("^(?:a.*.c)$");
     expect(sql).toContain("THEN -1");
-    expect(sql).toContain("THEN NULL");
-    expect(compileCondition("[texto] like 'a*'")).toContain("REGEXP_CONTAINS");
+    expect(sql).toContain("ELSE NULL");
+    expect(compileCondition("[texto] like 'a*'")).toContain(" LIKE ");
     expect(compileCondition("not [texto] like 'a*'")).toContain("NOT (");
   });
 

@@ -230,6 +230,9 @@ export function emitirRelacion(
       const filterEnvironment = {
         ...environment,
         ...metadataDeEntrada(input, environment),
+        ...(input?.dualComponents
+          ? { dualComponents: input.dualComponents }
+          : {}),
       };
       return `SELECT *\nFROM ${wrap(emit(relation.input, true), "src")}\nWHERE ${qlik(relation.condition, "condition", filterEnvironment)}`;
     }
@@ -296,25 +299,15 @@ export function emitirRelacion(
         emit,
         environment,
       );
-      // BigQuery GROUP BY ALL automatically groups by every non-aggregate
-      // expression in the SELECT list — semantically equivalent to Qlik's
-      // explicit GROUP BY, and far cleaner than enumerating all dimensions.
-      // We keep the explicit list only when emitting intermediate CTEs that
-      // carry dual numeric/text components, because those synthetic columns
-      // must be referenced by name from downstream consumers.
-      const needsExplicitGroupBy =
-        includeInternal &&
-        !!relation.dualExpressions &&
-        Object.keys(relation.dualExpressions).length > 0;
-      const group = needsExplicitGroupBy
-        ? [...new Set(groupExpressions)].join(", ")
-        : "ALL";
+      // Qlik GROUP BY is explicit. Inferring keys from the visible SELECT can
+      // merge groups after a projection drops a dimension. Preserve every key.
+      const group = [...new Set(groupExpressions)].join(", ");
       return `SELECT\n  ${emitFields(
         relation.projections,
         aggregateEnvironment,
         relation,
         includeInternal,
-      )}\nFROM ${from}${where}\nGROUP BY ${group}`;
+      )}\nFROM ${from}${where}${group ? `\nGROUP BY ${group}` : ""}`;
     }
     case "sort": {
       const input = byId.get(relation.input);
@@ -336,6 +329,23 @@ export function emitirRelacion(
           "BIGQUERY_DYNAMIC_FIRST_UNSUPPORTED",
           `FIRST requiere un entero compile-time en esta fase: ${limit}`,
         );
+      }
+      const input = byId.get(relation.input);
+      if (input?.op === "sort") {
+        const orderEnvironment = {
+          ...environment,
+          ...metadataDeEntrada(byId.get(input.input), environment),
+          ...(input.dualComponents
+            ? { dualComponents: input.dualComponents }
+            : {}),
+        };
+        const order = input.orderBy
+          .map(
+            (item) =>
+              `${qlik(item.expression, "value", orderEnvironment)} ${item.direction.toUpperCase()}`,
+          )
+          .join(", ");
+        return `SELECT *\nFROM ${wrap(emit(input.input, true), "src")}\nORDER BY ${order}\nLIMIT ${limit}`;
       }
       return `SELECT *\nFROM ${wrap(emit(relation.input, true), "src")}\nLIMIT ${limit}`;
     }

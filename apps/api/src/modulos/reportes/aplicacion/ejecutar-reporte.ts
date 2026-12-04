@@ -5,6 +5,7 @@ import {
 import { generarUuid } from "../../../nucleo/valores/generar-uuid.js";
 import type { PuertoBloqueoEjecucion } from "../../automatizaciones/aplicacion/puertos/puerto-bloqueo-ejecucion.js";
 import type { PuertoQlik } from "../../qlik/aplicacion/puertos/puerto-qlik.js";
+import { VERSION_COMPILADOR } from "./compilador-vnext/version.js";
 import {
   construirConsultasTalendBigQuery,
   serializarConsultasTalend,
@@ -21,7 +22,6 @@ import { prepararEjecucionReporte } from "./preparar-ejecucion-reporte.js";
 import type { AutomatizacionPersonalPersistida } from "./puertos/puerto-repositorio-automatizaciones-personales.js";
 import type { PuertoRepositorioReportes } from "./puertos/puerto-repositorio-reportes.js";
 import { inyectarContextoTalend } from "./servicio-contexto-talend.js";
-const VERSION_COMPILADOR = 3;
 
 export interface EntradaEjecutarReporte {
   tenantId: string;

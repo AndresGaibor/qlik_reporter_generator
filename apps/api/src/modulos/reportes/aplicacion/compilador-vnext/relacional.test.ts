@@ -31,7 +31,7 @@ describe("relacional vNext", () => {
   it("preserva filtro y agregación en cadena RESIDENT", async () => {
     const result = await compile("qlik-resident-chain.qlik");
     expect(result.sql).toContain("SUM(`monto`) AS `Total`");
-    expect(result.sql).toContain("GROUP BY ALL");
+    expect(result.sql).toContain("GROUP BY `categoria`");
     expect(result.sql).toContain("`monto` > 0");
   });
 

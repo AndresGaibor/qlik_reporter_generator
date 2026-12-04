@@ -83,7 +83,14 @@ export function arityRange(
 }
 
 export function quoteString(value: string): string {
-  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+  return `'${value
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: se escapan controles en literales SQL.
+      /[\x00-\x1f\x7f]/g,
+      (char) => `\\x${char.charCodeAt(0).toString(16).padStart(2, "0")}`,
+    )}'`;
 }
 
 export function parenthesize(sql: string): string {

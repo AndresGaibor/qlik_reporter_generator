@@ -369,7 +369,9 @@ export function crearRutasAutomatizacionesPersonales(
         }
         if (
           dependencias.hayEjecucionesActivas &&
-          (await dependencias.hayEjecucionesActivas(worker.automatizacionIdQlik))
+          (await dependencias.hayEjecucionesActivas(
+            worker.automatizacionIdQlik,
+          ))
         ) {
           throw new ErrorAplicacion(
             "TALEND_CONNECTION_REASSIGNMENT_BLOCKED",
@@ -412,8 +414,9 @@ export function crearRutasAutomatizacionesPersonales(
             403,
           );
         }
-        const comprobacion =
-          await qlik.verificarConexionAutomatizacion(conexion.id);
+        const comprobacion = await qlik.verificarConexionAutomatizacion(
+          conexion.id,
+        );
         if (!comprobacion.conectada) {
           throw new ErrorAplicacion(
             "TALEND_CONNECTION_AUTH_REJECTED",
@@ -460,16 +463,13 @@ export function crearRutasAutomatizacionesPersonales(
                 422,
               );
             }
-            await qlik.actualizarAutomatizacion(
-              worker.automatizacionIdQlik,
-              {
-                name: automatizacion.name,
-                schedules: [],
-                workspace,
-                description: automatizacion.description ?? "",
-                maxConcurrentRuns: automatizacion.maxConcurrentRuns ?? 1,
-              },
-            );
+            await qlik.actualizarAutomatizacion(worker.automatizacionIdQlik, {
+              name: automatizacion.name,
+              schedules: [],
+              workspace,
+              description: automatizacion.description ?? "",
+              maxConcurrentRuns: automatizacion.maxConcurrentRuns ?? 1,
+            });
             return { reemplazadas };
           },
         );
@@ -485,8 +485,7 @@ export function crearRutasAutomatizacionesPersonales(
           conexionId: conexion.id,
           reemplazadas: resultado.reemplazadas,
           conectada: comprobacion.conectada,
-          mensaje:
-            "Conexión reasignada y validada. No se recreó el worker.",
+          mensaje: "Conexión reasignada y validada. No se recreó el worker.",
         });
       } catch (error) {
         return responderErrorAdmin(c, error);

@@ -121,7 +121,7 @@ describe("parser de expresiones Qlik vNext / numéricas y runtime", () => {
     );
     expect(compile("Pick(2, [a], [b])")).toContain("CASE WHEN");
     expect(compile("MixMatch([x], 'a', 'b')")).toContain("LOWER(");
-    expect(compile("WildMatch([x], 'a*')")).toContain("REGEXP_CONTAINS");
+    expect(compile("WildMatch([x], 'a*')")).toContain(" LIKE ");
   });
 
   it("no sustituye hashes Qlik por hashes BigQuery incompatibles", () => {
