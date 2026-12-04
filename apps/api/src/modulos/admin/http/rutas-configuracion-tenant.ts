@@ -410,11 +410,11 @@ export function crearRutasConfiguracionTenant({
           qlik.listarConectoresAutomatizacion(),
           qlik.listarConexionesAutomatizacion({ limit: 100 }),
           qlik
-            .solicitarJson<{ id?: string }>({
+            .solicitarJson<{ id?: string; roles?: string[] }>({
               metodo: "GET",
               ruta: "/api/v1/users/me",
             })
-            .catch(() => ({ id: undefined })),
+            .catch(() => ({ id: undefined, roles: [] })),
         ]);
         const idsTalend = new Set(
           conectores
@@ -447,7 +447,9 @@ export function crearRutasConfiguracionTenant({
         );
         const detalles = await Promise.all(
           deTalend.map(async (conexion) => {
-            if (!yo.id || conexion.ownerId !== yo.id) return null;
+            if (!yo.id || !puedeGestionarConexion(yo, conexion.ownerId)) {
+              return null;
+            }
             try {
               return await qlik.obtenerConexionAutomatizacion(conexion.id);
             } catch {
@@ -473,8 +475,9 @@ export function crearRutasConfiguracionTenant({
               conectada: conexion.isConnected ?? null,
               region: leerParametroConexion(detalle, "region"),
               actualizadoEn: conexion.updatedAt ?? null,
-              puedeActualizar: Boolean(
-                yo.id && conexion.ownerId === yo.id,
+              puedeActualizar: puedeGestionarConexion(
+                yo,
+                conexion.ownerId,
               ),
             };
           }),
@@ -523,7 +526,7 @@ export function crearRutasConfiguracionTenant({
         const [conexiones, conectores, yo] = await Promise.all([
           qlik.listarConexionesAutomatizacion({ limit: 100 }),
           qlik.listarConectoresAutomatizacion(),
-          qlik.solicitarJson<{ id?: string }>({
+          qlik.solicitarJson<{ id?: string; roles?: string[] }>({
             metodo: "GET",
             ruta: "/api/v1/users/me",
           }),
@@ -550,7 +553,7 @@ export function crearRutasConfiguracionTenant({
             422,
           );
         }
-        if (!yo.id || resumenConexion.ownerId !== yo.id) {
+        if (!puedeGestionarConexion(yo, resumenConexion.ownerId)) {
           throw new ErrorAplicacion(
             "TALEND_CONNECTION_NOT_ACCESSIBLE",
             "Solo el propietario de la conexión puede actualizar su Personal Access Token. Qlik exige ser propietario o tener permisos administrativos sobre la conexión.",
@@ -616,6 +619,15 @@ export function crearRutasConfiguracionTenant({
   );
 
   return rutas;
+}
+
+function puedeGestionarConexion(
+  yo: { id?: string; roles?: string[] },
+  propietarioId: string | undefined,
+): boolean {
+  if (!yo.id) return false;
+  if (propietarioId === yo.id) return true;
+  return (yo.roles ?? []).includes("TenantAdmin");
 }
 
 function leerParametroConexion(
