@@ -43,7 +43,9 @@ export interface PuertoQlik {
   >;
   obtenerConexionAutomatizacion(
     id: string,
-  ): Promise<import("../../dominio/modelos-qlik.js").ConexionAutomatizacionQlik>;
+  ): Promise<
+    import("../../dominio/modelos-qlik.js").ConexionAutomatizacionQlik
+  >;
   verificarConexionAutomatizacion(id: string): Promise<{
     conectada: boolean;
     detalle: Record<string, unknown>;

@@ -6,8 +6,8 @@ import type {
 } from "../aplicacion/puertos/puerto-qlik.js";
 import type {
   AutomatizacionQlik,
-  ConexionAutomatizacionQlik,
   ConectorAutomatizacionQlik,
+  ConexionAutomatizacionQlik,
   EjecucionQlik,
   EspacioQlik,
   FlujoQlik,

@@ -7,6 +7,7 @@ import {
 import type { Registrador } from "../../../plataforma/observabilidad/registrador.js";
 import type { PuertoBloqueoEjecucion } from "../../automatizaciones/aplicacion/puertos/puerto-bloqueo-ejecucion.js";
 import type { ServicioQlik } from "../../qlik/publico.js";
+import { ObtenerOCrearAutomatizacionPersonal } from "../../reportes/aplicacion/obtener-o-crear-automatizacion-personal.js";
 import type {
   AutomatizacionPersonalPersistida,
   PuertoRepositorioAutomatizacionesPersonales,
@@ -17,7 +18,6 @@ import {
 } from "../../reportes/aplicacion/reemplazar-automatizacion-personal.js";
 import { VERSION_CONTRATO_TALEND } from "../../reportes/aplicacion/servicio-contexto-talend.js";
 import { validarContratoTalend } from "../../reportes/aplicacion/servicio-contexto-talend.js";
-import { ObtenerOCrearAutomatizacionPersonal } from "../../reportes/aplicacion/obtener-o-crear-automatizacion-personal.js";
 import type {
   PuertoConsultaIdentidadQlikAdmin,
   RepositorioAdministracion,
@@ -150,7 +150,9 @@ export function crearRutasAutomatizacionesPersonales(
         }
         if (
           dependencias.hayEjecucionesActivas &&
-          (await dependencias.hayEjecucionesActivas(worker.automatizacionIdQlik))
+          (await dependencias.hayEjecucionesActivas(
+            worker.automatizacionIdQlik,
+          ))
         ) {
           throw new ErrorAplicacion(
             "WORKER_BUSY",
@@ -368,9 +370,7 @@ function mapearWorker(
     compatibilidad: obsoleto ? "obsoleto" : "vigente",
     disponibilidad: ejecucionesActivas ? "en_ejecucion" : "disponible",
     saludIntegracion:
-      worker.estado === "error"
-        ? "conexion_rechazada"
-        : "estado_desconocido",
+      worker.estado === "error" ? "conexion_rechazada" : "estado_desconocido",
     contratoVersion: worker.contratoVersion,
     contratoEsperado: VERSION_CONTRATO_TALEND,
     ejecucionesActivas,

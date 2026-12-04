@@ -146,6 +146,7 @@ function DiagnosticoWorkers({
       )
       .finally(() => setCargando(false));
   };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cargar depende de ambos IDs y debe recargar al cambiar de tenant.
   useEffect(cargar, [organizacionId, tenantQlikId]);
   if (error) {
     return (

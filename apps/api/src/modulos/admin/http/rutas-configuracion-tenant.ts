@@ -464,9 +464,12 @@ export function crearRutasConfiguracionTenant({
   return rutas;
 }
 
-function leerParametroConexion(conexion: {
-  params?: Array<Record<string, unknown>>;
-}, nombre: string): string | null {
+function leerParametroConexion(
+  conexion: {
+    params?: Array<Record<string, unknown>>;
+  },
+  nombre: string,
+): string | null {
   const parametro = conexion.params?.find((item) => item.name === nombre);
   return typeof parametro?.value === "string" ? parametro.value : null;
 }
