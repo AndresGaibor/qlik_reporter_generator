@@ -27,12 +27,10 @@ export function ResumenResultadoEjecucion({
   ejecucion,
   resumenDescarga,
   accesoArchivos,
-  onActualizar,
 }: {
   ejecucion: DetalleEjecucionReporte;
   resumenDescarga?: ResumenDescargaEjecucion;
   accesoArchivos: AccesoArchivos;
-  onActualizar: () => void;
 }) {
   const navegar = useNavigate();
   const resultado = ejecucion.resultado ?? resumenDescarga?.resultado;
@@ -129,7 +127,6 @@ export function ResumenResultadoEjecucion({
               params: { ejecucionId: ejecucion.id },
             })
           }
-          onActualizar={onActualizar}
         />
       </div>
     </section>
@@ -140,12 +137,10 @@ function EstadoArchivos({
   estado,
   accesoArchivos,
   onVerArchivos,
-  onActualizar,
 }: {
   estado: string | null;
   accesoArchivos: AccesoArchivos;
   onVerArchivos: () => void;
-  onActualizar: () => void;
 }) {
   if (estado === "disponible") {
     if (accesoArchivos === "cargando") {
@@ -219,15 +214,10 @@ function EstadoArchivos({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <Mensaje icono={<Clock3 className="h-4 w-4" />}>
-        El estado de los archivos todavía no está disponible.
-      </Mensaje>
-      <Button size="sm" variant="outline" onClick={onActualizar}>
-        <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-        Actualizar estado
-      </Button>
-    </div>
+    <Mensaje icono={<Clock3 className="h-4 w-4" />}>
+      El estado de los archivos todavía no está disponible. Esta vista se
+      actualiza automáticamente.
+    </Mensaje>
   );
 }
 

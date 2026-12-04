@@ -47,7 +47,6 @@ function renderizar(
     <ResumenResultadoEjecucion
       ejecucion={ejecucion}
       accesoArchivos={accesoArchivos}
-      onActualizar={() => {}}
     />,
   );
 }

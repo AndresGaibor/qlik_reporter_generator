@@ -64,12 +64,7 @@ export function PaginaEjecucionReporte({
       const datos = consulta.state.data;
       if (esEstadoEjecucionEnCurso(datos?.estado)) return 2_000;
       if (datos?.resultado?.estado === "pendiente") return 3_000;
-      if (
-        datos?.estado === "completada" &&
-        !datos.resultado &&
-        consulta.state.dataUpdateCount < 40
-      )
-        return 5_000;
+      if (datos?.estado === "completada" && !datos.resultado) return 5_000;
       return false;
     },
   });
@@ -91,7 +86,10 @@ export function PaginaEjecucionReporte({
     retry: false,
     enabled: Boolean(tenantId) && Boolean(ejecucionValida),
     refetchInterval:
-      ejecucionValida?.resultado?.estado === "pendiente" ? 5_000 : false,
+      ejecucionValida?.resultado?.estado === "pendiente" ||
+      (ejecucionValida?.estado === "completada" && !ejecucionValida.resultado)
+        ? 5_000
+        : false,
   });
   const resumenDescarga = descargas.data?.find(
     (descarga) => descarga.id === ejecucionId,
@@ -253,10 +251,6 @@ export function PaginaEjecucionReporte({
           ejecucion={ejecucionValida}
           resumenDescarga={resumenDescarga}
           accesoArchivos={accesoArchivos}
-          onActualizar={() => {
-            void ejecucion.refetch();
-            void descargas.refetch();
-          }}
         />
       )}
 
