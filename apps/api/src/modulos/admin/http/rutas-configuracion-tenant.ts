@@ -406,9 +406,15 @@ export function crearRutasConfiguracionTenant({
         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
         const qlik = await resolverQlik(c);
-        const [conectores, conexiones] = await Promise.all([
+        const [conectores, conexiones, yo] = await Promise.all([
           qlik.listarConectoresAutomatizacion(),
           qlik.listarConexionesAutomatizacion({ limit: 100 }),
+          qlik
+            .solicitarJson<{ id?: string }>({
+              metodo: "GET",
+              ruta: "/api/v1/users/me",
+            })
+            .catch(() => ({ id: undefined })),
         ]);
         const idsTalend = new Set(
           conectores
@@ -417,20 +423,61 @@ export function crearRutasConfiguracionTenant({
             )
             .map((conector) => conector.id),
         );
+        const deTalend = conexiones.filter((conexion) =>
+          idsTalend.has(conexion.connectorId),
+        );
+        const propietarios = new Map<string, { nombre: string | null; correo: string | null }>();
+        await Promise.all(
+          [...new Set(deTalend.map((conexion) => conexion.ownerId).filter(Boolean))].map(
+            async (ownerId) => {
+              try {
+                const usuario = await qlik.obtenerUsuario(ownerId as string);
+                propietarios.set(ownerId as string, {
+                  nombre: usuario.name ?? usuario.subject ?? null,
+                  correo: usuario.email ?? null,
+                });
+              } catch {
+                propietarios.set(ownerId as string, {
+                  nombre: null,
+                  correo: null,
+                });
+              }
+            },
+          ),
+        );
+        const detalles = await Promise.all(
+          deTalend.map(async (conexion) => {
+            if (!yo.id || conexion.ownerId !== yo.id) return null;
+            try {
+              return await qlik.obtenerConexionAutomatizacion(conexion.id);
+            } catch {
+              return null;
+            }
+          }),
+        );
         return responderExito(
           c,
-          conexiones
-            .filter((conexion) => idsTalend.has(conexion.connectorId))
-            .map((conexion) => ({
+          deTalend.map((conexion, indice) => {
+            const detalle = detalles[indice] ?? conexion;
+            const propietario = conexion.ownerId
+              ? propietarios.get(conexion.ownerId)
+              : null;
+            return {
               id: conexion.id,
               nombre: conexion.name,
               propietarioId: conexion.ownerId ?? null,
+              propietarioNombre: propietario?.nombre ?? null,
+              propietarioCorreo: propietario?.correo ?? null,
               espacioId: conexion.spaceId ?? null,
               conectorId: conexion.connectorId,
               conectada: conexion.isConnected ?? null,
-              region: leerParametroConexion(conexion, "region"),
+              region: leerParametroConexion(detalle, "region"),
               actualizadoEn: conexion.updatedAt ?? null,
-            })),
+              puedeActualizar: Boolean(
+                yo.id && conexion.ownerId === yo.id,
+              ),
+            };
+          }),
         );
       } catch (error) {
         return responderErrorAdmin(c, error);
@@ -473,17 +520,27 @@ export function crearRutasConfiguracionTenant({
         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
         const entrada = esquemaActualizarPatTalend.parse(await c.req.json());
         const qlik = await resolverQlik(c);
-        const [conexion, conectores, yo] = await Promise.all([
-          qlik.obtenerConexionAutomatizacion(conexionId),
+        const [conexiones, conectores, yo] = await Promise.all([
+          qlik.listarConexionesAutomatizacion({ limit: 100 }),
           qlik.listarConectoresAutomatizacion(),
           qlik.solicitarJson<{ id?: string }>({
             metodo: "GET",
             ruta: "/api/v1/users/me",
           }),
         ]);
+        const resumenConexion = conexiones.find(
+          (item) => item.id === conexionId,
+        );
+        if (!resumenConexion) {
+          throw new ErrorAplicacion(
+            "TALEND_CONNECTION_MISSING",
+            "La conexión de Talend no existe o no es visible para el administrador actual",
+            404,
+          );
+        }
         const esTalend = conectores.some(
           (conector) =>
-            conector.id === conexion.connectorId &&
+            conector.id === resumenConexion.connectorId &&
             `${conector.name ?? ""}`.toLowerCase().includes("talend"),
         );
         if (!esTalend) {
@@ -493,13 +550,14 @@ export function crearRutasConfiguracionTenant({
             422,
           );
         }
-        if (conexion.ownerId !== yo.id) {
+        if (!yo.id || resumenConexion.ownerId !== yo.id) {
           throw new ErrorAplicacion(
             "TALEND_CONNECTION_NOT_ACCESSIBLE",
-            "Solo el propietario de la conexión puede actualizar su Personal Access Token desde esta aplicación",
+            "Solo el propietario de la conexión puede actualizar su Personal Access Token. Qlik exige ser propietario o tener permisos administrativos sobre la conexión.",
             403,
           );
         }
+        const conexion = await qlik.obtenerConexionAutomatizacion(conexionId);
         const tenant = (
           await repositorio.listarTenantsQlik(organizacionId)
         ).find((item) => item.id === tenantQlikId);

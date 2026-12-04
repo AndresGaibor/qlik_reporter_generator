@@ -314,8 +314,15 @@ export function SeccionTalend({
                 <div>
                   <p className="font-medium text-ink-900">{conexion.nombre}</p>
                   <p className="text-ink-500">
-                    Región: {conexion.region ?? "no informada"} · Propietario:{" "}
-                    <span className="font-mono">{conexion.propietarioId}</span>{" "}
+                    Región: {conexion.region ?? "no informada"} · Cuenta:{" "}
+                    {conexion.propietarioNombre ??
+                      conexion.propietarioCorreo ??
+                      conexion.propietarioId ??
+                      "no informada"}
+                    {conexion.propietarioCorreo &&
+                      conexion.propietarioNombre && (
+                        <> ({conexion.propietarioCorreo})</>
+                      )}{" "}
                     · Conectada: {String(conexion.conectada)}
                   </p>
                   <p className="font-mono text-[11px] text-ink-400">
@@ -330,20 +337,26 @@ export function SeccionTalend({
                   >
                     Verificar
                   </Button>
-                  <FormularioPat
-                    organizacionId={organizacionId}
-                    tenantQlikId={tenantQlikId}
-                    conexionId={conexion.id}
-                    onActualizado={async () => {
-                      await cliente.invalidateQueries({
-                        queryKey: [
-                          "admin-talend-conexiones",
-                          organizacionId,
-                          tenantQlikId,
-                        ],
-                      });
-                    }}
-                  />
+                  {conexion.puedeActualizar ? (
+                    <FormularioPat
+                      organizacionId={organizacionId}
+                      tenantQlikId={tenantQlikId}
+                      conexionId={conexion.id}
+                      onActualizado={async () => {
+                        await cliente.invalidateQueries({
+                          queryKey: [
+                            "admin-talend-conexiones",
+                            organizacionId,
+                            tenantQlikId,
+                          ],
+                        });
+                      }}
+                    />
+                  ) : (
+                    <span className="text-[11px] text-ink-500">
+                      Solo el propietario puede actualizar el PAT
+                    </span>
+                  )}
                 </div>
               </div>
             ))}

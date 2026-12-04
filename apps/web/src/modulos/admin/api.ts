@@ -417,11 +417,14 @@ export interface ConexionTalendAdmin {
   id: string;
   nombre: string;
   propietarioId: string | null;
+  propietarioNombre: string | null;
+  propietarioCorreo: string | null;
   espacioId: string | null;
   conectorId: string;
   conectada: boolean | null;
   region: string | null;
   actualizadoEn: string | null;
+  puedeActualizar: boolean;
 }
 
 export function listarConexionesTalend(
