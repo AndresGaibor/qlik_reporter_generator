@@ -68,6 +68,8 @@ services:
       target: api
     restart: unless-stopped
     command: ["node", "dist/motor.js"]
+    healthcheck:
+      disable: true
     environment:
       NODE_ENV: production
       CIFRADO_CLAVE_PRINCIPAL: ${CIFRADO_CLAVE_PRINCIPAL:-}
