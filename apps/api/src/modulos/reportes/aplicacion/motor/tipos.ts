@@ -40,8 +40,12 @@ export interface TrabajoEjecucionPersistido {
   finalizadoEn: Date | null;
 }
 
+export type ModoMotorEjecucion = "activo" | "drenando" | "desactivado";
+
 export interface ConfiguracionMotorEjecucion {
   activo: boolean;
+  modo: ModoMotorEjecucion;
+  usarDespachoLegacy: boolean;
   propietario: string;
   intervaloReservaMs: number;
   leaseMs: number;
@@ -70,8 +74,17 @@ export function cargarConfiguracionMotor(
     if (!Number.isInteger(valor)) return defecto;
     return Math.min(Math.max(valor, minimo), maximo);
   };
+  const modoEnv = entorno.MOTOR_MODO?.trim().toLowerCase();
+  const modo: ModoMotorEjecucion =
+    modoEnv === "activo" || modoEnv === "drenando" || modoEnv === "desactivado"
+      ? modoEnv
+      : (entorno.MOTOR_EJECUCION_ACTIVO ?? "true") !== "false"
+        ? "activo"
+        : "desactivado";
   return {
-    activo: (entorno.MOTOR_EJECUCION_ACTIVO ?? "true") !== "false",
+    activo: modo !== "desactivado",
+    modo,
+    usarDespachoLegacy: !modoEnv && modo === "desactivado",
     propietario:
       entorno.MOTOR_EJECUCION_PROPIETARIO ??
       `${process.pid}-${Math.random().toString(36).slice(2, 10)}`,

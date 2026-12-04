@@ -78,6 +78,7 @@ export interface DependenciasRutasReportesDataflow {
   repositorioReportes: PuertoRepositorioReportes;
   motorEjecuciones?: PuertoMotorEjecuciones;
   motorEjecucionActivo?: boolean;
+  motorModo?: "activo" | "drenando" | "desactivado";
   resolverSolicitarEjecucion?: (
     c: Context,
   ) => Promise<
@@ -564,6 +565,16 @@ export function crearRutasReportesDataflow(
   });
 
   rutas.post("/:flujoId/ejecuciones", async (c) => {
+    if (dependencias.motorModo && dependencias.motorModo !== "activo") {
+      return responderError(
+        c,
+        dependencias.motorModo === "drenando"
+          ? "El motor está drenando; no se aceptan nuevas ejecuciones"
+          : "El motor de ejecuciones está desactivado",
+        503,
+        { codigo: "MOTOR_NO_ACEPTA_EJECUCIONES" },
+      );
+    }
     if (
       !dependencias.resolverEjecutarReporte &&
       !dependencias.resolverSolicitarEjecucion
@@ -903,6 +914,14 @@ function serializarEjecucion(
       ejecucion.proximaReconciliacionEn?.toISOString() ?? null,
     ultimaReconciliacionEn:
       ejecucion.ultimaReconciliacionEn?.toISOString() ?? null,
+    ultimaReconciliacionExitosaEn:
+      ejecucion.ultimaReconciliacionExitosaEn?.toISOString() ?? null,
+    ultimaEvidenciaRemotaEn:
+      ejecucion.ultimaEvidenciaRemotaEn?.toISOString() ?? null,
+    intentosReconciliacion: ejecucion.intentosReconciliacion ?? 0,
+    erroresReconciliacionConsecutivos:
+      ejecucion.erroresReconciliacionConsecutivos ?? 0,
+    motivoBloqueo: ejecucion.motivoBloqueo ?? null,
     referenciaDiagnostico: ejecucion.referenciaDiagnostico ?? null,
     cancelacionServicios: ejecucion.cancelacionDetalleJson ?? null,
     mensajeEstado: mensajeEstadoEjecucion(ejecucion),

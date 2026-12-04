@@ -94,7 +94,12 @@ export function presentarEjecucionDescarga(
 ) {
   const presentacion = presentarEjecucion(ejecucion);
   if (presentacion.tipo === "error") {
-    return { ...presentacion, mensaje: "No se pudo generar este resultado." };
+    return {
+      ...presentacion,
+      mensaje:
+        presentacion.mensaje?.trim() ||
+        `El resultado falló sin detalle para la ejecución ${ejecucion.ejecucionId ?? ejecucion.id}.`,
+    };
   }
   return presentacion;
 }

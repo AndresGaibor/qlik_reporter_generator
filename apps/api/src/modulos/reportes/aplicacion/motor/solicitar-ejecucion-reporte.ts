@@ -1,4 +1,8 @@
 import { ErrorAplicacion } from "../../../../nucleo/errores/error-aplicacion.js";
+import {
+  type Registrador,
+  registradorConsola,
+} from "../../../../plataforma/observabilidad/registrador.js";
 import { generarUuid } from "../../../../nucleo/valores/generar-uuid.js";
 import type { PuertoQlik } from "../../../qlik/aplicacion/puertos/puerto-qlik.js";
 import {
@@ -47,6 +51,7 @@ export class SolicitarEjecucionReporte {
     private readonly resolverContextoWorker: ResolverContextoWorker,
     private readonly qlik: PuertoQlik,
     private readonly generarId: () => string = generarUuid,
+    private readonly registrador: Registrador = registradorConsola,
   ) {}
 
   async ejecutar(
@@ -125,7 +130,7 @@ export class SolicitarEjecucionReporte {
           versionContratoTalend: VERSION_CONTRATO_TALEND,
           automatizacionIdQlik: worker.automatizacionIdQlik,
           capacidades: {
-            cancelarRunQlik: false,
+            cancelarRunQlik: true,
             cancelarBigQuery: true,
             talendObservable: false,
           },
@@ -143,6 +148,14 @@ export class SolicitarEjecucionReporte {
           409,
         );
       }
+      this.registrador.info("motor.idempotencia_reutilizada", {
+        ejecucionReporteId:
+          typeof resultado.registro.respuesta === "object" &&
+          resultado.registro.respuesta !== null &&
+          "ejecucionReporteId" in resultado.registro.respuesta
+            ? resultado.registro.respuesta.ejecucionReporteId
+            : undefined,
+      });
       const respuesta = resultado.registro.respuesta;
       if (!respuesta || typeof respuesta !== "object") {
         throw new ErrorAplicacion(

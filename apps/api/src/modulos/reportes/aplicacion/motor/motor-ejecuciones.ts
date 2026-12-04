@@ -31,6 +31,7 @@ export class MotorEjecuciones {
   private detenido = false;
   private ejecutando = 0;
   private readonly enVuelo = new Set<Promise<void>>();
+  private ultimasMetricasEn = 0;
 
   constructor(private readonly dependencias: DependenciasMotorEjecuciones) {}
 
@@ -63,6 +64,7 @@ export class MotorEjecuciones {
     try {
       await this.recuperarPendientes();
       this.reservarHastaConcurrencia();
+      await this.registrarMetricas();
     } catch (error) {
       this.dependencias.registrador.error("motor.ciclo_fallido", {
         mensaje: error instanceof Error ? error.message : String(error),
@@ -262,6 +264,19 @@ export class MotorEjecuciones {
         ultimaReconciliacionEn: new Date(),
       },
     );
+  }
+
+  private async registrarMetricas(): Promise<void> {
+    if (Date.now() - this.ultimasMetricasEn < 30_000) return;
+    this.ultimasMetricasEn = Date.now();
+    try {
+      const metricas = await this.dependencias.motor.obtenerMetricas();
+      this.dependencias.registrador.info("motor.metricas", { ...metricas });
+    } catch (error) {
+      this.dependencias.registrador.advertencia("motor.metricas_fallidas", {
+        mensaje: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   private async recuperarPendientes(): Promise<void> {

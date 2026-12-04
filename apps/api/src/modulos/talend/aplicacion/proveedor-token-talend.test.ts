@@ -113,6 +113,32 @@ describe("ProveedorTokenTalend — aislamiento y errores", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("renueva varias veces un token a lo largo de una ejecución de más de 60 minutos", async () => {
+    let ahora = 0;
+    let emitidos = 0;
+    const fetchMock = vi.fn(async () => {
+      emitidos += 1;
+      return new Response(
+        JSON.stringify({
+          access_token: `tok-${emitidos}`,
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+    const proveedor = new ProveedorTokenTalend(fetchMock as never, () => ahora);
+    const config = { region: "us", clientId: "cid", clientSecret: "secret" };
+
+    expect(await proveedor.obtenerToken(config)).toBe("tok-1");
+    ahora = 3_500_000; // 58 min: todavía vigente
+    expect(await proveedor.obtenerToken(config)).toBe("tok-1");
+    ahora = 3_600_000; // 60 min: renueva
+    expect(await proveedor.obtenerToken(config)).toBe("tok-2");
+    ahora = 7_200_000; // 120 min: vuelve a renovar
+    expect(await proveedor.obtenerToken(config)).toBe("tok-3");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it("rechaza una respuesta sin vigencia", async () => {
     const fetchMock = vi.fn(
       async () =>

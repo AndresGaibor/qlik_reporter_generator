@@ -26,7 +26,7 @@ const MENSAJES_ERROR_HTTP: Record<number, string> = {
   429: "Has realizado demasiadas solicitudes. Espera un momento.",
   500: "El servidor tuvo un problema. Por favor intenta más tarde.",
   502: "El servidor no responde correctamente.",
-  503: "El servicio está temporalmente unavailable.",
+  503: "El servicio no está disponible temporalmente.",
 };
 
 function mensajeAmigable(
@@ -57,8 +57,8 @@ function mensajeAmigable(
     }
   }
 
-  if (mensajeOriginal && mensajeOriginal.length > 10) {
-    return mensajeOriginal;
+  if (mensajeOriginal?.trim()) {
+    return mensajeOriginal.trim();
   }
   return (
     MENSAJES_ERROR_HTTP[estado] ??
@@ -150,7 +150,9 @@ export class ClienteApi {
         );
       }
       throw new ErrorClienteApi(
-        "Ocurrió un error al realizar la solicitud.",
+        errorRed instanceof Error && errorRed.message.trim()
+          ? errorRed.message
+          : "La solicitud falló sin detalle de red.",
         0,
         "UNKNOWN_NETWORK_ERROR",
       );

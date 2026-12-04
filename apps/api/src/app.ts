@@ -517,10 +517,11 @@ export async function crearAplicacion(
         resolverQlik,
       },
       repositorioReportes,
-      ...(configuracionMotor.activo
+      ...(configuracionMotor.modo === "activo"
         ? {
             motorEjecuciones: repositorioMotor,
             motorEjecucionActivo: true,
+            motorModo: configuracionMotor.modo,
             resolverSolicitarEjecucion: async (c: Context) => {
               const contexto = await construirContextoEjecucionReporte(c);
               const caso = new SolicitarEjecucionReporte(
@@ -534,7 +535,8 @@ export async function crearAplicacion(
               return caso.ejecutar.bind(caso);
             },
           }
-        : {
+        : configuracionMotor.usarDespachoLegacy
+        ? {
             resolverEjecutarReporte: async (c: Context) => {
               const contexto = await construirContextoEjecucionReporte(c);
               const caso = new EjecutarReporte(
@@ -548,6 +550,11 @@ export async function crearAplicacion(
               );
               return caso.ejecutar.bind(caso);
             },
+          }
+        : {
+            motorEjecuciones: repositorioMotor,
+            motorEjecucionActivo: true,
+            motorModo: configuracionMotor.modo,
           }),
     }),
   );

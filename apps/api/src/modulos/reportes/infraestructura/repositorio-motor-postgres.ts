@@ -9,6 +9,7 @@ import {
 import type {
   CambiosEjecucionMotor,
   EntradaSolicitudPersistida,
+  MetricasMotorEjecuciones,
   PuertoMotorEjecuciones,
   ResultadoSolicitudPersistida,
 } from "../aplicacion/motor/puerto-motor-ejecucion.js";
@@ -373,9 +374,8 @@ export class RepositorioMotorPostgres implements PuertoMotorEjecuciones {
           }
         : {
             qlikAutomate: {
-              estado: "no_verificado",
-              detalle:
-                "Qlik Automate no expone cancelación de runs en el puerto actual",
+              estado: "cancelacion_pendiente",
+              detalle: "Se solicitará la detención del run en Qlik Automate",
             },
             talend: {
               estado: "no_verificado",
@@ -558,6 +558,39 @@ export class RepositorioMotorPostgres implements PuertoMotorEjecuciones {
       )
       .limit(Math.min(Math.max(limite, 1), 500));
     return filas.map(mapearEjecucion);
+  }
+
+  async obtenerMetricas(): Promise<MetricasMotorEjecuciones> {
+    const resultado = await this.db.execute(sql`
+      SELECT
+        (SELECT count(*)::int FROM trabajos_ejecucion WHERE estado = 'pendiente') AS trabajos_pendientes,
+        (SELECT count(*)::int FROM trabajos_ejecucion WHERE estado = 'reservado') AS trabajos_reservados,
+        (SELECT count(*)::int FROM trabajos_ejecucion WHERE estado = 'reservado' AND lease_hasta <= now()) AS leases_expirados,
+        (SELECT count(*)::int FROM ejecuciones_reportes WHERE estado IN ('preparando', 'iniciada', 'cancelando')) AS ejecuciones_activas,
+        (SELECT count(*)::int FROM ejecuciones_reportes WHERE estado_despacho = 'resultado_desconocido') AS resultados_desconocidos,
+        (SELECT count(*)::int FROM ejecuciones_reportes WHERE estado_reconciliacion IN ('bloqueado_credenciales', 'requiere_revision')) AS ejecuciones_bloqueadas,
+        (SELECT count(*)::int FROM ejecuciones_reportes WHERE estado_reconciliacion = 'reintentando' AND reconciliacion_error IS NOT NULL) AS errores_reconciliacion,
+        (SELECT count(*)::int FROM ejecuciones_reportes WHERE estado = 'cancelando') AS cancelaciones_pendientes,
+        (SELECT EXTRACT(EPOCH FROM (now() - max(ultima_reconciliacion_exitosa_en)))::int FROM ejecuciones_reportes WHERE ultima_reconciliacion_exitosa_en IS NOT NULL) AS segundos_desde_ultima_verificacion
+    `);
+    const fila = Array.from(
+      resultado as ArrayLike<Record<string, unknown>>,
+    )[0];
+    return {
+      trabajosPendientes: Number(fila?.trabajos_pendientes ?? 0),
+      trabajosReservados: Number(fila?.trabajos_reservados ?? 0),
+      leasesExpirados: Number(fila?.leases_expirados ?? 0),
+      ejecucionesActivas: Number(fila?.ejecuciones_activas ?? 0),
+      resultadosDesconocidos: Number(fila?.resultados_desconocidos ?? 0),
+      ejecucionesBloqueadas: Number(fila?.ejecuciones_bloqueadas ?? 0),
+      erroresReconciliacion: Number(fila?.errores_reconciliacion ?? 0),
+      cancelacionesPendientes: Number(fila?.cancelaciones_pendientes ?? 0),
+      segundosDesdeUltimaVerificacionExitosa:
+        fila?.segundos_desde_ultima_verificacion === null ||
+        fila?.segundos_desde_ultima_verificacion === undefined
+          ? null
+          : Number(fila.segundos_desde_ultima_verificacion),
+    };
   }
 
   async listarTrabajos(

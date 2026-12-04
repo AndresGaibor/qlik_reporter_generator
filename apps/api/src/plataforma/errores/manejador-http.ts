@@ -65,9 +65,16 @@ export function crearManejadorErrores(registrador: Registrador) {
       stack: error.stack,
     });
 
-    return responderError(c, "Error interno del servidor", 500, {
-      codigo: "INTERNO",
-      trazaId,
-    });
+    return responderError(
+      c,
+      trazaId
+        ? `Error interno del servidor. Referencia: ${trazaId}`
+        : "Error interno del servidor sin referencia de traza",
+      500,
+      {
+        codigo: "INTERNO",
+        trazaId,
+      },
+    );
   };
 }

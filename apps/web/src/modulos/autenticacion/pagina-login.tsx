@@ -41,7 +41,8 @@ const MENSAJES_PERMITIDOS: Record<string, string> = {
 function obtenerMensajeSeguro(errorParam: string): string {
   const decoded = decodeURIComponent(errorParam);
   return (
-    MENSAJES_PERMITIDOS[decoded] ?? "No se pudo completar el inicio de sesión."
+    MENSAJES_PERMITIDOS[decoded] ??
+    `El inicio de sesión falló con el código "${decoded || "sin código del proveedor"}".`
   );
 }
 
@@ -92,9 +93,9 @@ export function PaginaLogin() {
       window.location.href = data.datos.url;
     } catch (err) {
       const msg =
-        err instanceof Error
+        err instanceof Error && err.message.trim()
           ? err.message
-          : "Error al conectar con el servidor";
+          : `El inicio de sesión falló sin detalle (${typeof err})`;
       setErrorOAuth(msg);
       mostrarError(msg);
       setCargando(false);

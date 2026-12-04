@@ -46,9 +46,31 @@ export function responderErrorAdmin(c: Context, error: unknown) {
     return responderError(c, error.message, 403, { codigo: "NO_AUTORIZADO" });
   }
   if (error instanceof Error && error.name === "ZodError") {
-    return responderError(c, "Datos inválidos", 400, {
-      codigo: "DATOS_INVALIDOS",
-    });
+    const issues = (
+      error as {
+        issues?: Array<{ path?: Array<string | number>; message?: string }>;
+      }
+    ).issues;
+    const detalle = issues
+      ?.map(
+        (issue) =>
+          `${issue.path?.join(".") ?? "solicitud"}: ${issue.message ?? "valor inválido"}`,
+      )
+      .join("; ");
+    return responderError(
+      c,
+      detalle || error.message || "Datos inválidos",
+      400,
+      {
+        codigo: "DATOS_INVALIDOS",
+        detalles: issues,
+      },
+    );
   }
-  return responderError(c, "Error interno", 500);
+  if (error instanceof Error && error.message.trim()) {
+    return responderError(c, error.message, 500, { codigo: "ERROR_INTERNO" });
+  }
+  return responderError(c, "Error interno sin detalle", 500, {
+    codigo: "ERROR_INTERNO",
+  });
 }

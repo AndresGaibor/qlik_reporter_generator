@@ -57,6 +57,25 @@ describe("ClienteApi", () => {
     expect(error.message).toBe("Solicitud inválida");
   });
 
+  it("conserva un mensaje corto del proveedor en vez de reemplazarlo", async () => {
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            exito: false,
+            error: { codigo: "PROVEEDOR", mensaje: "timeout" },
+          }),
+          { status: 400, headers: { "content-type": "application/json" } },
+        ),
+    ) as unknown as typeof fetch;
+
+    const cliente = new ClienteApi("/api");
+    const error = await cliente.get("/prueba").catch((causa) => causa);
+
+    expect(error).toBeInstanceOf(ErrorClienteApi);
+    expect((error as Error).message).toBe("timeout");
+  });
+
   it("envía JSON e Idempotency-Key", async () => {
     globalThis.fetch = vi.fn(
       async () =>

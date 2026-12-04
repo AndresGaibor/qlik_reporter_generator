@@ -187,6 +187,12 @@ export const esquemaDetalleEjecucionReporte = z
       .optional(),
     proximaReconciliacionEn: z.string().datetime().nullable().optional(),
     ultimaReconciliacionEn: z.string().datetime().nullable().optional(),
+    ultimaReconciliacionExitosaEn: z.string().datetime().nullable().optional(),
+    ultimaEvidenciaRemotaEn: z.string().datetime().nullable().optional(),
+    intentosReconciliacion: z.number().int().nonnegative().optional(),
+    erroresReconciliacionConsecutivos:
+      z.number().int().nonnegative().optional(),
+    motivoBloqueo: z.string().nullable().optional(),
     referenciaDiagnostico: z.string().nullable().optional(),
     mensajeEstado: z.string().nullable().optional(),
     cancelacionServicios: z

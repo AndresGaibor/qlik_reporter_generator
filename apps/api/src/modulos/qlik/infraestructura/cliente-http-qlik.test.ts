@@ -79,6 +79,27 @@ describe("ClienteHttpQlik", () => {
     expect(JSON.parse(String(opciones.body))).toEqual({ context: "api" });
   });
 
+  it("detiene un run específico con el endpoint oficial de Qlik Automate", async () => {
+    const fetchFn: FetchMock = vi.fn(
+      async () => new Response(null, { status: 204 }),
+    );
+    const cliente = new ClienteHttpQlik(
+      "tenant.eu.qlikcloud.com",
+      "token",
+      fetchFn as unknown as typeof fetch,
+    );
+
+    await cliente.detenerAutomatizacion("automatizacion-1", "run-1");
+
+    const llamada = fetchFn.mock.calls[0] as unknown[];
+    const url = new URL(String(llamada[0]));
+    const opciones = llamada[1] as RequestInit;
+    expect(url.pathname).toBe(
+      "/api/workflows/automations/automatizacion-1/runs/run-1/actions/stop",
+    );
+    expect(opciones.method).toBe("POST");
+  });
+
   it("solo lista Dataflows cuya descripcion contiene qlik generator", async () => {
     const fetchFn: FetchMock = vi.fn(async () =>
       respuestaJson({

@@ -4,10 +4,11 @@ import { Link } from "@tanstack/react-router";
 
 interface EstadoRutaProps {
   tipo: "no-encontrada" | "error";
+  mensaje?: string;
   onReintentar?: () => void;
 }
 
-export function EstadoRuta({ tipo, onReintentar }: EstadoRutaProps) {
+export function EstadoRuta({ tipo, mensaje, onReintentar }: EstadoRutaProps) {
   const noEncontrada = tipo === "no-encontrada";
 
   return (
@@ -30,7 +31,8 @@ export function EstadoRuta({ tipo, onReintentar }: EstadoRutaProps) {
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-ink-500">
           {noEncontrada
             ? "La dirección puede estar escrita incorrectamente o la página ya no existe."
-            : "Puede que haya un problema temporal de conexión. Puedes reintentar o volver al inicio."}
+            : mensaje?.trim() ||
+              "Puede que haya un problema temporal de conexión. Puedes reintentar o volver al inicio."}
         </p>
         <div className="mt-7 flex flex-col justify-center gap-2 sm:flex-row">
           {!noEncontrada && onReintentar && (

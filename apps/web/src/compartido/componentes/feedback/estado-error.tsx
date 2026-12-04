@@ -96,7 +96,7 @@ export function EstadoError({
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
           {copia.descripcion}
         </p>
-        {mensaje && tipo === "general" && (
+        {mensaje && (
           <details className="mt-3">
             <summary className="cursor-pointer text-xs text-ink-400 hover:text-ink-500">
               Ver detalles técnicos

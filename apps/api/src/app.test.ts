@@ -120,7 +120,7 @@ describe("API", () => {
     expect(respuesta.status).toBe(500);
     expect(cuerpo.exito).toBe(false);
     expect(cuerpo.error.codigo).toBe("INTERNO");
-    expect(cuerpo.error.mensaje).toBe("Error interno del servidor");
+    expect(cuerpo.error.mensaje).toMatch(/^Error interno del servidor/);
     expect(JSON.stringify(cuerpo)).not.toContain("secreto interno");
   });
 

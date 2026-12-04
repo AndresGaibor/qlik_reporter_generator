@@ -59,6 +59,18 @@ export interface CambiosEjecucionMotor {
   canceladaPorUsuarioId?: string | null;
 }
 
+export interface MetricasMotorEjecuciones {
+  trabajosPendientes: number;
+  trabajosReservados: number;
+  leasesExpirados: number;
+  ejecucionesActivas: number;
+  resultadosDesconocidos: number;
+  ejecucionesBloqueadas: number;
+  erroresReconciliacion: number;
+  cancelacionesPendientes: number;
+  segundosDesdeUltimaVerificacionExitosa: number | null;
+}
+
 export interface PuertoMotorEjecuciones {
   crearSolicitudIdempotente(
     entrada: EntradaSolicitudPersistida,
@@ -125,4 +137,5 @@ export interface PuertoMotorEjecuciones {
     estado: EstadoTrabajoEjecucion,
     limite: number,
   ): Promise<TrabajoEjecucionPersistido[]>;
+  obtenerMetricas(): Promise<MetricasMotorEjecuciones>;
 }

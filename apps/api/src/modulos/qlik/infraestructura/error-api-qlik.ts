@@ -104,7 +104,7 @@ function extraerMensajeCuerpo(cuerpo: unknown): string | undefined {
 
 const MENSAJES_QLIK_POR_CODIGO: Record<number, string> = {
   400: "La solicitud a Qlik no es válida. Revisa los datos enviados.",
-  401: "Tu sesión en Qlik expiró. Necesitas autenticarte nuevamente.",
+  401: "Qlik rechazó la sesión. Vuelve a iniciar sesión.",
   403: "No tienes permisos para realizar esta operación en Qlik. Verifica tus scopes OAuth o que tengas rol de administrador del tenant.",
   404: "El recurso solicitado no existe en Qlik o fue eliminado.",
   409: "Hay un conflicto con el recurso en Qlik. Puede que ya exista.",
@@ -123,7 +123,8 @@ const MENSAJES_POR_CODIGO_ERROR: Record<string, string> = {
   INSUFFICIENT_SCOPE:
     "Tu token no tiene los permisos necesarios. Solicita los scopes adecuados.",
   RESOURCE_NOT_FOUND: "El recurso no fue encontrado en Qlik.",
-  INVALID_TOKEN: "El token de acceso a Qlik es inválido o expiró.",
+  INVALID_TOKEN:
+    "El token de acceso a Qlik es inválido o fue revocado. Vuelve a iniciar sesión.",
   ACCESS_DENIED: "No tienes acceso a este recurso en Qlik.",
 };
 

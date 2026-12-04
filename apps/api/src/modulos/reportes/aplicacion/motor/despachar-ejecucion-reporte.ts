@@ -126,7 +126,7 @@ export class DespacharEjecucionReporte {
           esperaTalend,
           workspaceHash: hashWorkspace(workspace),
           capacidades: {
-            cancelarRunQlik: false,
+            cancelarRunQlik: true,
             cancelarBigQuery: true,
             talendObservable: false,
           },

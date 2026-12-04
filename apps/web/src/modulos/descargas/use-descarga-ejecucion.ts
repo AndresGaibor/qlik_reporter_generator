@@ -121,9 +121,9 @@ export function useDescargaEjecucion(): UseDescargaEjecucionReturn {
             ...prev,
             estado: "error",
             error:
-              error instanceof Error
+              error instanceof Error && error.message.trim()
                 ? error.message
-                : "Error al obtener manifiesto",
+                : `No se obtuvo el manifiesto de descarga (${typeof error})`,
           }));
           return;
         }

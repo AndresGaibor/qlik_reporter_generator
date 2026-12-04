@@ -53,9 +53,9 @@ export class EstimadorBigQuery {
       return this.resultado(Number(stats?.query?.totalBytesProcessed ?? 0));
     } catch (error) {
       const detalle =
-        error instanceof Error
+        error instanceof Error && error.message.trim()
           ? error.message
-          : "Error desconocido de BigQuery";
+          : `BigQuery no devolvió detalle (${JSON.stringify(error)?.slice(0, 500) ?? typeof error})`;
       throw new ErrorAplicacion(
         "BIGQUERY_VALIDACION_FALLIDA",
         `BigQuery rechazó la consulta con las credenciales configuradas: ${detalle}`.slice(

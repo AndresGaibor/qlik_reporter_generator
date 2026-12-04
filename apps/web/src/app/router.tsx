@@ -12,8 +12,8 @@ import { LayoutPrincipal } from "./layout-principal";
 const rutaRaiz = createRootRoute({
   component: LayoutPrincipal,
   notFoundComponent: () => <EstadoRuta tipo="no-encontrada" />,
-  errorComponent: ({ reset }) => (
-    <EstadoRuta tipo="error" onReintentar={reset} />
+  errorComponent: ({ error, reset }) => (
+    <EstadoRuta tipo="error" mensaje={error.message} onReintentar={reset} />
   ),
 });
 const arbolRutas = rutaRaiz.addChildren([

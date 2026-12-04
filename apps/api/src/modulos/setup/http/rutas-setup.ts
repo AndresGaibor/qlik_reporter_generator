@@ -81,7 +81,12 @@ export function crearRutasSetup(
       }
       return responderError(
         c,
-        "No se pudo completar la configuración inicial",
+        err instanceof Error && err.message.trim()
+          ? `No se pudo completar la configuración inicial: ${err.message}`.slice(
+              0,
+              1_000,
+            )
+          : `No se pudo completar la configuración inicial (${typeof err})`,
         500,
         { codigo: "SETUP_ERROR" },
       );

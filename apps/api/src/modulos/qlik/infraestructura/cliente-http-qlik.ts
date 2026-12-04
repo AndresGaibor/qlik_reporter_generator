@@ -199,6 +199,15 @@ export class ClienteHttpQlik implements ServicioQlik {
     return { runId: ejecucion.id };
   }
 
+  async detenerAutomatizacion(id: string, runId: string): Promise<void> {
+    await this.solicitarJson<void>({
+      metodo: "POST",
+      ruta: `/api/workflows/automations/${encodeURIComponent(
+        id,
+      )}/runs/${encodeURIComponent(runId)}/actions/stop`,
+    });
+  }
+
   async copiarAutomatizacion(
     id: string,
     nombre: string,

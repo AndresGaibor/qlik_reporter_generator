@@ -129,7 +129,7 @@ export class ServicioBigQueryAdminPostgres {
       const mensaje =
         error instanceof Error
           ? error.message
-          : "No se pudo conectar con BigQuery";
+          : `BigQuery no devolvió detalle (${JSON.stringify(error)?.slice(0, 500) ?? typeof error})`;
       await this.db
         .update(conexionesDestino)
         .set({

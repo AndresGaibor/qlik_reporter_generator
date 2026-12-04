@@ -9,7 +9,9 @@ import type { PuertoContextoEjecucion } from "./puerto-contexto-ejecucion.js";
 import type { PuertoMotorEjecuciones } from "./puerto-motor-ejecucion.js";
 import type { ConfiguracionMotorEjecucion } from "./tipos.js";
 import {
+  calcularProximaReconciliacion,
   calcularProximoIntento,
+  calcularReintento,
   clasificarEstadoQlik,
   esEjecucionTerminal,
 } from "./transiciones.js";
@@ -56,6 +58,10 @@ export class ReconciliarEjecucionReporte {
         new Date(
           this.ahora().getTime() + this.configuracion.intervaloBloqueadoMs,
         ),
+        {
+          intentos: (ejecucion.intentosReconciliacion ?? 0) + 1,
+          motivoBloqueo: "RUN_NO_CORRELACIONABLE",
+        },
       );
       return null;
     }
@@ -75,15 +81,11 @@ export class ReconciliarEjecucionReporte {
       });
     } catch (error) {
       if (esNoEncontradoQlik(error)) {
-        await this.marcarReconciliacion(
-          ejecucion.id,
-          "reintentando",
+        return this.registrarErrorReconciliacion(
+          ejecucion,
           "El run remoto no está disponible en Qlik; no se asume finalizado",
-          new Date(
-            this.ahora().getTime() + this.configuracion.intervaloDesconocidoMs,
-          ),
+          error,
         );
-        return this.configuracion.intervaloDesconocidoMs;
       }
       throw error;
     }
@@ -114,13 +116,10 @@ export class ReconciliarEjecucionReporte {
             principal.errorReason === "cancelled";
         }
       } catch (error) {
-        await this.marcarReconciliacion(
-          ejecucion.id,
-          "reintentando",
+        await this.registrarErrorReconciliacion(
+          ejecucion,
           mensajeSeguro(error),
-          new Date(
-            this.ahora().getTime() + this.configuracion.intervaloActivoMs,
-          ),
+          error,
         );
         throw error;
       }
@@ -196,11 +195,28 @@ export class ReconciliarEjecucionReporte {
         );
         return null;
       }
+      const intentos = (ejecucion.intentosReconciliacion ?? 0) + 1;
+      if (intentos >= this.configuracion.maxIntentosReconciliacion) {
+        await this.marcarReconciliacion(
+          ejecucion.id,
+          "requiere_revision",
+          "Qlik finalizó pero BigQuery no confirmó evidencia de finalización",
+          new Date(
+            this.ahora().getTime() + this.configuracion.intervaloBloqueadoMs,
+          ),
+          {
+            intentos,
+            motivoBloqueo: "EVIDENCIA_BIGQUERY_AUSENTE",
+          },
+        );
+        return null;
+      }
       await this.marcarReconciliacion(
         ejecucion.id,
         "actualizado",
         "Qlik finalizó; se espera evidencia de BigQuery",
         new Date(this.ahora().getTime() + this.configuracion.intervaloActivoMs),
+        { intentos },
       );
       return this.configuracion.intervaloActivoMs;
     }
@@ -210,6 +226,12 @@ export class ReconciliarEjecucionReporte {
       "actualizado",
       null,
       calcularProximoIntento(ejecucion, this.configuracion),
+      {
+        intentos: 0,
+        errores: 0,
+        evidencia: true,
+        exitosa: true,
+      },
     );
     return this.configuracion.intervaloActivoMs;
   }
@@ -278,6 +300,10 @@ export class ReconciliarEjecucionReporte {
         estadoReconciliacion: "actualizado",
         proximaReconciliacionEn: null,
         ultimaReconciliacionEn: this.ahora(),
+        ultimaReconciliacionExitosaEn: this.ahora(),
+        ultimaEvidenciaRemotaEn: this.ahora(),
+        erroresReconciliacionConsecutivos: 0,
+        motivoBloqueo: null,
         ...(mensajeError
           ? {
               etapaError,
@@ -297,9 +323,20 @@ export class ReconciliarEjecucionReporte {
 
   private async marcarReconciliacion(
     ejecucionId: string,
-    estado: "actualizado" | "reintentando" | "requiere_revision",
+    estado:
+      | "actualizado"
+      | "reintentando"
+      | "requiere_revision"
+      | "bloqueado_credenciales",
     error: string | null,
-    proxima: Date,
+    proxima: Date | null,
+    opciones: {
+      intentos?: number;
+      errores?: number;
+      evidencia?: boolean;
+      exitosa?: boolean;
+      motivoBloqueo?: string | null;
+    } = {},
   ) {
     await this.motor.actualizarEjecucionCondicional(
       ejecucionId,
@@ -309,32 +346,107 @@ export class ReconciliarEjecucionReporte {
         reconciliacionError: error,
         ultimaReconciliacionEn: this.ahora(),
         proximaReconciliacionEn: proxima,
+        ...(opciones.intentos !== undefined
+          ? { intentosReconciliacion: opciones.intentos }
+          : {}),
+        ...(opciones.errores !== undefined
+          ? { erroresReconciliacionConsecutivos: opciones.errores }
+          : {}),
+        ...(opciones.evidencia
+          ? { ultimaEvidenciaRemotaEn: this.ahora() }
+          : {}),
+        ...(opciones.exitosa
+          ? { ultimaReconciliacionExitosaEn: this.ahora() }
+          : {}),
+        ...(opciones.motivoBloqueo !== undefined
+          ? { motivoBloqueo: opciones.motivoBloqueo }
+          : {}),
       },
     );
+  }
+
+  private async registrarErrorReconciliacion(
+    ejecucion: {
+      id: string;
+      intentosReconciliacion?: number;
+      erroresReconciliacionConsecutivos?: number;
+    },
+    mensaje: string,
+    error: unknown,
+  ): Promise<number | null> {
+    const errores =
+      (ejecucion.erroresReconciliacionConsecutivos ?? 0) + 1;
+    const intentos = (ejecucion.intentosReconciliacion ?? 0) + 1;
+    const proxima = calcularReintento(
+      error,
+      errores,
+      this.configuracion,
+    );
+    if (errores >= this.configuracion.maxIntentosReconciliacion) {
+      await this.marcarReconciliacion(
+        ejecucion.id,
+        "requiere_revision",
+        mensaje,
+        new Date(
+          this.ahora().getTime() + this.configuracion.intervaloBloqueadoMs,
+        ),
+        {
+          errores,
+          intentos,
+          motivoBloqueo: "ERRORES_RECONCILIACION_CONSECUTIVOS",
+        },
+      );
+      return null;
+    }
+    await this.marcarReconciliacion(
+      ejecucion.id,
+      "reintentando",
+      mensaje,
+      proxima,
+      { errores, intentos },
+    );
+    return Math.max(1_000, proxima.getTime() - this.ahora().getTime());
   }
 
   private async bloquearPorCredenciales(
     ejecucionId: string,
     motivo: string | undefined,
-  ): Promise<number> {
-    await this.motor.actualizarEjecucionCondicional(
-      ejecucionId,
-      { estados: ["preparando", "iniciada", "cancelando"] },
-      {
-        estadoReconciliacion: "bloqueado_credenciales",
-        reconciliacionError:
-          motivo ?? "No hay una credencial Qlik autorizada para reconciliar",
-        ultimaReconciliacionEn: this.ahora(),
-        proximaReconciliacionEn: new Date(
+  ): Promise<number | null> {
+    const ejecucion = await this.motor.obtenerEjecucion(ejecucionId);
+    const errores =
+      (ejecucion?.erroresReconciliacionConsecutivos ?? 0) + 1;
+    if (errores >= this.configuracion.maxIntentosReconciliacion) {
+      await this.marcarReconciliacion(
+        ejecucionId,
+        "requiere_revision",
+        motivo ?? "No hay una credencial Qlik autorizada para reconciliar",
+        new Date(
           this.ahora().getTime() + this.configuracion.intervaloBloqueadoMs,
         ),
-      },
+        {
+          errores,
+          motivoBloqueo: "CREDENCIALES_NO_DISPONIBLES",
+        },
+      );
+      return null;
+    }
+    const proxima = calcularProximaReconciliacion(
+      this.configuracion.intervaloBloqueadoMs,
+      errores,
+    );
+    await this.marcarReconciliacion(
+      ejecucionId,
+      "bloqueado_credenciales",
+      motivo ?? "No hay una credencial Qlik autorizada para reconciliar",
+      proxima,
+      { errores, motivoBloqueo: "CREDENCIALES_NO_DISPONIBLES" },
     );
     this.registrador.advertencia("motor.reconciliacion_bloqueada", {
       ejecucionReporteId: ejecucionId,
       motivo,
+      errores,
     });
-    return this.configuracion.intervaloBloqueadoMs;
+    return Math.max(1_000, proxima.getTime() - this.ahora().getTime());
   }
 }
 

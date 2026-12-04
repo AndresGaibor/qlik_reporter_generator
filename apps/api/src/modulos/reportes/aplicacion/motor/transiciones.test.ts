@@ -9,6 +9,8 @@ import {
 
 const configuracion: ConfiguracionMotorEjecucion = {
   activo: true,
+  modo: "activo",
+  usarDespachoLegacy: false,
   propietario: "test",
   intervaloReservaMs: 2_000,
   leaseMs: 60_000,

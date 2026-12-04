@@ -25,7 +25,10 @@ export function presentarEjecucion(
     case "detenida":
       return { tipo: "detenida" };
     default:
-      return { tipo: "error", mensaje: "Estado desconocido" };
+      return {
+        tipo: "error",
+        mensaje: `El proveedor devolvió un estado no reconocido: ${ejecucion.estado}`,
+      };
   }
 }
 
@@ -55,7 +58,7 @@ export function presentarEstadoEjecucionDescarga(
 ): EstadoDescargaPresentado {
   return (
     ESTADOS_EJECUCION[estado] ?? {
-      etiqueta: "Estado desconocido",
+      etiqueta: `Estado: ${estado}`,
       tono: "neutral",
       activo: false,
     }

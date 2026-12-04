@@ -41,7 +41,6 @@ export function calcularProximoIntento(
   configuracion: ConfiguracionMotorEjecucion,
 ): Date {
   const errores = ejecucion.erroresReconciliacionConsecutivos ?? 0;
-  const factor = Math.min(8, 2 ** Math.min(errores, 3));
   const base =
     ejecucion.estadoReconciliacion === "bloqueado_credenciales" ||
     ejecucion.estadoReconciliacion === "requiere_revision"
@@ -51,7 +50,15 @@ export function calcularProximoIntento(
         : ejecucion.estado === "cancelando"
           ? configuracion.intervaloCancelacionMs
           : configuracion.intervaloActivoMs;
-  return new Date(Date.now() + Math.round(base * factor * jitter()));
+  return calcularProximaReconciliacion(base, errores);
+}
+
+export function calcularProximaReconciliacion(
+  baseMs: number,
+  errores: number,
+): Date {
+  const factor = Math.min(8, 2 ** Math.min(errores, 3));
+  return new Date(Date.now() + Math.round(baseMs * factor * jitter()));
 }
 
 export function calcularBackoff(
