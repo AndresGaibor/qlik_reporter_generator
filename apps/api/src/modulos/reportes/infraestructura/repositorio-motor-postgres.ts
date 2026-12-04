@@ -133,6 +133,7 @@ export class RepositorioMotorPostgres implements PuertoMotorEjecuciones {
         target: [trabajosEjecucion.ejecucionReporteId, trabajosEjecucion.tipo],
         set: {
           estado: "pendiente",
+          intentos: 0,
           disponibleEn: entrada.disponibleEn ?? new Date(),
           leaseHasta: null,
           leasePropietario: null,

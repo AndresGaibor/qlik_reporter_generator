@@ -2,6 +2,7 @@ import type { Registrador } from "../../../../plataforma/observabilidad/registra
 import { parsearUriGcsPermitida } from "../../../descargas/aplicacion/puerto-almacenamiento-descargas.js";
 import type { EjecucionQlik } from "../../../qlik/dominio/modelos-qlik.js";
 import { esNoEncontradoQlik } from "../../../qlik/infraestructura/error-api-qlik.js";
+import { describirErrorEjecucion } from "../errores-ejecucion.js";
 import type { PuertoRepositorioReportes } from "../puertos/puerto-repositorio-reportes.js";
 import { SincronizarJobsBigQueryEjecucion } from "../sincronizar-jobs-bigquery-ejecucion.js";
 import type { PuertoContextoEjecucion } from "./puerto-contexto-ejecucion.js";
@@ -163,12 +164,13 @@ export class ReconciliarEjecucionReporte {
     }
 
     if (estadoQlik === "error") {
+      const detalle = describirErrorEjecucion(remota.error);
       await this.finalizar(
         ejecucion.id,
         "error",
         finalizadoEn,
-        mensajeSeguro(remota.error) ||
-          `Qlik Automate finalizó con estado ${remota.status}`,
+        detalle.mensaje ?? `Qlik Automate finalizó con estado ${remota.status}`,
+        detalle.etapa,
       );
       return null;
     }
@@ -265,6 +267,7 @@ export class ReconciliarEjecucionReporte {
     estado: "completada" | "error" | "detenida",
     finalizadoEn: Date,
     mensajeError?: string,
+    etapaError = "ejecucion",
   ) {
     const actualizado = await this.motor.actualizarEjecucionCondicional(
       ejecucionId,
@@ -277,7 +280,7 @@ export class ReconciliarEjecucionReporte {
         ultimaReconciliacionEn: this.ahora(),
         ...(mensajeError
           ? {
-              etapaError: "ejecucion",
+              etapaError,
               mensajeError: mensajeError.slice(0, 1_000),
             }
           : {}),

@@ -137,10 +137,11 @@ export class MotorEjecuciones {
       if (reservaPerdida) return;
       const mensaje = error instanceof Error ? error.message : String(error);
       const maxIntentosAlcanzado = trabajo.intentos >= trabajo.maxIntentos;
+      const codigo = leerCodigo(error);
       const fallado = await this.dependencias.motor.fallarTrabajo({
         trabajoId: trabajo.id,
         versionReserva: trabajo.versionReserva,
-        codigo: leerCodigo(error),
+        codigo,
         mensaje,
         disponibleEn: calcularBackoff(
           trabajo.intentos,
@@ -158,7 +159,7 @@ export class MotorEjecuciones {
           mensaje,
         });
         if (maxIntentosAlcanzado)
-          await this.marcarAgotamiento(trabajo, mensaje);
+          await this.marcarAgotamiento(trabajo, mensaje, codigo);
       }
     } finally {
       clearInterval(renovacion);
@@ -194,12 +195,27 @@ export class MotorEjecuciones {
   private async marcarAgotamiento(
     trabajo: TrabajoEjecucionPersistido,
     mensaje: string,
+    codigo: string,
   ) {
     const ejecucion = await this.dependencias.motor.obtenerEjecucion(
       trabajo.ejecucionReporteId,
     );
     if (!ejecucion || esEjecucionTerminal(ejecucion.estado)) return;
     if (trabajo.tipo === "despacho") {
+      if (codigo === "WORKER_BUSY") {
+        await this.dependencias.motor.actualizarEjecucionCondicional(
+          ejecucion.id,
+          { estados: ["preparando"] },
+          {
+            estadoReconciliacion: "reintentando",
+            reconciliacionError:
+              "El worker personal sigue ocupado; la solicitud permanece en espera",
+            proximaReconciliacionEn: new Date(Date.now() + 30_000),
+            ultimaReconciliacionEn: new Date(),
+          },
+        );
+        return;
+      }
       if (
         ejecucion.estadoDespacho === "enviando" ||
         ejecucion.estadoDespacho === "resultado_desconocido"
