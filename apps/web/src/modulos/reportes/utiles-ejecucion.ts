@@ -78,6 +78,10 @@ const ETAPAS_ERROR: Record<string, string> = {
   qlik: "Comunicación con Qlik Cloud",
   automatizacion: "Automatización de Qlik",
   talend: "Exportación de archivos",
+  "talend-autenticacion": "Autenticación con Talend",
+  despacho: "Inicio de la ejecución",
+  auditoria: "Registro de la ejecución",
+  ejecucion: "Procesamiento del proveedor",
   gcs: "Almacenamiento de resultados",
   obtener: "Lectura de la automatización",
   propietario: "Asignación de propietario",
@@ -88,7 +92,7 @@ export function presentarEtapaError(
   etapa: string | null | undefined,
 ): string | null {
   if (!etapa) return null;
-  return ETAPAS_ERROR[etapa] ?? "Procesamiento del reporte";
+  return ETAPAS_ERROR[etapa] ?? etapa;
 }
 
 const RESULTADOS: Record<string, string> = {

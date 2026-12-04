@@ -4,7 +4,10 @@ import type {
   ConfiguracionMotorEjecucion,
   TrabajoEjecucionPersistido,
 } from "./tipos.js";
-import { calcularBackoff, esEjecucionTerminal } from "./transiciones.js";
+import {
+  calcularReintento,
+  esEjecucionTerminal,
+} from "./transiciones.js";
 
 export interface ManejadorTrabajo {
   ejecutar(trabajo: TrabajoEjecucionPersistido): Promise<number | null>;
@@ -143,7 +146,8 @@ export class MotorEjecuciones {
         versionReserva: trabajo.versionReserva,
         codigo,
         mensaje,
-        disponibleEn: calcularBackoff(
+        disponibleEn: calcularReintento(
+          error,
           trabajo.intentos,
           this.dependencias.configuracion,
         ),

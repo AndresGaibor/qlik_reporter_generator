@@ -110,9 +110,9 @@ export class PreflightDataflow {
         validacionBigQuery: {
           exitosa: false,
           mensajeError:
-            error instanceof Error
+            error instanceof Error && error.message.trim()
               ? error.message
-              : "Error desconocido de BigQuery",
+              : `BigQuery no devolvió detalle (${JSON.stringify(error)?.slice(0, 500) ?? typeof error})`,
         },
         resumen: preparacion.resumen,
         riesgosEjecucion: preparacion.riesgosEjecucion,

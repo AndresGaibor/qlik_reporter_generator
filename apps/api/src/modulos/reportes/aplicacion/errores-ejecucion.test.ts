@@ -33,3 +33,18 @@ describe("describirErrorEjecucion", () => {
     expect(detalle.mensaje).toContain("permisos insuficientes");
   });
 });
+
+  it("serializa un error desconocido en vez de devolver un texto genérico", () => {
+    const detalle = describirErrorEjecucion({ codigo: "X-42", detalle: "algo" });
+    expect(detalle.mensaje).toContain("X-42");
+    expect(detalle.mensaje).not.toContain("no especificado");
+  });
+
+  it("oculta credenciales al serializar errores no reconocidos", () => {
+    const detalle = describirErrorEjecucion({
+      access_token: "no-debe-salir",
+      motivo: "fallo",
+    });
+    expect(detalle.mensaje).toContain("fallo");
+    expect(detalle.mensaje).not.toContain("no-debe-salir");
+  });

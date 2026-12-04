@@ -7,7 +7,7 @@ import type { PuertoRepositorioAutomatizacionesPersonales } from "./modulos/repo
 import type { Registrador } from "./plataforma/observabilidad/registrador.js";
 
 process.env.CIFRADO_CLAVE_PRINCIPAL ??= Buffer.alloc(32).toString("base64");
-process.env.FRONTEND_URL ??= "http://localhost:4525";
+process.env.FRONTEND_URL = "http://localhost:4525";
 process.env.MOTOR_EJECUCION_ACTIVO ??= "false";
 
 function crearRegistradorPrueba(): Registrador {

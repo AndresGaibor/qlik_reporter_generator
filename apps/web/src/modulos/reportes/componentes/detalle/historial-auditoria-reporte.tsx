@@ -12,6 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { presentarEstadoEjecucionReporte } from "../../utiles-ejecucion";
 import { calcularDuracion } from "../../utiles-presentacion-reporte";
+import { EnlaceAutomatizacionQlik } from "../enlace-automatizacion-qlik";
 
 function formatearTamanoBytes(valor: string | null | undefined): string {
   if (!valor) return "—";
@@ -38,12 +39,14 @@ export function HistorialAuditoriaReporte({
   id,
   ejecucionesDescargables,
   resumenesDescarga,
+  hostQlik,
 }: {
   ejecuciones: DetalleEjecucionReporte[];
   hashConfiguracionActual?: string;
   id?: string;
   ejecucionesDescargables?: ReadonlySet<string>;
   resumenesDescarga?: ReadonlyMap<string, ResumenDescargaEjecucion>;
+  hostQlik?: string;
   /** Compatibilidad con consumidores antiguos; la evidencia ahora siempre está disponible. */
   mostrarDetallesTecnicos?: boolean;
 }) {
@@ -144,6 +147,12 @@ export function HistorialAuditoriaReporte({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {hostQlik && ejecucion.automatizacionIdQlik && (
+                    <EnlaceAutomatizacionQlik
+                      host={hostQlik}
+                      automatizacionId={ejecucion.automatizacionIdQlik}
+                    />
+                  )}
                   {id &&
                     ["preparando", "iniciada", "cancelando"].includes(
                       ejecucion.estado,

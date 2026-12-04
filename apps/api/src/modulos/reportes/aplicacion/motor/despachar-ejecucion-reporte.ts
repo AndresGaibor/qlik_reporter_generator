@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { ErrorAplicacion } from "../../../../nucleo/errores/error-aplicacion.js";
 import { generarUuid } from "../../../../nucleo/valores/generar-uuid.js";
 import type { Registrador } from "../../../../plataforma/observabilidad/registrador.js";
+import { describirErrorEjecucion } from "../errores-ejecucion.js";
 import { inyectarContextoTalend } from "../servicio-contexto-talend.js";
 import { SNIPPET_ESPERA_TALEND } from "../sincronizar-ejecuciones-reporte.js";
 import type { PuertoContextoEjecucion } from "./puerto-contexto-ejecucion.js";
@@ -222,12 +223,17 @@ function mensajeSeguro(error: unknown): string {
   if (typeof error === "object" && error !== null) {
     if (
       "mensajeParaUsuario" in error &&
-      typeof error.mensajeParaUsuario === "string"
+      typeof error.mensajeParaUsuario === "string" &&
+      error.mensajeParaUsuario.trim()
     )
       return error.mensajeParaUsuario.slice(0, 1_000);
-    if (error instanceof Error) return error.message.slice(0, 1_000);
+    if (error instanceof Error && error.message.trim())
+      return error.message.slice(0, 1_000);
   }
-  return "El proveedor no confirmó el resultado del despacho";
+  if (typeof error === "string" && error.trim()) return error.slice(0, 1_000);
+  return `El proveedor no confirmó el resultado del despacho: ${
+    describirErrorEjecucion(error).mensaje ?? typeof error
+  }`;
 }
 
 function hashWorkspace(workspace: Record<string, unknown>) {

@@ -200,7 +200,9 @@ export class EjecutarReporte {
     } catch (error) {
       if (auditoriaCreada) {
         const mensaje =
-          error instanceof Error ? error.message : "Error desconocido";
+          error instanceof Error && error.message.trim()
+            ? error.message
+            : `Error del proveedor sin detalle (${JSON.stringify(error)?.slice(0, 500) ?? typeof error})`;
         await this.repositorio
           .marcarEjecucionError(
             ejecucionReporteId,

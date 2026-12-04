@@ -248,7 +248,7 @@ test("muestra el error, su etapa y los detalles técnicos solo al administrador"
   });
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("No se pudo completar la ejecución"),
+    expect(montado.textContent).toContain("Error de Talend"),
   );
   expect(montado.textContent).toContain("Exportación de archivos");
   expect(montado.textContent).toContain("ya existe una solicitud");
@@ -267,7 +267,7 @@ test("oculta los detalles técnicos de una ejecución con error al usuario", asy
   });
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("No se pudo completar la ejecución"),
+    expect(montado.textContent).toContain("Error de Talend"),
   );
   expect(montado.textContent).toContain("ya existe una solicitud");
   expect(montado.textContent).not.toContain("Ver detalles técnicos");

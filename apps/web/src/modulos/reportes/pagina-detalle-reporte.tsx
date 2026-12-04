@@ -511,6 +511,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               ejecuciones={ejecucionesActuales}
               hashConfiguracionActual={preflight.data?.hashDataflowSha256}
               id={id}
+              hostQlik={tenantActivo?.host}
               ejecucionesDescargables={idsDescargables}
               resumenesDescarga={resumenesDescarga}
             />

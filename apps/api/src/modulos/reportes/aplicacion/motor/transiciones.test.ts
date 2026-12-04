@@ -18,6 +18,7 @@ const configuracion: ConfiguracionMotorEjecucion = {
   intervaloCancelacionMs: 8_000,
   intervaloBloqueadoMs: 300_000,
   maxIntentos: 5,
+  maxIntentosReconciliacion: 20,
   backoffBaseMs: 2_000,
   backoffMaximoMs: 120_000,
   apagadoMaximoMs: 15_000,

@@ -1,5 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+import { EnlaceAutomatizacionQlik } from "@/modulos/reportes/componentes/enlace-automatizacion-qlik";
 import {
   formatearFechaHora,
   presentarEstadoEjecucionReporte,
@@ -12,14 +13,17 @@ import { CircleX, RefreshCw } from "lucide-react";
 export function PanelErrorEjecucion({
   ejecucion,
   esAdmin,
+  hostQlik,
   onReintentar,
 }: {
   ejecucion: DetalleEjecucionReporte;
   esAdmin: boolean;
+  hostQlik?: string;
   onReintentar?: () => void;
 }) {
   const etapa = presentarEtapaError(ejecucion.etapaError);
   const mensaje = mensajeAmigable(ejecucion);
+  const titulo = tituloError(ejecucion.etapaError);
   const estado = presentarEstadoEjecucionReporte(ejecucion.estado);
 
   return (
@@ -37,9 +41,7 @@ export function PanelErrorEjecucion({
               <span className="text-[13px] text-ink-500">Etapa: {etapa}</span>
             )}
           </div>
-          <h2 className="mt-3 text-xl font-semibold text-ink-900">
-            No se pudo completar la ejecución
-          </h2>
+          <h2 className="mt-3 text-xl font-semibold text-ink-900">{titulo}</h2>
           <p className="mt-1 text-sm text-ink-700">{mensaje}</p>
           <p className="mt-2 text-[13px] text-ink-500">
             Finalizada el {formatearFechaHora(ejecucion.finalizadoEn)}.
@@ -79,6 +81,12 @@ export function PanelErrorEjecucion({
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
+        {hostQlik && ejecucion.automatizacionIdQlik && (
+          <EnlaceAutomatizacionQlik
+            host={hostQlik}
+            automatizacionId={ejecucion.automatizacionIdQlik}
+          />
+        )}
         <Tooltip contenido="Abre el reporte para revisar su configuración.">
           <Button variant="outline" asChild>
             <Link to="/reportes/$id" params={{ id: ejecucion.flujoIdQlik }}>
@@ -99,6 +107,25 @@ export function PanelErrorEjecucion({
   );
 }
 
+function tituloError(etapa: string | null | undefined): string {
+  switch (etapa) {
+    case "talend-autenticacion":
+      return "Talend rechazó la autenticación";
+    case "talend":
+      return "Error de Talend";
+    case "bigquery":
+      return "Error de BigQuery";
+    case "despacho":
+      return "No se confirmó el inicio";
+    case "auditoria":
+      return "Error al registrar la ejecución";
+    case "ejecucion":
+      return "Error del proveedor de ejecución";
+    default:
+      return etapa ? `Error en ${etapa}` : "La ejecución terminó con error";
+  }
+}
+
 function mensajeAmigable(ejecucion: DetalleEjecucionReporte): string {
   const mensaje = ejecucion.mensajeError?.toLowerCase() ?? "";
   if (
@@ -110,7 +137,7 @@ function mensajeAmigable(ejecucion: DetalleEjecucionReporte): string {
   }
   return (
     ejecucion.mensajeError ??
-    "El backend no reportó un mensaje para esta ejecución."
+    `El proveedor no devolvió detalle textual. Referencia: ${ejecucion.id}.`
   );
 }
 

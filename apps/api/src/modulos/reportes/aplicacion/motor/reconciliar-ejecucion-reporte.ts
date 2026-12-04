@@ -348,7 +348,10 @@ function fechaTerminal(stopTime?: string, updatedAt?: string): Date {
 }
 
 function mensajeSeguro(error: unknown): string {
-  if (error instanceof Error) return error.message.slice(0, 1_000);
-  if (typeof error === "string") return error.slice(0, 1_000);
-  return "Error no especificado por el proveedor";
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.slice(0, 1_000);
+  }
+  if (typeof error === "string" && error.trim()) return error.slice(0, 1_000);
+  const detalle = describirErrorEjecucion(error).mensaje;
+  return detalle ?? `Error del proveedor sin detalle (${typeof error})`;
 }

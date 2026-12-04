@@ -311,6 +311,19 @@ export const ejecucionesReportes = pgTable(
     proximaReconciliacionEn: timestamp("proxima_reconciliacion_en"),
     ultimaReconciliacionEn: timestamp("ultima_reconciliacion_en"),
     reconciliacionError: text("reconciliacion_error"),
+    intentosReconciliacion: integer("intentos_reconciliacion")
+      .notNull()
+      .default(0),
+    erroresReconciliacionConsecutivos: integer(
+      "errores_reconciliacion_consecutivos",
+    )
+      .notNull()
+      .default(0),
+    ultimaReconciliacionExitosaEn: timestamp(
+      "ultima_reconciliacion_exitosa_en",
+    ),
+    ultimaEvidenciaRemotaEn: timestamp("ultima_evidencia_remota_en"),
+    motivoBloqueo: text("motivo_bloqueo"),
     referenciaDiagnostico: text("referencia_diagnostico"),
     versionRegistro: integer("version_registro").notNull().default(1),
     workerReservadoEn: timestamp("worker_reservado_en"),

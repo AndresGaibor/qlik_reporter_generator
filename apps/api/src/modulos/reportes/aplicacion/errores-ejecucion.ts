@@ -51,15 +51,63 @@ export function describirErrorEjecucion(error: unknown): DetalleErrorEjecucion {
       if (mensaje) {
         return {
           etapa: esTalend ? "talend" : "ejecucion-qlik",
-          mensaje,
+          mensaje:
+            nombreEndpoint || datasource
+              ? `${nombreEndpoint ?? datasource}: ${mensaje}`
+              : mensaje,
         };
       }
     }
+    if (Number.isFinite(status) && status > 0) {
+      return {
+        etapa: esTalend ? "talend" : "ejecucion-qlik",
+        mensaje: `${nombreEndpoint ?? datasource ?? "El proveedor"} respondió HTTP ${status} sin detalle textual`,
+      };
+    }
   }
+  const serializado = serializarError(error);
   return {
     etapa: contieneTalend ? "talend" : "ejecucion-qlik",
-    mensaje: null,
+    mensaje: serializado ?? null,
   };
+}
+
+function serializarError(error: unknown): string | null {
+  if (typeof error === "string" && error.trim())
+    return error.trim().slice(0, 1_000);
+  if (
+    !error ||
+    (typeof error === "object" && Object.keys(error).length === 0)
+  ) {
+    return null;
+  }
+  try {
+    const json = JSON.stringify(sanitizar(error));
+    return json && json !== "{}" ? json.slice(0, 1_000) : null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizar(valor: unknown, profundidad = 0): unknown {
+  if (profundidad > 6) return "[truncado]";
+  if (Array.isArray(valor)) {
+    return valor.slice(0, 20).map((item) => sanitizar(item, profundidad + 1));
+  }
+  if (valor && typeof valor === "object") {
+    const salida: Record<string, unknown> = {};
+    for (const [clave, contenido] of Object.entries(
+      valor as Record<string, unknown>,
+    )) {
+      if (/token|secret|password|authorization|credential/i.test(clave)) {
+        salida[clave] = "[oculto]";
+      } else {
+        salida[clave] = sanitizar(contenido, profundidad + 1);
+      }
+    }
+    return salida;
+  }
+  return valor;
 }
 
 export function normalizarErrores(

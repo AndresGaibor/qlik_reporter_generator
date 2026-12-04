@@ -40,16 +40,18 @@ export function calcularProximoIntento(
   ejecucion: EjecucionReportePersistida,
   configuracion: ConfiguracionMotorEjecucion,
 ): Date {
-  const ahora = Date.now();
-  if (ejecucion.estadoReconciliacion === "bloqueado_credenciales")
-    return new Date(ahora + configuracion.intervaloBloqueadoMs);
-  if (ejecucion.estadoReconciliacion === "requiere_revision")
-    return new Date(ahora + configuracion.intervaloBloqueadoMs);
-  if (ejecucion.estadoDespacho === "resultado_desconocido")
-    return new Date(ahora + configuracion.intervaloDesconocidoMs);
-  if (ejecucion.estado === "cancelando")
-    return new Date(ahora + configuracion.intervaloCancelacionMs);
-  return new Date(ahora + configuracion.intervaloActivoMs);
+  const errores = ejecucion.erroresReconciliacionConsecutivos ?? 0;
+  const factor = Math.min(8, 2 ** Math.min(errores, 3));
+  const base =
+    ejecucion.estadoReconciliacion === "bloqueado_credenciales" ||
+    ejecucion.estadoReconciliacion === "requiere_revision"
+      ? configuracion.intervaloBloqueadoMs
+      : ejecucion.estadoDespacho === "resultado_desconocido"
+        ? configuracion.intervaloDesconocidoMs
+        : ejecucion.estado === "cancelando"
+          ? configuracion.intervaloCancelacionMs
+          : configuracion.intervaloActivoMs;
+  return new Date(Date.now() + Math.round(base * factor * jitter()));
 }
 
 export function calcularBackoff(
@@ -60,9 +62,31 @@ export function calcularBackoff(
     configuracion.backoffMaximoMs,
     configuracion.backoffBaseMs * 2 ** Math.max(0, intentos - 1),
   );
-  return new Date(
-    Date.now() + Math.round(exponencial * (0.85 + Math.random() * 0.3)),
-  );
+  return new Date(Date.now() + Math.round(exponencial * jitter()));
+}
+
+export function calcularReintento(
+  error: unknown,
+  intentos: number,
+  configuracion: ConfiguracionMotorEjecucion,
+): Date {
+  const retryAfterMs = leerRetryAfterMs(error);
+  if (retryAfterMs !== undefined)
+    return new Date(Date.now() + Math.min(retryAfterMs, 3_600_000));
+  return calcularBackoff(intentos, configuracion);
+}
+
+function jitter(): number {
+  return 0.85 + Math.random() * 0.3;
+}
+
+function leerRetryAfterMs(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  if ("retryAfter" in error && typeof error.retryAfter === "number")
+    return Math.max(0, error.retryAfter * 1_000);
+  if ("retryAfterMs" in error && typeof error.retryAfterMs === "number")
+    return Math.max(0, error.retryAfterMs);
+  return undefined;
 }
 
 function leerEstadoHttp(error: unknown): number | undefined {

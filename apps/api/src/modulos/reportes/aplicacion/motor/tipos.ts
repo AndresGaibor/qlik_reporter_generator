@@ -51,6 +51,7 @@ export interface ConfiguracionMotorEjecucion {
   intervaloCancelacionMs: number;
   intervaloBloqueadoMs: number;
   maxIntentos: number;
+  maxIntentosReconciliacion: number;
   backoffBaseMs: number;
   backoffMaximoMs: number;
   apagadoMaximoMs: number;
@@ -107,6 +108,12 @@ export function cargarConfiguracionMotor(
       3_600_000,
     ),
     maxIntentos: entero("MOTOR_MAX_INTENTOS", 5, 1, 20),
+    maxIntentosReconciliacion: entero(
+      "MOTOR_MAX_INTENTOS_RECONCILIACION",
+      20,
+      3,
+      200,
+    ),
     backoffBaseMs: entero("MOTOR_BACKOFF_BASE_MS", 2_000, 500, 60_000),
     backoffMaximoMs: entero(
       "MOTOR_BACKOFF_MAXIMO_MS",

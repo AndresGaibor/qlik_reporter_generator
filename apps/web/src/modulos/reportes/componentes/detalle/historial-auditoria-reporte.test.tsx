@@ -52,6 +52,7 @@ function montar(
   id?: string,
   ejecucionesDescargables?: ReadonlySet<string>,
   resumenesDescarga?: ReadonlyMap<string, ResumenDescargaEjecucion>,
+  hostQlik?: string,
 ) {
   container = document.createElement("div");
   document.body.append(container);
@@ -64,6 +65,7 @@ function montar(
         id={id}
         ejecucionesDescargables={ejecucionesDescargables}
         resumenesDescarga={resumenesDescarga}
+        hostQlik={hostQlik}
       />,
     );
   });
@@ -77,6 +79,25 @@ test("mantiene la evidencia técnica dentro del acordeón sin mostrarla fuera", 
   expect(vista.textContent).toContain("SHA-256 completo");
   expect(vista.querySelector("details")?.open).toBe(false);
   expect(vista.textContent).toContain("Tiempo transcurrido: 1 min 30 s");
+});
+
+test("abre el historial del worker de Qlik Automate de la ejecución", () => {
+  const vista = montar(
+    false,
+    ejecucionBase,
+    undefined,
+    undefined,
+    undefined,
+    "https://tenant.qlikcloud.com/",
+  );
+  const enlace = [...vista.querySelectorAll("a")].find((item) =>
+    item.textContent?.includes("Ver worker en Qlik"),
+  );
+
+  expect(enlace?.getAttribute("href")).toBe(
+    "https://tenant.qlikcloud.com/analytics/automations/editor/auto-1/history",
+  );
+  expect(enlace?.getAttribute("target")).toBe("_blank");
 });
 
 test("Ver archivos abre el reporte y la ejecución seleccionada", () => {

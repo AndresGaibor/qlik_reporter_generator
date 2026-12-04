@@ -47,6 +47,11 @@ export interface CambiosEjecucionMotor {
   proximaReconciliacionEn?: Date | null;
   ultimaReconciliacionEn?: Date | null;
   reconciliacionError?: string | null;
+  intentosReconciliacion?: number;
+  erroresReconciliacionConsecutivos?: number;
+  ultimaReconciliacionExitosaEn?: Date | null;
+  ultimaEvidenciaRemotaEn?: Date | null;
+  motivoBloqueo?: string | null;
   referenciaDiagnostico?: string | null;
   contratoWorkerJson?: Record<string, unknown> | null;
   cancelacionDetalleJson?: Record<string, unknown> | null;

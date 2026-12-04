@@ -226,6 +226,7 @@ export function PaginaEjecucionReporte({
         <PanelErrorEjecucion
           ejecucion={ejecucionValida}
           esAdmin={esAdmin}
+          hostQlik={tenant?.host}
           onReintentar={
             reporte.data ? () => setConfirmarEjecucion(true) : undefined
           }
