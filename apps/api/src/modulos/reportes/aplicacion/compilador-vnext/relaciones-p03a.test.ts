@@ -95,7 +95,7 @@ describe("P03a: fronteras relacionales", () => {
       metadata,
     );
     const output = plan.relations.find((r) => r.id === plan.outputRelationId);
-    expect(output?.sourceRefs?.sort()).toEqual(["p.d.a", "p.d.b"]);
+    expect([...(output?.sourceRefs ?? [])].sort()).toEqual(["p.d.a", "p.d.b"]);
     const result = compile(keep);
     expect(result.sql).toContain("WHERE EXISTS");
     expect(result.diagnostics).toEqual([]);
