@@ -45,11 +45,13 @@ export function enriquecerPlanConMetadataBigQuery(
     const dependencies =
       relation.op === "join"
         ? [relation.left, relation.right]
-        : relation.op === "union_all"
-          ? relation.inputs
-          : "input" in relation
-            ? [relation.input]
-            : [];
+        : relation.op === "semi_filter"
+          ? [relation.input, relation.against]
+          : relation.op === "union_all"
+            ? relation.inputs
+            : "input" in relation
+              ? [relation.input]
+              : [];
     for (const id of dependencies) {
       const dependency = original.get(id);
       if (dependency) visit(dependency);
@@ -61,9 +63,8 @@ export function enriquecerPlanConMetadataBigQuery(
   };
   const relations = plan.relations.map(visit);
   for (const relation of relations) {
-    if (relation.op === "join") {
-      const joinDiags = validarTiposJoinKeys(relation, byId);
-      diagnostics.push(...joinDiags);
+    if (relation.op === "join" || relation.op === "semi_filter") {
+      diagnostics.push(...validarTiposJoinKeys(relation, byId));
     }
     if (
       (relation.op === "project" || relation.op === "aggregate") &&
@@ -132,7 +133,15 @@ function enriquecerRelacion(
       ? { fields: [...input.fields], schemaKnown: input.schemaKnown }
       : {}),
     fieldMetadata: input.fieldMetadata,
-    sourceRefs: input.sourceRefs,
+    sourceRefs:
+      relation.op === "semi_filter"
+        ? [
+            ...new Set([
+              ...(input.sourceRefs ?? []),
+              ...(byId.get(relation.against)?.sourceRefs ?? []),
+            ]),
+          ]
+        : input.sourceRefs,
   };
 }
 
@@ -227,11 +236,16 @@ function enriquecerJoin(
 }
 
 function validarTiposJoinKeys(
-  relation: Extract<RelacionVNext, { op: "join" }>,
+  relation: Extract<RelacionVNext, { op: "join" | "semi_filter" }>,
   byId: ReadonlyMap<string, RelacionVNext>,
 ): DiagnosticoVNext[] {
-  const left = byId.get(relation.left);
-  const right = byId.get(relation.right);
+  const operation = relation.op === "join" ? "JOIN" : "KEEP";
+  const left = byId.get(
+    relation.op === "join" ? relation.left : relation.input,
+  );
+  const right = byId.get(
+    relation.op === "join" ? relation.right : relation.against,
+  );
   if (!left || !right) return [];
   const diagnostics: DiagnosticoVNext[] = [];
   for (const key of relation.keys) {
@@ -243,6 +257,8 @@ function validarTiposJoinKeys(
     if (
       leftMeta.mode !== "REPEATED" &&
       rightMeta.mode !== "REPEATED" &&
+      !["JSON", "GEOGRAPHY", "RECORD", "STRUCT"].includes(leftType) &&
+      !["JSON", "GEOGRAPHY", "RECORD", "STRUCT"].includes(rightType) &&
       (leftType === rightType ||
         (NUMERIC_TYPES.has(leftType) && NUMERIC_TYPES.has(rightType)))
     )
@@ -256,9 +272,9 @@ function validarTiposJoinKeys(
       ? ` (${rightMeta.sourceTable})`
       : "";
     diagnostics.push({
-      code: "JOIN_KEY_TYPE_MISMATCH",
+      code: `${operation}_KEY_TYPE_MISMATCH`,
       category: "TYPE_SEMANTICS",
-      message: `JOIN key "${key}" tiene tipos incompatibles: izquierda ${leftScalar}${leftSource} vs derecha ${rightScalar}${rightSource}`,
+      message: `${operation} key "${key}" tiene tipos incompatibles: izquierda ${leftScalar}${leftSource} vs derecha ${rightScalar}${rightSource}`,
       span: relation.span,
     });
   }

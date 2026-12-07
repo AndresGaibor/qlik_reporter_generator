@@ -7,8 +7,9 @@ import type {
   LookupMapSubstringVNext,
   RelacionVNext,
 } from "../ir.js";
+import { referenciasExpresion } from "../optimizador/expresiones.js";
 import type { CampoLoadVNext } from "../parser-carga.js";
-import { entornoFuente } from "./entornos.js";
+import { entornoFuente, metadataDeEntrada } from "./entornos.js";
 import { emitFields } from "./relacional.js";
 import { fail, qlik, quote, wrap } from "./utilidades.js";
 
@@ -64,10 +65,12 @@ export function emitirFuenteParaProyeccion(
   byId: Map<string, RelacionVNext>,
   emit: (id: string, includeInternal?: boolean) => string,
   environment: EntornoExpresionQlik,
+  hasOuterCondition = false,
 ): string {
   const source = byId.get(sourceId);
   if (
     source?.op === "join" &&
+    !hasOuterCondition &&
     (!relation.mappingLookups || relation.mappingLookups.length === 0) &&
     (!relation.mapSubstringLookups || relation.mapSubstringLookups.length === 0)
   ) {
@@ -133,7 +136,7 @@ export function emitirFuenteParaProyeccion(
 interface FuenteJoinDirecta {
   from: string;
   fields: Map<string, string>;
-  conditions: string[];
+  conditions: { expression: string; input: RelacionVNext }[];
 }
 
 function emitirJoinDirectoSeguro(
@@ -146,17 +149,16 @@ function emitirJoinDirectoSeguro(
   const right = resolverFuenteJoinDirecta(join.right, byId);
   if (!left || !right) return undefined;
 
-  const leftPhysical = new Set(left.fields.values());
-  const rightPhysical = new Set(right.fields.values());
-  const collisions = [...leftPhysical].filter((field) =>
-    rightPhysical.has(field),
+  // The enclosing SELECT/GROUP BY emits unqualified logical identifiers.
+  // Shared physical names (even case variants) would be ambiguous.
+  const rightPhysical = new Set(
+    [...right.fields.values()].map((field) => field.toLowerCase()),
   );
-  const sharedKeyPhysical = new Set(
-    join.keys
-      .filter((key) => left.fields.get(key) === right.fields.get(key))
-      .map((key) => left.fields.get(key) as string),
-  );
-  if (collisions.some((field) => !sharedKeyPhysical.has(field)))
+  if (
+    [...left.fields.values()].some((field) =>
+      rightPhysical.has(field.toLowerCase()),
+    )
+  )
     return undefined;
 
   for (const [alias, physical] of right.fields) {
@@ -184,6 +186,7 @@ function emitirJoinDirectoSeguro(
       emitirCondicionFuenteDirecta(condition, right.fields, "r", environment),
     ),
   ];
+  if (conditions.some((condition) => condition === undefined)) return undefined;
   const where =
     conditions.length > 0 ? `\nWHERE ${conditions.join(" AND ")}` : "";
   return `${left.from} AS l\nINNER JOIN ${right.from} AS r\n  ON ${on.join(" AND ")}${where}`;
@@ -206,10 +209,14 @@ function resolverFuenteJoinDirecta(
   }
   if (relation.op === "filter") {
     const source = resolverFuenteJoinDirecta(relation.input, byId);
-    if (!source || relation.orderBy?.length) return undefined;
+    const input = byId.get(relation.input);
+    if (!source || !input || relation.orderBy?.length) return undefined;
     return {
       ...source,
-      conditions: [...source.conditions, relation.condition],
+      conditions: [
+        ...source.conditions,
+        { expression: relation.condition, input },
+      ],
     };
   }
   if (relation.op !== "project") return undefined;
@@ -255,18 +262,25 @@ function resolverFuenteJoinDirecta(
 }
 
 function emitirCondicionFuenteDirecta(
-  condition: string,
+  condition: FuenteJoinDirecta["conditions"][number],
   fields: ReadonlyMap<string, string>,
   alias: string,
   environment: EntornoExpresionQlik,
-): string {
-  let sql = qlik(condition, "condition", environment);
-  for (const [logical, physical] of [...fields].sort(
-    (a, b) => b[0].length - a[0].length,
-  )) {
-    sql = sql.replaceAll(quote(logical), `${alias}.${quote(physical)}`);
+): string | undefined {
+  // Do not rewrite already emitted SQL (which may contain literal text that
+  // looks like a quoted identifier). Only qualify AST identifiers directly.
+  try {
+    for (const reference of referenciasExpresion(condition.expression)) {
+      if (fields.get(reference) !== reference) return undefined;
+    }
+  } catch {
+    return undefined;
   }
-  return sql;
+  return qlik(condition.expression, "condition", {
+    ...environment,
+    ...metadataDeEntrada(condition.input, environment),
+    identifierQualifier: alias,
+  });
 }
 
 export function toBinding(lookup: LookupApplyMapVNext): BindingApplyMapQlik {
@@ -294,15 +308,12 @@ export function extraerFromNativoSimple(sql: string): string | undefined {
   if (!match?.[1] || !match[2]) return undefined;
 
   const identifier = String.raw`(?:\`[^\`]+\`|[A-Za-z_][A-Za-z0-9_$]*)(?:\.(?:\`[^\`]+\`|[A-Za-z_][A-Za-z0-9_$]*))*`;
-  const fieldPattern = new RegExp(`^${identifier}$`);
+  const fieldPattern = /^(?:`[^`]+`|[A-Za-z_][A-Za-z0-9_$]*)$/;
   const fields = match[1].split(",").map((field) => field.trim());
   if (fields.length === 0 || fields.some((field) => !fieldPattern.test(field)))
     return undefined;
 
-  const tablePattern = new RegExp(
-    `^${identifier}(?:\\s+(?:AS\\s+)?[A-Za-z_][A-Za-z0-9_$]*)?$`,
-    "i",
-  );
+  const tablePattern = new RegExp(`^${identifier}$`, "i");
   const from = match[2].trim();
   return tablePattern.test(from) ? from : undefined;
 }

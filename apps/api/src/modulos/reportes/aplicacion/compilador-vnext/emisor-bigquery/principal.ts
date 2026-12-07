@@ -232,6 +232,7 @@ export function emitirRelacion(
             byId,
             emit,
             environment,
+            true,
           );
           return `SELECT\n  ${emitFields(
             input.projections,
@@ -269,6 +270,7 @@ export function emitirRelacion(
         byId,
         emit,
         environment,
+        Boolean(absorbed),
       );
       return `SELECT${relation.distinct ? " DISTINCT" : ""}\n  ${emitFields(
         relation.projections,
@@ -312,6 +314,7 @@ export function emitirRelacion(
         byId,
         emit,
         environment,
+        Boolean(absorbed),
       );
       // Qlik GROUP BY is explicit. Inferring keys from the visible SELECT can
       // merge groups after a projection drops a dimension. Preserve every key.

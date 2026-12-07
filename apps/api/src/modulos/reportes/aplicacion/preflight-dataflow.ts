@@ -218,6 +218,7 @@ export async function prepararDataflowActual(
     const diagnosticoBloqueante = compilacion.diagnostics.find(
       (diagnostico) =>
         diagnostico.code === "JOIN_KEY_TYPE_MISMATCH" ||
+        diagnostico.code === "KEEP_KEY_TYPE_MISMATCH" ||
         diagnostico.code === "SCHEMA_KNOWN_FIELD_NOT_FOUND",
     );
     if (diagnosticoBloqueante)
