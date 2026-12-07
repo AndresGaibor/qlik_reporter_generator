@@ -499,6 +499,66 @@ index a9fee96..605f832 100644
            {errorOAuth && (
              <div
                role="alert"
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.test.tsx b/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.test.tsx
+new file mode 100644
+index 0000000..1ad1060
+--- /dev/null
++++ b/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.test.tsx
+@@ -0,0 +1,54 @@
++import { act } from "react";
++import { type Root, createRoot } from "react-dom/client";
++import { afterEach, expect, test } from "vitest";
++import { EstimacionEjecucionReporte } from "./estimacion-ejecucion-reporte";
++
++let root: Root | undefined;
++let container: HTMLDivElement | undefined;
++afterEach(() => {
++  if (root) act(() => root?.unmount());
++  container?.remove();
++  root = undefined;
++  container = undefined;
++});
++
++function montar(actualizando: boolean) {
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  act(() => {
++    root?.render(
++      <EstimacionEjecucionReporte
++        preflight={{
++          flujoIdQlik: "df-1",
++          hashDataflowSha256: "a".repeat(64),
++          compatible: true,
++          operacionesNoSoportadas: [],
++          sqlBigQuery: "SELECT 1",
++          bytesProcesados: 1024,
++          costoEstimadoUsd: 0,
++          validacionBigQuery: { exitosa: true, mensajeError: null },
++          resumen: { fuentes: 1, filtros: 0, joins: 0, camposSalida: 1 },
++        }}
++        validando={false}
++        actualizando={actualizando}
++        onActualizar={() => undefined}
++      />,
++    );
++  });
++  return container;
++}
++
++test("distingue Recalcular de una acción de sincronización", () => {
++  const vista = montar(false);
++  const boton = [...vista.querySelectorAll("button")].find((item) =>
++    item.textContent?.includes("Recalcular"),
++  );
++  expect(boton?.getAttribute("aria-label")).toBe("Recalcular estimación");
++  expect(boton?.textContent).toContain("Recalcular");
++});
++
++test("muestra Calculando durante el recálculo", () => {
++  const vista = montar(true);
++  expect(vista.textContent).toContain("Calculando…");
++});
 diff --git a/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx b/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx
 index 0528221..d18f792 100644
 --- a/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx
@@ -1230,6 +1290,99 @@ index a4ba0e3..8a20bd5 100644
    if (!contenido) return null;
    return (
      <div>
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.test.tsx b/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.test.tsx
+new file mode 100644
+index 0000000..262079e
+--- /dev/null
++++ b/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.test.tsx
+@@ -0,0 +1,87 @@
++import type { ResumenReporteDataflow } from "@qlik/contratos/flujos";
++import { act } from "react";
++import { type Root, createRoot } from "react-dom/client";
++import { afterEach, expect, test } from "vitest";
++import { ResumenAuditableReporte } from "./resumen-auditable-reporte";
++
++const resumen: ResumenReporteDataflow = {
++  flujoId: "df-1",
++  nombre: "Ventas",
++  descripcion: "Ventas diarias por producto.",
++  fuentePrincipal: { nombre: "Ventas", tabla: "ventas", dataset: "comercial" },
++  fuentes: [
++    {
++      nombre: "Ventas",
++      tabla: "ventas",
++      dataset: "comercial",
++      principal: true,
++    },
++    { nombre: "Productos", tabla: "productos", principal: false },
++  ],
++  campos: [
++    { nombreVisible: "Código", alias: "codigo" },
++    { nombreVisible: "Producto", alias: "producto" },
++  ],
++  filtros: [
++    {
++      etiqueta: "Fecha de venta",
++      campo: "fecha",
++      operador: "entre",
++      valorPredeterminado: "2026-01-01 y 2026-01-31",
++      obligatorio: true,
++    },
++  ],
++  rangoTemporal: {
++    campo: "fecha",
++    fechaInicial: "2026-01-01",
++    fechaFinal: "2026-01-31",
++  },
++  estado: "analizado",
++  advertencias: [],
++  analizadoEn: "2026-12-01T00:00:00.000Z",
++};
++
++let root: Root | undefined;
++let container: HTMLDivElement | undefined;
++afterEach(() => {
++  if (root) act(() => root?.unmount());
++  container?.remove();
++  root = undefined;
++  container = undefined;
++});
++
++function montar() {
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  act(() => {
++    root?.render(
++      <ResumenAuditableReporte
++        resumen={resumen}
++        cargando={false}
++        onActualizar={() => undefined}
++      />,
++    );
++  });
++  return container;
++}
++
++test("usa encabezados expandibles neutros con cantidades únicas", () => {
++  const vista = montar();
++  const fuentes = [...vista.querySelectorAll("button")].find((boton) =>
++    boton.textContent?.includes("Fuentes de información"),
++  );
++  const campos = [...vista.querySelectorAll("button")].find((boton) =>
++    boton.textContent?.includes("Campos incluidos"),
++  );
++  expect(fuentes?.getAttribute("aria-expanded")).toBe("false");
++  expect(campos?.getAttribute("aria-expanded")).toBe("false");
++  expect(vista.textContent).not.toContain("Ver fuentes");
++  expect(vista.textContent).not.toContain("Ver campos");
++  expect(vista.textContent?.match(/2 campos/g)).toHaveLength(1);
++
++  act(() => campos?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
++  expect(campos?.getAttribute("aria-expanded")).toBe("true");
++  expect(vista.textContent).toContain("Código");
++  expect(vista.textContent).toContain("Producto");
++});
 diff --git a/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx b/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx
 index 2ab69ce..b94bb9e 100644
 --- a/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx
@@ -1987,6 +2140,39 @@ index c6741fa..70494e2 100644
              />
            )}
          </div>
+diff --git a/apps/web/src/modulos/reportes/utiles-ejecucion.test.ts b/apps/web/src/modulos/reportes/utiles-ejecucion.test.ts
+new file mode 100644
+index 0000000..851b990
+--- /dev/null
++++ b/apps/web/src/modulos/reportes/utiles-ejecucion.test.ts
+@@ -0,0 +1,27 @@
++import { expect, test } from "vitest";
++import { presentarEstadoEjecucionReporte } from "./utiles-ejecucion";
++
++test.each([
++  ["preparando", "Preparando"],
++  ["iniciada", "En ejecución"],
++  ["cancelando", "Cancelando"],
++  ["completada", "Completada"],
++  ["error", "Fallida"],
++  ["detenida", "Detenida"],
++])("traduce el estado %s como %s", (estado, etiqueta) => {
++  expect(presentarEstadoEjecucionReporte(estado).etiqueta).toBe(etiqueta);
++});
++
++test("distingue cancelación solicitada de cancelación consumada", () => {
++  expect(
++    presentarEstadoEjecucionReporte("iniciada", {
++      cancelacionSolicitadaEn: "2026-12-07T10:00:00Z",
++    }).etiqueta,
++  ).toBe("Cancelación solicitada");
++  expect(
++    presentarEstadoEjecucionReporte("detenida", {
++      motivoDetencion: "usuario",
++    }).etiqueta,
++  ).toBe("Cancelada");
++  expect(presentarEstadoEjecucionReporte("detenida").etiqueta).toBe("Detenida");
++});
 diff --git a/apps/web/src/modulos/reportes/utiles-ejecucion.ts b/apps/web/src/modulos/reportes/utiles-ejecucion.ts
 index 6221f58..d2a4355 100644
 --- a/apps/web/src/modulos/reportes/utiles-ejecucion.ts
