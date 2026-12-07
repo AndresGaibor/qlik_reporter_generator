@@ -1,11 +1,15 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
+import { sanitizarDetalleSoporte } from "@/compartido/utiles/sanitizar-detalle";
 
 export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
 
 interface EstadoErrorProps {
   mensaje?: string;
   tipo?: TipoError;
+  titulo?: string;
+  descripcion?: string;
+  referencia?: string;
   onReintentar?: () => void;
 }
 
@@ -75,10 +79,17 @@ function clasificarError(mensaje: string | undefined): TipoError {
 export function EstadoError({
   mensaje,
   tipo: tipoForzado,
+  titulo,
+  descripcion,
+  referencia,
   onReintentar,
 }: EstadoErrorProps) {
   const tipo = tipoForzado ?? clasificarError(mensaje);
   const copia = COPIAS_POR_TIPO[tipo];
+  const detalle = sanitizarDetalleSoporte(mensaje);
+  const referenciaSegura = referencia?.match(/^[A-Za-z0-9._-]{4,64}$/)
+    ? referencia
+    : null;
 
   return (
     <div
@@ -91,27 +102,31 @@ export function EstadoError({
           <Icon name={copia.icono} size="md" />
         </span>
         <h2 className="mt-4 text-lg font-semibold text-ink-900">
-          {copia.titulo}
+          {titulo ?? copia.titulo}
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
-          {copia.descripcion}
+          {descripcion ?? copia.descripcion}
         </p>
-        {mensaje && (
+        {referenciaSegura && (
+          <p className="mt-2 font-mono text-xs text-ink-500">
+            Referencia: {referenciaSegura}
+          </p>
+        )}
+        {detalle && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-xs text-ink-400 hover:text-ink-500">
-              Ver detalles técnicos
+            <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700">
+              Información para soporte
             </summary>
             <p
-              className="mt-1 text-left rounded bg-danger-50 px-3 py-2 text-xs text-danger-700"
+              className="mt-1 text-left rounded bg-danger-50 px-3 py-2 text-xs break-words text-danger-700"
               data-detalle-error
             >
-              {mensaje}
+              {detalle}
             </p>
           </details>
         )}
         {onReintentar && (
-          <Button type="button" className="mt-5 gap-2" onClick={onReintentar}>
-            <Icon name="rows" size="sm" />
+          <Button type="button" className="mt-5" onClick={onReintentar}>
             Reintentar
           </Button>
         )}

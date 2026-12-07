@@ -1,7 +1,14 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
-import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenReporte } from "@qlik/contratos";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 interface Props {
   reportes: ResumenReporte[];
@@ -10,8 +17,9 @@ interface Props {
   onCompartir?: (reporte: ResumenReporte) => void;
   puedeCompartir?: (reporte: ResumenReporte) => boolean;
   hayFiltros: boolean;
-  onCrearReporte?: () => void;
+  soloBusqueda?: boolean;
   onLimpiarFiltros?: () => void;
+  pie?: ReactNode;
 }
 
 export function ListaReportes({
@@ -21,21 +29,19 @@ export function ListaReportes({
   onCompartir,
   puedeCompartir,
   hayFiltros,
-  onCrearReporte,
+  soloBusqueda = false,
   onLimpiarFiltros,
+  pie,
 }: Props) {
   if (reportes.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-line-300 bg-surface p-10 text-center">
-        <p className="font-semibold text-ink-700">
+      <div className="rounded-lg border border-line-200 bg-surface px-6 py-10 text-center">
+        <p className="font-semibold text-ink-900">
           {hayFiltros
-            ? "No hay reportes con esos filtros"
-            : "Aún no hay reportes"}
-        </p>
-        <p className="mt-1 text-sm text-ink-400">
-          {hayFiltros
-            ? "Ajusta la búsqueda o el espacio seleccionado para ver más resultados."
-            : "Crea un reporte para verlo aquí."}
+            ? soloBusqueda
+              ? "No hay reportes que coincidan con la búsqueda"
+              : "No hay reportes para estos filtros"
+            : "No hay reportes"}
         </p>
         {hayFiltros ? (
           <Button
@@ -46,148 +52,394 @@ export function ListaReportes({
           >
             Limpiar filtros
           </Button>
-        ) : onCrearReporte ? (
-          <Button size="sm" className="mt-4" onClick={onCrearReporte}>
-            Crear reporte
-          </Button>
         ) : null}
       </div>
     );
   }
   return (
     <div className="overflow-visible rounded-lg border border-line-200 bg-surface">
-      <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(150px,0.6fr)_minmax(160px,0.7fr)_210px_320px] gap-5 border-b border-line-200 bg-app/50 px-5 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-400 lg:grid">
-        <span>Reporte</span>
-        <span>Espacio</span>
-        <span>Creado por</span>
-        <span title="Ordenado de más reciente a más antiguo">
-          Última actividad <span aria-hidden="true">↓</span>
-        </span>
-        <span className="text-right">Acciones</span>
-      </div>
-      <div className="divide-y divide-line-200">
-        {reportes.map((reporte) => {
-          const ejecutando = idEjecutando === reporte.id;
-          const detalleUrl = `/reportes/${reporte.id}`;
-          const actividad = obtenerActividadReporte(reporte);
-          return (
-            <article
-              key={reporte.id}
-              className="grid gap-4 px-4 py-4 transition-colors hover:bg-hover/60 sm:px-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(150px,0.6fr)_minmax(160px,0.7fr)_210px_320px] lg:items-center lg:gap-5"
+      <table className="block w-full border-collapse text-left lg:table-fixed">
+        <caption className="sr-only">Listado de reportes</caption>
+        <colgroup className="hidden lg:table-column-group">
+          <col className="w-[30%]" />
+          <col className="w-[15%]" />
+          <col className="w-[19%]" />
+          <col className="w-[22%]" />
+          <col className="w-[14%]" />
+        </colgroup>
+        <thead className="hidden border-b border-line-200 lg:table-header-group">
+          <tr>
+            <th
+              scope="col"
+              className="px-4 py-2.5 text-xs font-medium text-ink-500"
             >
-              <div className="min-w-0">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <a
-                    href={detalleUrl}
-                    title={reporte.nombre}
-                    className="min-w-0 truncate font-display text-base font-semibold text-ink-900 hover:text-brand-700"
-                  >
-                    {reporte.nombre}
-                  </a>
-                  {reporte.compartidoConmigo && (
-                    <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-                      Compartido contigo
-                    </span>
-                  )}
-                  {!reporte.compartidoConmigo &&
-                    reporte.compartidoTodaOrganizacion && (
-                      <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-                        Compartido con la organización
+              Reporte
+            </th>
+            <th
+              scope="col"
+              className="px-4 py-2.5 text-xs font-medium text-ink-500"
+            >
+              Espacio
+            </th>
+            <th
+              scope="col"
+              className="px-4 py-2.5 text-xs font-medium text-ink-500"
+            >
+              Creado por
+            </th>
+            <th
+              scope="col"
+              aria-sort="descending"
+              title="Ordenado de más reciente a más antiguo"
+              className="px-4 py-2.5 text-xs font-medium text-ink-500"
+            >
+              Última actividad <span aria-hidden="true">↓</span>
+            </th>
+            <th
+              scope="col"
+              className="px-4 py-2.5 text-right text-xs font-medium text-ink-500"
+            >
+              Acciones
+            </th>
+          </tr>
+        </thead>
+        <tbody className="block lg:table-row-group">
+          {reportes.map((reporte) => {
+            const ejecutando = idEjecutando === reporte.id;
+            const detalleUrl = `/reportes/${reporte.id}`;
+            const actividad = obtenerActividadReporte(reporte);
+            return (
+              <tr
+                key={reporte.id}
+                tabIndex={-1}
+                onClick={(evento) => alHacerClicFila(evento, detalleUrl)}
+                onKeyDown={(evento) => alHacerClicFila(evento, detalleUrl)}
+                className="block cursor-pointer border-b border-line-200 px-4 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover focus-within:bg-hover lg:table-row lg:px-0 lg:py-0"
+              >
+                <td
+                  data-etiqueta="Reporte"
+                  className="flex min-w-0 items-start gap-2 px-0 py-1 text-base before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <NombreReporte nombre={reporte.nombre} href={detalleUrl} />
+                    {reporte.compartidoConmigo && (
+                      <span className="inline-flex items-center gap-1 text-xs text-ink-500">
+                        <Icon name="users" size="sm" className="text-ink-400" />
+                        Compartido contigo
                       </span>
                     )}
-                </div>
-              </div>
-              <p className="truncate text-sm font-medium text-ink-700">
-                {reporte.espacioNombre ?? "Personal"}
-              </p>
-              <p
-                className="truncate text-sm font-medium text-ink-700"
-                title={reporte.creadoPorNombre ?? "No disponible"}
-              >
-                {reporte.creadoPorNombre ?? "No disponible"}
-              </p>
-              <div className="min-w-0">
-                <span className="block whitespace-nowrap text-sm font-medium text-ink-700">
-                  {actividad.fecha
-                    ? formatearFechaReporte(actividad.fecha)
-                    : "Sin actividad"}
-                </span>
-                <span className="mt-0.5 block text-xs text-ink-400">
-                  {actividad.etiqueta}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
-                {(puedeCompartir?.(reporte) ?? true) && (
-                  <Tooltip contenido="Gestiona quién puede ver y ejecutar este reporte.">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onCompartir?.(reporte)}
-                      className="gap-1.5 text-xs"
-                    >
-                      Compartir
-                    </Button>
-                  </Tooltip>
-                )}
-                <Tooltip contenido="Revisa el alcance y el costo antes de ejecutar.">
+                    {!reporte.compartidoConmigo &&
+                      reporte.compartidoTodaOrganizacion && (
+                        <span className="inline-flex items-center gap-1 text-xs text-ink-500">
+                          <Icon
+                            name="users"
+                            size="sm"
+                            className="text-ink-400"
+                          />
+                          Compartido con la organización
+                        </span>
+                      )}
+                  </div>
+                </td>
+                <td
+                  data-etiqueta="Espacio"
+                  className="flex min-w-0 items-start gap-2 px-0 py-1 text-base text-ink-700 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                >
+                  <span className="min-w-0 break-words">
+                    {reporte.espacioNombre ?? "Personal"}
+                  </span>
+                </td>
+                <td
+                  data-etiqueta="Creado por"
+                  className="flex min-w-0 items-start gap-2 px-0 py-1 text-base text-ink-700 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                >
+                  <span className="min-w-0 break-words">
+                    {reporte.creadoPorNombre ?? "No disponible"}
+                  </span>
+                </td>
+                <td
+                  data-etiqueta="Última actividad"
+                  className="flex min-w-0 items-start gap-2 px-0 py-1 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                >
+                  <div className="min-w-0">
+                    <span className="block whitespace-nowrap text-base text-ink-700">
+                      {actividad.fecha
+                        ? formatearFechaReporte(actividad.fecha)
+                        : "Sin actividad"}
+                    </span>
+                    {actividad.etiqueta && (
+                      <span className="block text-xs text-ink-500">
+                        {actividad.etiqueta}
+                      </span>
+                    )}
+                  </div>
+                </td>
+                <td
+                  data-etiqueta="Acciones"
+                  className="flex items-center justify-between gap-2 px-0 py-1 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:text-right lg:before:hidden"
+                >
                   <Button
                     variant="outline"
                     size="sm"
                     data-accion="ejecutar"
                     disabled={ejecutando}
                     onClick={() => onEjecutar(reporte)}
-                    className="gap-1.5 text-xs text-brand-700"
+                    className="gap-1.5 border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50"
                   >
                     <Icon name="play" size="sm" />
                     {ejecutando ? "Iniciando…" : "Ejecutar"}
                   </Button>
-                </Tooltip>
-                <Tooltip contenido="Abre el resumen, la auditoría y la evidencia técnica.">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="gap-1.5 text-xs"
-                  >
-                    <a href={detalleUrl}>
-                      <Icon name="file-text" size="sm" />
-                      Ver detalles
-                    </a>
-                  </Button>
-                </Tooltip>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+                  <MenuAccionesReporte
+                    nombre={reporte.nombre}
+                    detalleUrl={detalleUrl}
+                    mostrarCompartir={puedeCompartir?.(reporte) ?? true}
+                    onCompartir={() => onCompartir?.(reporte)}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {pie}
     </div>
   );
 }
 
+function NombreReporte({ nombre, href }: { nombre: string; href: string }) {
+  const enlaceRef = useRef<HTMLAnchorElement>(null);
+  const [truncado, setTruncado] = useState(false);
+  const [emergenteOculto, setEmergenteOculto] = useState(false);
+
+  useEffect(() => {
+    const enlace = enlaceRef.current;
+    if (!enlace) return;
+    // La etiqueta condiciona el ancho del texto truncado; se remide al cambiar.
+    void nombre;
+    const medir = () =>
+      setTruncado(enlace.scrollWidth > enlace.clientWidth + 1);
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const observador = new ResizeObserver(medir);
+    observador.observe(enlace);
+    return () => observador.disconnect();
+  }, [nombre]);
+
+  return (
+    <div className="group/nombre relative min-w-0">
+      <a
+        ref={enlaceRef}
+        href={href}
+        className="block min-w-0 truncate rounded-sm font-medium text-ink-700 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        onBlur={() => setEmergenteOculto(false)}
+        onKeyDown={(evento) => {
+          if (evento.key === "Escape" && truncado) {
+            evento.preventDefault();
+            setEmergenteOculto(true);
+          }
+        }}
+      >
+        {nombre}
+      </a>
+      {truncado && !emergenteOculto && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover/nombre:block group-focus-within/nombre:block"
+        >
+          {nombre}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function alHacerClicFila(
+  evento: MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>,
+  detalleUrl: string,
+) {
+  if (evento.defaultPrevented) return;
+  if ("key" in evento) {
+    if (evento.key !== "Enter" && evento.key !== " ") return;
+    evento.preventDefault();
+  } else if (
+    evento.button !== 0 ||
+    evento.metaKey ||
+    evento.ctrlKey ||
+    evento.shiftKey ||
+    evento.altKey
+  )
+    return;
+  const objetivo = evento.target as HTMLElement | null;
+  if (
+    objetivo?.closest(
+      "a, button, input, select, textarea, [role='menu'], [role='menuitem']",
+    )
+  )
+    return;
+  if (window.getSelection()?.toString()) return;
+  window.location.assign(detalleUrl);
+}
+
+function MenuAccionesReporte({
+  nombre,
+  detalleUrl,
+  mostrarCompartir,
+  onCompartir,
+}: {
+  nombre: string;
+  detalleUrl: string;
+  mostrarCompartir: boolean;
+  onCompartir: () => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const contenedorRef = useRef<HTMLDivElement>(null);
+  const disparadorRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const etiqueta = `Acciones de ${nombre}`;
+
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (evento: globalThis.MouseEvent) => {
+      if (
+        contenedorRef.current &&
+        !contenedorRef.current.contains(evento.target as Node)
+      )
+        setAbierto(false);
+    };
+    const alEscape = (evento: KeyboardEvent) => {
+      if (evento.key !== "Escape") return;
+      setAbierto(false);
+      disparadorRef.current?.focus();
+    };
+    document.addEventListener("mousedown", fuera);
+    document.addEventListener("keydown", alEscape);
+    return () => {
+      document.removeEventListener("mousedown", fuera);
+      document.removeEventListener("keydown", alEscape);
+    };
+  }, [abierto]);
+
+  const cerrar = () => {
+    setAbierto(false);
+    disparadorRef.current?.focus();
+  };
+
+  const moverFoco = (direccion: 1 | -1) => {
+    const opciones = Array.from(
+      contenedorRef.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]',
+      ) ?? [],
+    );
+    if (opciones.length === 0) return;
+    const actual = opciones.indexOf(document.activeElement as HTMLElement);
+    const siguiente =
+      actual === -1
+        ? direccion === 1
+          ? 0
+          : opciones.length - 1
+        : (actual + direccion + opciones.length) % opciones.length;
+    opciones[siguiente]?.focus();
+  };
+
+  return (
+    <div ref={contenedorRef} className="relative">
+      <Button
+        ref={disparadorRef}
+        variant="ghost"
+        size="icon"
+        className="h-8 w-8 text-ink-500"
+        aria-label={etiqueta}
+        aria-haspopup="menu"
+        aria-expanded={abierto}
+        aria-controls={menuId}
+        onClick={() => setAbierto((valor) => !valor)}
+        onKeyDown={(evento) => {
+          if (evento.key !== "ArrowDown") return;
+          evento.preventDefault();
+          setAbierto(true);
+          requestAnimationFrame(() => moverFoco(1));
+        }}
+      >
+        <Icon name="more" size="sm" />
+      </Button>
+      {abierto && (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label={etiqueta}
+          className="absolute right-0 z-30 mt-1 w-48 rounded-lg border border-line-200 bg-surface p-1 shadow-panel"
+          onKeyDown={(evento) => {
+            if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
+              evento.preventDefault();
+              moverFoco(evento.key === "ArrowDown" ? 1 : -1);
+            }
+          }}
+        >
+          <a
+            role="menuitem"
+            href={detalleUrl}
+            onClick={() => setAbierto(false)}
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <Icon name="file-text" size="sm" className="text-ink-500" />
+            Ver detalles
+          </a>
+          {mostrarCompartir && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                cerrar();
+                onCompartir();
+              }}
+              className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              <Icon name="users" size="sm" className="text-ink-500" />
+              Compartir
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function instanteActividad(valor?: string | null): number {
+  if (!valor) return Number.NEGATIVE_INFINITY;
+  const instante = Date.parse(valor);
+  return Number.isNaN(instante) ? Number.NEGATIVE_INFINITY : instante;
+}
+
 function obtenerActividadReporte(reporte: ResumenReporte) {
-  if (reporte.ultimaEjecucionEn) {
-    return { fecha: reporte.ultimaEjecucionEn, etiqueta: "Ejecutado" };
-  }
-  if (reporte.creadoEn) {
-    return { fecha: reporte.creadoEn, etiqueta: "Creado" };
-  }
-  if (reporte.modificadoEn) {
-    return { fecha: reporte.modificadoEn, etiqueta: "Actualizado" };
-  }
-  return { fecha: null, etiqueta: "Sin ejecuciones" };
+  const candidatos = [
+    { fecha: reporte.ultimaEjecucionEn, etiqueta: "Inicio de ejecución" },
+    { fecha: reporte.modificadoEn, etiqueta: "Modificación" },
+    { fecha: reporte.creadoEn, etiqueta: "Creación" },
+  ]
+    .map((candidato) => ({
+      ...candidato,
+      instante: instanteActividad(candidato.fecha),
+    }))
+    .filter((candidato) => Number.isFinite(candidato.instante))
+    .sort((a, b) => b.instante - a.instante);
+  const masReciente = candidatos[0];
+  return masReciente
+    ? { fecha: masReciente.fecha, etiqueta: masReciente.etiqueta }
+    : { fecha: null, etiqueta: null };
 }
 
 function formatearFechaReporte(valor: string) {
   const fecha = new Date(valor);
   if (Number.isNaN(fecha.getTime())) return valor;
-  return new Intl.DateTimeFormat("es-EC", {
+  const dia = new Intl.DateTimeFormat("es-EC", {
     day: "numeric",
     month: "short",
     year: "numeric",
+  }).format(fecha);
+  const hora = new Intl.DateTimeFormat("es-EC", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  })
-    .format(fecha)
-    .replace(",", " ·");
+  }).format(fecha);
+  return `${dia} · ${hora}`;
 }
