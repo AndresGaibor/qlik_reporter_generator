@@ -22,6 +22,17 @@ export function emitirAgregadoFinanciero(
       `${expression.name} TOTAL depende del ámbito Qlik y no se puede eliminar silenciosamente`,
     );
 
+  if (
+    expression.modifiers?.includes("distinct") &&
+    !["concat", "firstsortedvalue", "only", "maxstring", "minstring"].includes(
+      name,
+    )
+  )
+    callbacks.fail(
+      "AGGREGATION_DISTINCT_REQUIRES_TYPED_LOWERING",
+      `${expression.name} DISTINCT no tiene lowering certificado y no puede ignorarse`,
+    );
+
   if (RANGE_FUNCTIONS.has(name))
     return emitirRange(name, expression, environment, callbacks);
   if (GROUPED_FUNCTIONS.has(name))

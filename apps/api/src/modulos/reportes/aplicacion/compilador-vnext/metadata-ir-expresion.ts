@@ -116,8 +116,21 @@ export function inferirExpresion(
     if (["sum", "min", "max", "avg"].includes(name)) {
       const arg = node.args[0];
       if (!arg) return undefined;
-      // The emitter uses numeric arguments for known physical identifiers;
-      // for other expressions it emits the value directly.
+      // Conditional and dual calls can lower to a different numeric type.
+      // Until their numeric component is inferred, do not claim a type.
+      if (
+        arg.kind === "call" &&
+        [
+          "if",
+          "pick",
+          "coalesce",
+          "month",
+          "date",
+          "timestamp",
+          "dual",
+        ].includes(arg.name.toLowerCase())
+      )
+        return undefined;
       const known =
         arg.kind === "identifier" ? lookup(input, arg.name) : undefined;
       if (arg.kind === "identifier" && dualComponents?.[arg.name])

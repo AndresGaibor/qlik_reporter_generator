@@ -41,10 +41,23 @@ describe("fixtures de funciones Qlik vNext", () => {
     expect(result.sql).toContain("SELECT AVG(value) FROM UNNEST([");
   });
 
-  it("compila el lowering exacto de agregados avanzados y finanzas", async () => {
-    const result = await compile(
-      "qlik-advanced-aggregate-financial-suite.qlik",
+  it("rechaza la variante DISTINCT con peso hasta disponer de lowering seguro", async () => {
+    const script = await Bun.file(
+      corpus("qlik-advanced-aggregate-financial-suite.qlik"),
+    ).text();
+    expect(() => compilarDataflowVNext(script)).toThrowError(
+      /Concat DISTINCT con peso diferente/,
     );
+  });
+
+  it("compila agregados avanzados y finanzas en la variante sin DISTINCT ponderado", async () => {
+    const script = await Bun.file(
+      corpus("qlik-advanced-aggregate-financial-suite.qlik"),
+    ).text();
+    const result = compilarDataflowVNext(
+      script.replace("Concat(DISTINCT valor,", "Concat(valor,"),
+    );
+    expect(result.sql).toContain("STRING_AGG(");
     expect(result.sql).toContain("CORR(");
     expect(result.sql).toContain("STDDEV_SAMP(");
     expect(result.sql).toContain("ROW_NUMBER() OVER (ORDER BY");

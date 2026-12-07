@@ -1,4 +1,8 @@
-import { emitNumericArgument, emitValue } from "./core-valores.js";
+import {
+  emitNumericArgument,
+  emitNumericValue,
+  emitValue,
+} from "./core-valores.js";
 import {
   esRepeated,
   metadataCampoBigQuery,
@@ -48,13 +52,23 @@ export function emitBasicAggregation(
     argument.kind === "identifier"
       ? tipoCampoBigQuery(argument.name, environment)
       : undefined;
+  const numeric = ["sum", "min", "max", "avg"].includes(name);
+  const numericCall =
+    argument.kind === "call" &&
+    ["if", "pick", "coalesce", "month", "date", "timestamp", "dual"].includes(
+      argument.name.toLowerCase(),
+    );
+  const useNumericArgument =
+    knownType ||
+    (argument.kind === "identifier" &&
+      environment.dualComponents?.[argument.name]) ||
+    argument.kind === "string";
   const value =
-    (knownType ||
-      (argument.kind === "identifier" &&
-        environment.dualComponents?.[argument.name])) &&
-    ["sum", "min", "max", "avg"].includes(name)
-      ? emitNumericArgument(argument, environment)
-      : emitValue(argument, environment);
+    numeric && numericCall
+      ? emitNumericValue(argument, environment)
+      : numeric && useNumericArgument
+        ? emitNumericArgument(argument, environment)
+        : emitValue(argument, environment);
   return `${name.toUpperCase()}(${distinct}${value})`;
 }
 

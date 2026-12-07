@@ -84,7 +84,8 @@ describe("lowering exacto de agregaciones avanzadas y financieras", () => {
       compile("FirstValue([valor])", environment),
       compile("LastValue([valor])", environment),
       compile("FirstSortedValue([valor],[peso],2)", environment),
-      compile("Concat(DISTINCT [valor], '-', [peso])", environment),
+      compile("Concat([valor], '-', [peso])", environment),
+      compile("Concat(DISTINCT [valor], '-')", environment),
     ].join("\n");
     expect(sql).toContain("ARRAY_AGG");
     expect(sql).toContain("ROW_NUMBER");

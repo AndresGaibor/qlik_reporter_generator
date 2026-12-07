@@ -52,19 +52,27 @@ export function emitirConcat(
     requiredArgument(expression.args[0], expression, callbacks),
     environment,
   );
-  const delimiter = expression.args[1]
-    ? `CAST(${callbacks.emitValue(expression.args[1], environment)} AS STRING)`
-    : "','";
+  const delimiterArg = expression.args[1];
+  if (delimiterArg && delimiterArg.kind !== "string")
+    callbacks.fail(
+      "AGGREGATION_DELIMITER_REQUIRES_LITERAL",
+      "Concat requiere un separador literal para emitir STRING_AGG sin cambiar la semántica",
+    );
+  const delimiter = delimiterArg
+    ? callbacks.emitValue(delimiterArg, environment)
+    : "''";
   const weight = expression.args[2]
     ? callbacks.emitNumeric(expression.args[2], environment)
     : undefined;
-  const order = weight
-    ? `${weight} ASC`
-    : requiredOrder(expression, environment, callbacks);
-  const distinct = new Set(expression.modifiers ?? []).has("distinct")
-    ? "DISTINCT "
-    : "";
-  return `STRING_AGG(${distinct}${value}, ${delimiter} ORDER BY ${order})`;
+  const distinct = new Set(expression.modifiers ?? []).has("distinct");
+  if (distinct && weight && weight !== value)
+    callbacks.fail(
+      "AGGREGATION_DISTINCT_ORDER_REQUIRES_LOWERING",
+      "Concat DISTINCT con peso diferente requiere deduplicación ordenada explícita; no se puede emitir STRING_AGG directamente",
+    );
+  // Qlik's unweighted script examples concatenate in text order, not load order.
+  const order = `${weight ?? value} ASC`;
+  return `STRING_AGG(${distinct ? "DISTINCT " : ""}${value}, ${delimiter} ORDER BY ${order})`;
 }
 
 export function emitirFirstSortedValue(
@@ -84,12 +92,15 @@ export function emitirFirstSortedValue(
   const rank = expression.args[2]
     ? `CAST(${callbacks.emitNumeric(expression.args[2], environment)} AS INT64)`
     : "1";
+  const distinct = expression.modifiers?.includes("distinct")
+    ? "DISTINCT "
+    : "";
   return `(SELECT CASE WHEN COUNT(*) = 1 THEN ANY_VALUE(value) ELSE NULL END
 FROM (
   SELECT item.value AS value, item.weight,
     ROW_NUMBER() OVER (ORDER BY item.weight ASC) AS row_number,
     COUNT(*) OVER (PARTITION BY item.weight) AS tie_count
-  FROM UNNEST(ARRAY_AGG(STRUCT(${value} AS value, ${weight} AS weight))) AS item
+  FROM UNNEST(ARRAY_AGG(${distinct}STRUCT(${value} AS value, ${weight} AS weight))) AS item
   WHERE item.value IS NOT NULL AND item.weight IS NOT NULL
 )
 WHERE row_number = ${rank} AND tie_count = 1)`;
@@ -138,6 +149,7 @@ export function emitirGroupedMode(
       environment,
       callbacks,
     ),
+    "CASE WHEN item.numeric IS NOT NULL THEN CONCAT('N:', CAST(item.numeric AS STRING)) ELSE CONCAT('T:', item.text) END",
   );
 }
 
@@ -162,10 +174,13 @@ FROM (
 ))`;
 }
 
-export function emitirModeDesdeRows(rows: string): string {
+export function emitirModeDesdeRows(
+  rows: string,
+  keyExpression = "item.key",
+): string {
   return `(WITH values AS (
   SELECT item.visible AS visible,
-    CASE WHEN item.visible IS NULL THEN NULL ELSE item.key END AS key
+    CASE WHEN item.visible IS NULL THEN NULL ELSE ${keyExpression} END AS key
   FROM ${rows}
   WHERE item.visible IS NOT NULL
 ), counts AS (
@@ -204,8 +219,9 @@ export function emitirGroupedIrr(
     requiredArgument(expression.args[0], expression, callbacks),
     environment,
   );
+  const order = requiredOrder(expression, environment, callbacks);
   return emitirNewton(
-    `SELECT ARRAY_AGG(CAST(${value} AS FLOAT64) IGNORE NULLS) AS values,
+    `SELECT ARRAY_AGG(CAST(${value} AS FLOAT64) IGNORE NULLS ORDER BY ${order}) AS values,
       COUNTIF(${value} < 0) AS negatives, COUNTIF(${value} > 0) AS positives`,
     "values",
   );
@@ -225,10 +241,11 @@ export function emitirGroupedNpv(
     requiredArgument(expression.args[1], expression, callbacks),
     environment,
   );
+  const order = requiredOrder(expression, environment, callbacks);
   return `(SELECT CASE WHEN ${rate} IS NULL OR ${rate} <= -1 THEN NULL ELSE SUM(
   SAFE_DIVIDE(CAST(value AS FLOAT64), POW(1 + CAST(${rate} AS FLOAT64), offset + 1))
 )
-FROM UNNEST(ARRAY_AGG(CAST(${value} AS FLOAT64) IGNORE NULLS)) AS value WITH OFFSET AS offset)`;
+FROM UNNEST(ARRAY_AGG(CAST(${value} AS FLOAT64) IGNORE NULLS ORDER BY ${order})) AS value WITH OFFSET AS offset)`;
 }
 
 export function emitirGroupedXirr(
