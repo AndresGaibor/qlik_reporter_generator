@@ -3,7 +3,7 @@
 ## Identificación
 
 - Commit base: `3430bf1`.
-- Implementación incremental: ver `DET-UI-02.patch`.
+- Implementación incremental: `3867251` (ver `DET-UI-02.patch`).
 - Alcance: detalle de reportes y componentes compartidos afectados. No se rediseñó el listado.
 - Navegador de evidencias: WebKit headless; Chromium no está disponible en este entorno (ver límites).
 
