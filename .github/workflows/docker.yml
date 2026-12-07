@@ -16,15 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Docker Compose
-        run: |
-          curl -fsSL https://docs.docker.com/compose/install/linux/ -o /tmp/install-docker-compose.sh
-          chmod +x /tmp/install-docker-compose.sh
-          sudo /tmp/install-docker-compose.sh
-
       - name: Validate compose configuration
-        run: |
-          docker compose -f compose.yaml config --quiet
+        env:
+          POSTGRES_PASSWORD: ci_ephemeral_not_for_deployment
+          FRONTEND_URL: https://ci.invalid
+        run: docker compose -f compose.yaml config --quiet
 
       - name: Check for insecure defaults
         run: |

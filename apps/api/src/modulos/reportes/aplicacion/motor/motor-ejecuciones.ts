@@ -33,6 +33,11 @@ export class MotorEjecuciones {
   private ejecutando = 0;
   private readonly enVuelo = new Set<Promise<void>>();
   private ultimasMetricasEn = 0;
+  private ultimoCicloExitosoEn = 0;
+
+  get ultimoCicloExitoso(): number {
+    return this.ultimoCicloExitosoEn;
+  }
 
   constructor(private readonly dependencias: DependenciasMotorEjecuciones) {}
 
@@ -66,9 +71,10 @@ export class MotorEjecuciones {
       await this.recuperarPendientes();
       this.reservarHastaConcurrencia();
       await this.registrarMetricas();
+      this.ultimoCicloExitosoEn = Date.now();
     } catch (error) {
       this.dependencias.registrador.error("motor.ciclo_fallido", {
-        mensaje: error instanceof Error ? error.message : String(error),
+        error,
       });
     }
     if (this.detenido) return;
@@ -98,7 +104,7 @@ export class MotorEjecuciones {
         .catch((error) => {
           this.ejecutando -= 1;
           this.dependencias.registrador.error("motor.reserva_fallida", {
-            mensaje: error instanceof Error ? error.message : String(error),
+            error,
           });
         })
         .finally(() => {
@@ -109,6 +115,14 @@ export class MotorEjecuciones {
   }
 
   private async procesar(trabajo: TrabajoEjecucionPersistido): Promise<void> {
+    const inicio = Date.now();
+    const logContexto = {
+      trabajoId: trabajo.id,
+      ejecucionReporteId: trabajo.ejecucionReporteId,
+      tipo: trabajo.tipo,
+      intentos: trabajo.intentos,
+    };
+    this.dependencias.registrador.info("motor.trabajo.inicio", logContexto);
     let reservaPerdida = false;
     const renovacion = setInterval(
       () => {
@@ -139,6 +153,11 @@ export class MotorEjecuciones {
       if (completado && demora !== null && demora !== undefined) {
         await this.programarSiguiente(trabajo, demora);
       }
+      this.dependencias.registrador.info("motor.trabajo.fin", {
+        ...logContexto,
+        completado,
+        duracionMs: Date.now() - inicio,
+      });
     } catch (error) {
       if (reservaPerdida) return;
       const mensaje = error instanceof Error ? error.message : String(error);
@@ -163,12 +182,19 @@ export class MotorEjecuciones {
           tipo: trabajo.tipo,
           intentos: trabajo.intentos,
           maxIntentosAlcanzado,
-          mensaje,
+          codigo,
+          error,
+          duracionMs: Date.now() - inicio,
         });
         if (maxIntentosAlcanzado)
           await this.marcarAgotamiento(trabajo, mensaje, codigo);
       }
     } finally {
+      if (reservaPerdida)
+        this.dependencias.registrador.advertencia(
+          "motor.trabajo.reserva_perdida",
+          { ...logContexto, duracionMs: Date.now() - inicio },
+        );
       clearInterval(renovacion);
       this.ejecutando -= 1;
     }
@@ -298,7 +324,7 @@ export class MotorEjecuciones {
       this.dependencias.registrador.info("motor.metricas", { ...metricas });
     } catch (error) {
       this.dependencias.registrador.advertencia("motor.metricas_fallidas", {
-        mensaje: error instanceof Error ? error.message : String(error),
+        error,
       });
     }
   }

@@ -1,4 +1,5 @@
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
+import { registradorConsola } from "../../../plataforma/observabilidad/registrador.js";
 import type { PuertoQlik } from "../../qlik/aplicacion/puertos/puerto-qlik.js";
 import type {
   ContextoObtenerOCrearAutomatizacionPersonal,
@@ -87,9 +88,26 @@ export async function prepararEjecucionReporte(
       500,
     );
   }
-  await opciones.alcanceBigQuery.estimador.estimarConsulta(
-    preparacion.sqlBigQuery,
-  );
+  const inicioDryRun = Date.now();
+  try {
+    const estimacion = await opciones.alcanceBigQuery.estimador.estimarConsulta(
+      preparacion.sqlBigQuery,
+    );
+    registradorConsola.info("dataflow.ejecucion.dry_run.ok", {
+      flujoIdQlik: flujo.id,
+      hashDataflowSha256: preparacion.hashDataflowSha256,
+      duracionMs: Date.now() - inicioDryRun,
+      ...estimacion,
+    });
+  } catch (error) {
+    registradorConsola.advertencia("dataflow.ejecucion.dry_run.fallido", {
+      flujoIdQlik: flujo.id,
+      hashDataflowSha256: preparacion.hashDataflowSha256,
+      duracionMs: Date.now() - inicioDryRun,
+      error,
+    });
+    throw error;
+  }
 
   const worker = await opciones.workers.ejecutar(
     opciones.resolverContextoWorker(entrada, flujo),

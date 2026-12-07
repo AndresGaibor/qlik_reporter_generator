@@ -268,3 +268,95 @@ describe("PreflightDataflow", () => {
     expect(estimador.estimarConsulta).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("preflight de producción", () => {
+  const script =
+    "LIB CONNECT TO [Google BigQuery:Prod]; [Base]: LOAD monto; SQL SELECT monto FROM ventas; [Salida]: NoConcatenate LOAD monto RESIDENT [Base] WHERE Index(monto, '12') > 0;";
+  const qlik = { obtenerScriptApp: async () => ({ script }) };
+  it("califica la misma fuente para metadata, filtro y SQL final", async () => {
+    const estimador = {
+      obtenerMetadataTabla: vi.fn(async (tableId: string) => ({
+        tableId,
+        fields: { monto: { type: "NUMERIC", mode: "NULLABLE" as const } },
+      })),
+      estimarConsulta: vi.fn(async () => ({
+        bytesProcesados: 1,
+        costoEstimadoUsd: 0,
+      })),
+    };
+    const result = await new PreflightDataflow(qlik, estimador, {
+      projectId: "p",
+      dataset: "d",
+    }).ejecutar("df");
+    expect(result.compatible).toBe(true);
+    expect(result.sqlBigQuery).toContain("`p.d.ventas`");
+    expect(result.sqlBigQuery).toContain("CAST(`monto` AS STRING)");
+    expect(estimador.obtenerMetadataTabla).toHaveBeenCalledWith("p.d.ventas");
+  });
+  it("no estima ni ejecuta con metadata indisponible", async () => {
+    const estimador = {
+      obtenerMetadataTabla: vi.fn(async () => {
+        throw new Error("403");
+      }),
+      estimarConsulta: vi.fn(async () => ({
+        bytesProcesados: 1,
+        costoEstimadoUsd: 0,
+      })),
+    };
+    const result = await new PreflightDataflow(qlik, estimador, {
+      projectId: "p",
+      dataset: "d",
+    }).ejecutar("df");
+    expect(result.compatible).toBe(false);
+    expect(result.operacionesNoSoportadas[0]).toContain(
+      "BIGQUERY_METADATA_NO_DISPONIBLE",
+    );
+    expect(estimador.estimarConsulta).not.toHaveBeenCalled();
+  });
+});
+
+describe("preflight de producción", () => {
+  const script =
+    "LIB CONNECT TO [Google BigQuery:Prod]; [Base]: LOAD monto; SQL SELECT monto FROM ventas; [Salida]: NoConcatenate LOAD monto RESIDENT [Base] WHERE Index(monto, '12') > 0;";
+  const qlik = { obtenerScriptApp: async () => ({ script }) };
+  it("califica la misma fuente para metadata, filtro y SQL final", async () => {
+    const estimador = {
+      obtenerMetadataTabla: vi.fn(async (tableId: string) => ({
+        tableId,
+        fields: { monto: { type: "NUMERIC", mode: "NULLABLE" as const } },
+      })),
+      estimarConsulta: vi.fn(async () => ({
+        bytesProcesados: 1,
+        costoEstimadoUsd: 0,
+      })),
+    };
+    const result = await new PreflightDataflow(qlik, estimador, {
+      projectId: "p",
+      dataset: "d",
+    }).ejecutar("df");
+    expect(result.compatible).toBe(true);
+    expect(result.sqlBigQuery).toContain("`p.d.ventas`");
+    expect(result.sqlBigQuery).toContain("CAST(`monto` AS STRING)");
+    expect(estimador.obtenerMetadataTabla).toHaveBeenCalledWith("p.d.ventas");
+  });
+  it("no estima ni ejecuta con metadata indisponible", async () => {
+    const estimador = {
+      obtenerMetadataTabla: vi.fn(async () => {
+        throw new Error("403");
+      }),
+      estimarConsulta: vi.fn(async () => ({
+        bytesProcesados: 1,
+        costoEstimadoUsd: 0,
+      })),
+    };
+    const result = await new PreflightDataflow(qlik, estimador, {
+      projectId: "p",
+      dataset: "d",
+    }).ejecutar("df");
+    expect(result.compatible).toBe(false);
+    expect(result.operacionesNoSoportadas[0]).toContain(
+      "BIGQUERY_METADATA_NO_DISPONIBLE",
+    );
+    expect(estimador.estimarConsulta).not.toHaveBeenCalled();
+  });
+});

@@ -1,6 +1,7 @@
 import type { CatalogoMetadataBigQuery } from "../../../google-cloud/dominio/metadata-bigquery.js";
 import { analizarProgramaQlik } from "./analizador-semantico.js";
 import { emitirBigQueryVNext } from "./emisor-bigquery.js";
+import type { PlanCompilacionVNext } from "./ir.js";
 import { enriquecerPlanConMetadataBigQuery } from "./metadata-ir.js";
 import type { DiagnosticoVNext } from "./modelo.js";
 import { optimizarPlanRelacionalVNext } from "./optimizador-ir.js";
@@ -15,14 +16,25 @@ export interface ResultadoCompilacionVNext {
   sql: string;
   strategy: "source_sql_passthrough" | "single_query";
   diagnostics: DiagnosticoVNext[];
+  camposSalida: string[];
+  esquemaSalidaConocido: boolean;
 }
 
 export function compilarDataflowVNext(
   script: string,
   options: OpcionesCompilacionVNext = {},
 ): ResultadoCompilacionVNext {
-  const program = parsearProgramaQlik(script);
-  const plan = analizarProgramaQlik(program);
+  return compilarPlanDataflowVNext(analizarDataflowVNext(script), options);
+}
+
+export function analizarDataflowVNext(script: string): PlanCompilacionVNext {
+  return analizarProgramaQlik(parsearProgramaQlik(script));
+}
+
+export function compilarPlanDataflowVNext(
+  plan: PlanCompilacionVNext,
+  options: OpcionesCompilacionVNext = {},
+): ResultadoCompilacionVNext {
   const planTipado = enriquecerPlanConMetadataBigQuery(
     plan,
     options.sourceMetadata,
@@ -33,5 +45,16 @@ export function compilarDataflowVNext(
     options.sourceMetadata,
   );
   const emission = emitirBigQueryVNext(planFinal, options);
-  return { ...emission, diagnostics: planFinal.diagnostics };
+  const output = planFinal.relations.find(
+    (relation) => relation.id === planFinal.outputRelationId,
+  );
+  return {
+    ...emission,
+    diagnostics: planFinal.diagnostics,
+    camposSalida:
+      output?.fields.filter(
+        (field) => !output.internalFields?.includes(field),
+      ) ?? [],
+    esquemaSalidaConocido: output?.schemaKnown ?? false,
+  };
 }

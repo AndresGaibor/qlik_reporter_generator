@@ -29,6 +29,14 @@ export function crearManejadorErrores(
     }
 
     if (error instanceof ErrorAplicacion) {
+      const log =
+        error.estadoHttp >= 500 ? registrador.error : registrador.advertencia;
+      log("http.error_aplicacion", {
+        trazaId,
+        codigo: error.codigo,
+        estado: error.estadoHttp,
+        error,
+      });
       const referencia =
         error.referencia ??
         (error.estadoHttp >= 500 || error.estadoHttp === 429
@@ -111,7 +119,7 @@ export function crearManejadorErrores(
     registrador.error("http.error-no-controlado", {
       trazaId,
       mensaje: error.message,
-      stack: error.stack,
+      error,
     });
 
     const incidente = await diagnostico?.registrarError({

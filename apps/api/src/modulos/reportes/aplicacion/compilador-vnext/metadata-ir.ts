@@ -11,7 +11,16 @@ import type {
 } from "./ir.js";
 import type { DiagnosticoVNext } from "./modelo.js";
 
-const NUMERIC_TYPES = new Set(["INT64", "FLOAT64", "NUMERIC", "BIGNUMERIC"]);
+const NUMERIC_TYPES = new Set([
+  "INT64",
+  "INTEGER",
+  "FLOAT64",
+  "FLOAT",
+  "NUMERIC",
+  "BIGNUMERIC",
+  "DECIMAL",
+  "BIGDECIMAL",
+]);
 
 export function enriquecerPlanConMetadataBigQuery(
   plan: PlanCompilacionVNext,
@@ -114,7 +123,15 @@ function enriquecerSqlNativo(
   return {
     ...relation,
     fields,
-    schemaKnown: parsed.complete,
+    schemaKnown:
+      parsed.complete &&
+      parsed.items.every(
+        (item) =>
+          item.star ||
+          Boolean(
+            item.source && lookupCaseInsensitive(table.fields, item.source),
+          ),
+      ),
     fieldMetadata,
     sourceRefs: [table.tableId],
   };
@@ -162,7 +179,13 @@ function validarTiposJoinKeys(
     if (!leftMeta || !rightMeta) continue;
     const leftType = leftMeta.type.toUpperCase();
     const rightType = rightMeta.type.toUpperCase();
-    if (leftType === rightType) continue;
+    if (
+      leftMeta.mode !== "REPEATED" &&
+      rightMeta.mode !== "REPEATED" &&
+      (leftType === rightType ||
+        (NUMERIC_TYPES.has(leftType) && NUMERIC_TYPES.has(rightType)))
+    )
+      continue;
     const leftScalar =
       leftMeta.mode === "REPEATED" ? `${leftType} (ARRAY)` : leftType;
     const rightScalar =
@@ -429,16 +452,20 @@ function resolverTablaCatalogo(
   const exact = catalogo[tableRef];
   if (exact) return exact;
   const normalized = stripTicks(tableRef).toLowerCase();
-  return Object.values(catalogo).find((item) => {
+  const matches = Object.values(catalogo).filter((item) => {
     const candidates = [
       item.tableId,
       ...Object.keys(catalogo).filter((key) => catalogo[key] === item),
     ];
     return candidates.some((candidate) => {
       const value = stripTicks(candidate).toLowerCase();
-      return value === normalized || value.endsWith(`.${normalized}`);
+      return (
+        value === normalized ||
+        (normalized.split(".").length < 3 && value.endsWith(`.${normalized}`))
+      );
     });
   });
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function lookupCaseInsensitive<T>(

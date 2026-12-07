@@ -172,6 +172,11 @@ export class SolicitarEjecucionReporte {
       return { ...aceptada, estadoHttp: 200 };
     }
 
+    this.registrador.info("motor.ejecucion.aceptada", {
+      ejecucionReporteId,
+      flujoIdQlik: flujo.id,
+      hashDataflowSha256: preparacion.hashDataflowSha256,
+    });
     return { ...respuestaAceptada, estadoHttp: 202 };
   }
 }

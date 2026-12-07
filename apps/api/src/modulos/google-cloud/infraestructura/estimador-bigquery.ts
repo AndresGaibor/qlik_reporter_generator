@@ -11,11 +11,14 @@ export interface OpcionesEstimadorBigQuery {
   dataset: string;
   credencialesJson?: string;
   precioUsdPorTib?: number;
+  location?: string;
 }
 
 export class EstimadorBigQuery {
   private readonly cliente: BigQuery;
   private readonly dataset: string;
+  private readonly projectId: string;
+  private readonly location?: string;
   private readonly precioUsdPorTib: number;
 
   constructor(opciones: OpcionesEstimadorBigQuery) {
@@ -31,6 +34,8 @@ export class EstimadorBigQuery {
       ...(credenciales ? { credentials: credenciales } : {}),
     });
     this.dataset = opciones.dataset.trim();
+    this.projectId = opciones.projectId.trim();
+    this.location = opciones.location;
     this.precioUsdPorTib = opciones.precioUsdPorTib ?? 6.25;
   }
 
@@ -42,15 +47,57 @@ export class EstimadorBigQuery {
         query,
         dryRun: true,
         useLegacySql: false,
+        ...(this.location ? { location: this.location } : {}),
       });
-      const stats =
+      type QueryStats = {
+        totalBytesProcessed?: string | number;
+        referencedTables?: {
+          projectId?: string;
+          datasetId?: string;
+          tableId?: string;
+        }[];
+      };
+      const stats = (
         job?.metadata?.statistics ??
-        (
-          apiResponse as {
-            statistics?: { query?: { totalBytesProcessed?: string | number } };
-          }
-        )?.statistics;
-      return this.resultado(Number(stats?.query?.totalBytesProcessed ?? 0));
+        (apiResponse as { statistics?: { query?: QueryStats } })?.statistics
+      )?.query as QueryStats | undefined;
+      const rawBytes = stats?.totalBytesProcessed;
+      const bytes = Number(rawBytes);
+      if (
+        rawBytes === undefined ||
+        rawBytes === null ||
+        rawBytes === "" ||
+        !Number.isSafeInteger(bytes) ||
+        bytes < 0
+      )
+        throw new Error("BigQuery no devolvió una estimación de bytes válida");
+      const allowlist = process.env.BIGQUERY_DATASETS_PERMITIDOS;
+      if (allowlist !== undefined) {
+        const permitidos = new Set([
+          `${this.projectId}.${this.dataset}`,
+          ...allowlist
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean),
+        ]);
+        for (const table of stats?.referencedTables ?? []) {
+          if (!permitidos.has(`${table.projectId}.${table.datasetId}`))
+            throw new Error(
+              "BIGQUERY_FUENTE_FUERA_DE_ALCANCE: referencia del dry-run no autorizada",
+            );
+        }
+      }
+      const limite = process.env.BIGQUERY_MAX_BYTES_ESTIMADOS;
+      if (limite !== undefined && limite !== "") {
+        const max = Number(limite);
+        if (!Number.isSafeInteger(max) || max <= 0)
+          throw new Error("BIGQUERY_MAX_BYTES_ESTIMADOS inválido");
+        if (bytes > max)
+          throw new Error(
+            "BIGQUERY_PRESUPUESTO_EXCEDIDO: la consulta supera el máximo de bytes estimados",
+          );
+      }
+      return this.resultado(bytes);
     } catch (error) {
       const detalle =
         error instanceof Error && error.message.trim()
@@ -192,7 +239,7 @@ export class EstimadorBigQuery {
       if (!field.name || !field.type) continue;
       const nested = this.normalizarCamposMetadata(field.fields);
       resultado[String(field.name)] = {
-        type: String(field.type).toUpperCase(),
+        type: this.normalizarTipoCampo(String(field.type)),
         mode: this.normalizarModoCampo(field.mode),
         ...(field.precision !== undefined
           ? { precision: Number(field.precision) }
@@ -205,6 +252,18 @@ export class EstimadorBigQuery {
       };
     }
     return resultado;
+  }
+
+  private normalizarTipoCampo(tipo: string): string {
+    const normalizado = tipo.toUpperCase();
+    const aliases: Record<string, string> = {
+      INTEGER: "INT64",
+      FLOAT: "FLOAT64",
+      BOOLEAN: "BOOL",
+      DECIMAL: "NUMERIC",
+      BIGDECIMAL: "BIGNUMERIC",
+    };
+    return aliases[normalizado] ?? normalizado;
   }
 
   private normalizarModoCampo(mode: unknown): ModoCampoBigQuery {

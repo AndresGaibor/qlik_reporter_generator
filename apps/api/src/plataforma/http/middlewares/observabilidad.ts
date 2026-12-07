@@ -1,6 +1,9 @@
 import type { MiddlewareHandler } from "hono";
 import { generarUuid } from "../../../nucleo/valores/generar-uuid.js";
-import type { Registrador } from "../../observabilidad/registrador.js";
+import {
+  type Registrador,
+  conTrazaLog,
+} from "../../observabilidad/registrador.js";
 
 export function crearMiddlewareObservabilidad(
   registrador: Registrador,
@@ -18,17 +21,27 @@ export function crearMiddlewareObservabilidad(
     }
     c.header("x-request-id", idSolicitud);
 
-    await siguiente();
-
-    registrador.info("http.solicitud", {
-      trazaId: idSolicitud,
-      ...(c.get("solicitudIdExterna")
-        ? { trazaExterna: c.get("solicitudIdExterna") }
-        : {}),
-      metodo: c.req.method,
-      ruta: c.req.path,
-      estado: c.res.status,
-      duracionMs: Date.now() - inicio,
+    await conTrazaLog(idSolicitud, async () => {
+      try {
+        await siguiente();
+      } finally {
+        if (c.req.path !== "/api/live" && c.req.path !== "/api/ready") {
+          const estado = c.res.status;
+          const log =
+            estado >= 500
+              ? registrador.error
+              : estado >= 400
+                ? registrador.advertencia
+                : registrador.info;
+          log("http.solicitud", {
+            trazaId: idSolicitud,
+            metodo: c.req.method,
+            ruta: c.req.routePath,
+            estado,
+            duracionMs: Date.now() - inicio,
+          });
+        }
+      }
     });
   };
 }

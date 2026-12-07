@@ -1,14 +1,18 @@
 import type { PreflightDataflowReporte } from "@qlik/contratos";
+import { registradorConsola } from "../../../plataforma/observabilidad/registrador.js";
 import type {
   CatalogoMetadataBigQuery,
   MetadataTablaBigQuery,
 } from "../../google-cloud/dominio/metadata-bigquery.js";
-import type { PlanDataflow } from "../dominio/plan-dataflow.js";
 import { analizarRiesgosEjecucion } from "./analizar-riesgos-ejecucion.js";
-import { compilarDataflowVNext } from "./compilador-vnext/index.js";
+import {
+  analizarDataflowVNext,
+  compilarPlanDataflowVNext,
+} from "./compilador-vnext/index.js";
 import { ErrorCompilacionVNext } from "./compilador-vnext/modelo.js";
 import { localizarComponenteDataflow } from "./contexto-diagnostico-dataflow.js";
 import { parsearDataflow } from "./parser-dataflow.js";
+import { resolverFuentesSql } from "./sql-bigquery-seguro.js";
 
 export interface LectorScriptDataflow {
   obtenerScriptApp(
@@ -32,6 +36,7 @@ export interface AlcanceBigQueryReporte {
   gcsUri?: string;
   credencialesJson?: string;
   estimador?: EstimadorBigQueryReporte;
+  datasetsPermitidos?: readonly string[];
 }
 
 export interface PreparacionDataflowActual {
@@ -82,10 +87,17 @@ export class PreflightDataflow {
       };
     }
 
+    const inicioDryRun = Date.now();
     try {
       const estimacion = await this.estimador.estimarConsulta(
         preparacion.sqlBigQuery,
       );
+      registradorConsola.info("dataflow.dry_run.ok", {
+        flujoIdQlik,
+        hashDataflowSha256: preparacion.hashDataflowSha256,
+        duracionMs: Date.now() - inicioDryRun,
+        ...estimacion,
+      });
       return {
         flujoIdQlik,
         hashDataflowSha256: preparacion.hashDataflowSha256,
@@ -99,6 +111,12 @@ export class PreflightDataflow {
         riesgosEjecucion: preparacion.riesgosEjecucion,
       };
     } catch (error) {
+      registradorConsola.advertencia("dataflow.dry_run.fallido", {
+        flujoIdQlik,
+        hashDataflowSha256: preparacion.hashDataflowSha256,
+        duracionMs: Date.now() - inicioDryRun,
+        error,
+      });
       return {
         flujoIdQlik,
         hashDataflowSha256: preparacion.hashDataflowSha256,
@@ -127,58 +145,100 @@ export async function prepararDataflowActual(
   alcance: AlcanceBigQueryReporte,
   appIdQlik = flujoIdQlik,
 ): Promise<PreparacionDataflowActual> {
-  const { script } = await qlik.obtenerScriptApp(appIdQlik, "current");
+  const inicio = Date.now();
+  registradorConsola.info("dataflow.preparacion.inicio", { flujoIdQlik });
+  let script: string;
+  try {
+    ({ script } = await qlik.obtenerScriptApp(appIdQlik, "current"));
+  } catch (error) {
+    registradorConsola.error("dataflow.script.fallido", {
+      flujoIdQlik,
+      duracionMs: Date.now() - inicio,
+      error,
+    });
+    throw error;
+  }
   const hashDataflowSha256 = await sha256Texto(script);
-  // LEGACY: parsearDataflow se usa SÓLO para:
-  //   1. Validar que todas las fuentes son BigQuery (normalizarFuentesBigQuery)
-  //   2. Construir el resumen estadístico (conteos de fuentes, filtros, joins)
-  // La generación de SQL se delega 100% al compilador vNext (compilarDataflowVNext).
-  const plan = parsearDataflow(script);
-  const problemasFuentes = normalizarFuentesBigQuery(plan, alcance);
-  const operacionesNoSoportadas = [...problemasFuentes];
-  const operacionesFiltro = plan.pasos.filter(
+  const contexto = { flujoIdQlik, hashDataflowSha256 };
+  const planLegacy = parsearDataflow(script);
+  const operacionesFiltro = planLegacy.pasos.filter(
     (paso) => paso.tipo === "filtrar",
   );
-  const riesgosEjecucion = analizarRiesgosEjecucion(plan);
+  const riesgosEjecucion = analizarRiesgosEjecucion(planLegacy);
   const resumen = {
-    fuentes: plan.fuentes.length,
+    fuentes: planLegacy.fuentes.length,
     filtros: operacionesFiltro.length,
     condicionesFiltro: operacionesFiltro.reduce(
       (total, paso) => total + contarCondicionesFiltro(paso.condicion),
       0,
     ),
-    joins: plan.pasos.filter((paso) => paso.tipo === "join").length,
-    camposSalida: plan.salida.campos.length,
+    joins: planLegacy.pasos.filter((paso) => paso.tipo === "join").length,
+    camposSalida: planLegacy.salida.campos.length,
   };
-
-  if (operacionesNoSoportadas.length > 0) {
-    return {
-      flujoIdQlik,
-      scriptDataflow: script,
-      hashDataflowSha256,
-      compatible: false,
-      operacionesNoSoportadas,
-      sqlBigQuery: "",
-      camposSalida: plan.salida.campos,
-      resumen,
-      riesgosEjecucion,
-    };
-  }
-
+  let etapa = "analisis";
   try {
+    const plan = analizarDataflowVNext(script);
+    etapa = "fuentes";
+    const fuentes = new Set<string>();
+    const alcanceSql = {
+      projectId: alcance.projectId.trim(),
+      dataset: alcance.dataset.trim(),
+      datasetsPermitidos:
+        alcance.datasetsPermitidos ??
+        (process.env.BIGQUERY_DATASETS_PERMITIDOS === undefined
+          ? undefined
+          : process.env.BIGQUERY_DATASETS_PERMITIDOS.split(",")
+              .map((value) => value.trim())
+              .filter(Boolean)),
+    };
+    if (!alcanceSql.projectId || !alcanceSql.dataset)
+      throw new Error(
+        "BigQuery: falta projectId o dataset en la configuración del tenant",
+      );
+    for (const relation of plan.relations) {
+      if (relation.op !== "native_sql") continue;
+      const resolved = resolverFuentesSql(relation.sql, alcanceSql);
+      relation.sql = resolved.sql;
+      for (const table of resolved.tables) fuentes.add(table);
+    }
+    resumen.fuentes = fuentes.size;
+    etapa = "metadata";
     const metadata = await obtenerMetadataCamposBigQuery(
-      plan,
+      [...fuentes],
       alcance.estimador,
     );
-    const compilacion = compilarDataflowVNext(script, metadata);
+    registradorConsola.info("dataflow.metadata.ok", {
+      ...contexto,
+      fuentes: fuentes.size,
+      tablasConMetadata: Object.keys(metadata.sourceMetadata ?? {}).length,
+    });
+    etapa = "compilacion";
+    const compilacion = compilarPlanDataflowVNext(plan, metadata);
+    const diagnosticoBloqueante = compilacion.diagnostics.find(
+      (diagnostico) =>
+        diagnostico.code === "JOIN_KEY_TYPE_MISMATCH" ||
+        diagnostico.code === "SCHEMA_KNOWN_FIELD_NOT_FOUND",
+    );
+    if (diagnosticoBloqueante)
+      throw new ErrorCompilacionVNext(diagnosticoBloqueante);
+    const camposSalida = compilacion.esquemaSalidaConocido
+      ? compilacion.camposSalida
+      : planLegacy.salida.campos;
+    resumen.camposSalida = camposSalida.length;
+    registradorConsola.info("dataflow.compilacion.ok", {
+      ...contexto,
+      duracionMs: Date.now() - inicio,
+      fuentes: fuentes.size,
+      camposSalida: camposSalida.length,
+      estrategia: compilacion.strategy,
+    });
     return {
-      flujoIdQlik,
+      ...contexto,
       scriptDataflow: script,
-      hashDataflowSha256,
       compatible: true,
       operacionesNoSoportadas: [],
       sqlBigQuery: compilacion.sql,
-      camposSalida: plan.salida.campos,
+      camposSalida,
       resumen,
       riesgosEjecucion,
     };
@@ -193,14 +253,23 @@ export async function prepararDataflowActual(
           ? error.message
           : "El compilador vNext no pudo procesar el Dataflow";
     }
+    registradorConsola.advertencia("dataflow.preparacion.fallida", {
+      ...contexto,
+      etapa,
+      duracionMs: Date.now() - inicio,
+      codigo:
+        error instanceof ErrorCompilacionVNext
+          ? error.diagnostic.code
+          : `DATAFLOW_${etapa.toUpperCase()}_FALLIDA`,
+      error,
+    });
     return {
-      flujoIdQlik,
+      ...contexto,
       scriptDataflow: script,
-      hashDataflowSha256,
       compatible: false,
       operacionesNoSoportadas: [detalle],
       sqlBigQuery: "",
-      camposSalida: plan.salida.campos,
+      camposSalida: planLegacy.salida.campos,
       resumen,
       riesgosEjecucion,
     };
@@ -215,7 +284,7 @@ function contarCondicionesFiltro(condicion: string): number {
 }
 
 async function obtenerMetadataCamposBigQuery(
-  plan: PlanDataflow,
+  fuentes: readonly string[],
   estimador?: EstimadorBigQueryReporte,
 ): Promise<{
   fieldTypes?: Readonly<Record<string, string>>;
@@ -227,11 +296,13 @@ async function obtenerMetadataCamposBigQuery(
 
   const catalogo: Record<string, MetadataTablaBigQuery> = {};
   const schemas: Array<Record<string, string>> = [];
-  for (const fuente of plan.fuentes) {
+  for (const tabla of fuentes) {
     try {
       if (obtenerMetadataTabla) {
-        const metadata = await obtenerMetadataTabla(fuente.tabla);
-        catalogo[fuente.tabla] = metadata;
+        const metadata = await obtenerMetadataTabla.call(estimador, tabla);
+        if (Object.keys(metadata.fields).length === 0)
+          throw new Error("Esquema vacío");
+        catalogo[tabla] = metadata;
         schemas.push(
           Object.fromEntries(
             Object.entries(metadata.fields).map(([name, field]) => [
@@ -241,10 +312,24 @@ async function obtenerMetadataCamposBigQuery(
           ),
         );
       } else if (obtenerEsquemaTabla) {
-        schemas.push(await obtenerEsquemaTabla(fuente.tabla));
+        const schema = await obtenerEsquemaTabla.call(estimador, tabla);
+        if (Object.keys(schema).length === 0) throw new Error("Esquema vacío");
+        catalogo[tabla] = {
+          tableId: tabla,
+          fields: Object.fromEntries(
+            Object.entries(schema).map(([name, type]) => [
+              name,
+              { type, mode: "NULLABLE" as const },
+            ]),
+          ),
+        };
+        schemas.push(schema);
       }
-    } catch {
-      schemas.push({});
+    } catch (error) {
+      throw new Error(
+        "BIGQUERY_METADATA_NO_DISPONIBLE: no se pudo verificar el esquema de una fuente",
+        { cause: error },
+      );
     }
   }
 
@@ -263,7 +348,9 @@ async function obtenerMetadataCamposBigQuery(
   }
 
   return {
-    ...(Object.keys(tipos).length > 0 ? { fieldTypes: tipos } : {}),
+    ...(Object.keys(catalogo).length === 0 && Object.keys(tipos).length > 0
+      ? { fieldTypes: tipos }
+      : {}),
     ...(Object.keys(catalogo).length > 0 ? { sourceMetadata: catalogo } : {}),
   };
 }
@@ -274,42 +361,4 @@ export async function sha256Texto(texto: string): Promise<string> {
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join(
     "",
   );
-}
-
-function normalizarFuentesBigQuery(
-  plan: PlanDataflow,
-  alcance: AlcanceBigQueryReporte,
-): string[] {
-  const projectId = alcance.projectId.trim();
-  const dataset = alcance.dataset.trim();
-  const errores: string[] = [];
-  if (!projectId || !dataset) {
-    return [
-      "BigQuery: falta projectId o dataset en la configuración del tenant",
-    ];
-  }
-
-  for (const fuente of plan.fuentes) {
-    const partes = fuente.tabla.split(".");
-    if (partes.length === 1) {
-      fuente.tabla = `${projectId}.${dataset}.${partes[0]}`;
-      continue;
-    }
-    if (partes.length === 2) {
-      const [datasetFuente, tabla] = partes;
-      if (datasetFuente !== dataset) {
-        errores.push(
-          `FuenteBigQuery: ${fuente.tabla} no pertenece al dataset configurado ${dataset}`,
-        );
-      } else {
-        fuente.tabla = `${projectId}.${dataset}.${tabla}`;
-      }
-      continue;
-    }
-    if (partes.length === 3) {
-      continue;
-    }
-    errores.push(`FuenteBigQuery: identificador inválido ${fuente.tabla}`);
-  }
-  return errores;
 }

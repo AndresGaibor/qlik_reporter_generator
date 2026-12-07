@@ -2,10 +2,15 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     environment:
       POSTGRES_DB: qlik_automatizaciones
       POSTGRES_USER: ${POSTGRES_USER:-qlik_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cambiar_en_produccion}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +31,7 @@ services:
     command: >
       sh -c "bun run db:migrate"
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD}@postgres:5432/qlik_automatizaciones
+      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}@postgres:5432/qlik_automatizaciones
       NODE_ENV: production
     depends_on:
       postgres:
@@ -40,12 +45,20 @@ services:
       dockerfile: Dockerfile
       target: api
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     environment:
       NODE_ENV: production
-      PORT: ${PORT_API:-4523}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      BIGQUERY_DATASETS_PERMITIDOS:
+      BIGQUERY_MAX_BYTES_ESTIMADOS: ${BIGQUERY_MAX_BYTES_ESTIMADOS:-}
+      PORT: 4523
       FRONTEND_URL: ${FRONTEND_URL:?FRONTEND_URL es obligatoria en producción}
       CIFRADO_CLAVE_PRINCIPAL: ${CIFRADO_CLAVE_PRINCIPAL:-}
-      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD}@postgres:5432/qlik_automatizaciones
+      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}@postgres:5432/qlik_automatizaciones
     expose:
       - "4523"
     healthcheck:
@@ -67,13 +80,26 @@ services:
       dockerfile: Dockerfile
       target: api
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     command: ["node", "dist/motor.js"]
     healthcheck:
-      disable: true
+      test: ["CMD", "node", "-e", "const h=JSON.parse(require('fs').readFileSync('/tmp/qlik-motor-health.json','utf8')); const n=Date.now(); if(!h.ciclo || n-h.latido>90000 || n-h.ciclo>120000)process.exit(1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     environment:
       NODE_ENV: production
       CIFRADO_CLAVE_PRINCIPAL: ${CIFRADO_CLAVE_PRINCIPAL:-}
-      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD}@postgres:5432/qlik_automatizaciones
+      DATABASE_URL: postgres://${POSTGRES_USER:-qlik_app}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD es obligatoria}@postgres:5432/qlik_automatizaciones
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MOTOR_CONCURRENCIA: ${MOTOR_CONCURRENCIA:-4}
+      MOTOR_LEASE_MS: ${MOTOR_LEASE_MS:-60000}
+      MOTOR_INTERVALO_RESERVA_MS: ${MOTOR_INTERVALO_RESERVA_MS:-2000}
       MOTOR_EJECUCION_ACTIVO: ${MOTOR_EJECUCION_ACTIVO:-true}
       MOTOR_MODO: ${MOTOR_MODO:-activo}
     depends_on:
@@ -88,8 +114,13 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
     environment:
-      PORT_API: ${PORT_API:-4523}
+      PORT_API: 4523
     expose:
       - "80"
     ports:

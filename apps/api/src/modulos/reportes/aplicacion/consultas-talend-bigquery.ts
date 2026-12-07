@@ -1,3 +1,5 @@
+import { normalizarConsultaUnica } from "./sql-bigquery-seguro.js";
+
 export interface EntradaConsultasTalendBigQuery {
   sql: string;
   uriBase: string;
@@ -23,7 +25,7 @@ export function construirConsultasTalendBigQuery({
   dataset,
   ejecucionId,
 }: EntradaConsultasTalendBigQuery): ConsultasTalendBigQuery {
-  const sqlFuente = normalizarSqlFuente(sql);
+  const sqlFuente = normalizarConsultaUnica(sql);
   const uri = normalizarUriGcs(uriBase);
   validarIdentificadorGoogle(projectId, "proyecto");
   validarIdentificadorGoogle(dataset, "dataset");
@@ -42,20 +44,10 @@ export function serializarConsultasTalend(
   return consultas.sql;
 }
 
-function normalizarSqlFuente(sql: string): string {
-  const limpio = sql.trim().replace(/;\s*$/, "").trim();
-  if (!limpio) throw new Error("El SQL fuente es obligatorio");
-  if (limpio.includes(";"))
-    throw new Error("El SQL fuente debe ser una sola consulta SELECT");
-  if (!/^(WITH\b|SELECT\b)/i.test(limpio)) {
-    throw new Error("El SQL fuente debe iniciar con SELECT o WITH");
-  }
-  return limpio;
-}
-
 function normalizarUriGcs(uriBase: string): string {
   const limpio = uriBase.trim().replace(/\/+$/, "");
   if (
+    /[\\\p{Cc}*]/u.test(limpio) ||
     !/^gs:\/\/[a-z0-9][a-z0-9._-]{1,221}[a-z0-9](?:\/[^'\n\r]*)?$/i.test(limpio)
   ) {
     throw new Error(

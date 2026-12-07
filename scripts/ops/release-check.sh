@@ -11,12 +11,11 @@ echo ""
 
 # 1. Verificar que no hay archivos .env en el repo
 echo "[1/7] Verificando archivos .env..."
-if git ls-files --others --exclude-standard | grep -q "\.env"; then
-  echo "  ERROR: Archivos .env sin commit detectados"
-  git ls-files --others --exclude-standard | grep "\.env"
+if ! bash scripts/ops/secret-scan.sh; then
+  echo "  ERROR: escaneo de secretos fallido"
   ERRORS=$((ERRORS+1))
 else
-  echo "  OK: No hay archivos .env sin commit"
+  echo "  OK: escaneo básico de secretos"
 fi
 
 # 2. Verificar que .env.example existe
@@ -65,16 +64,17 @@ else
 fi
 
 # 7. Verificar lint pasa
-echo "[7/7] Verificando lint..."
+echo "[7/7] Verificando lint, typecheck, tests y build..."
 if command -v bun &> /dev/null; then
-  if bun run lint 2>&1 | tee /tmp/lint_output.txt; then
-    echo "  OK: Lint passed"
+  if bun run verify; then
+    echo "  OK: Verify passed"
   else
-    echo "  ERROR: Lint fallido"
+    echo "  ERROR: Verify fallido"
     ERRORS=$((ERRORS+1))
   fi
 else
-  echo "  SKIP: bun no disponible"
+  echo "  ERROR: bun no disponible"
+  ERRORS=$((ERRORS+1))
 fi
 
 echo ""

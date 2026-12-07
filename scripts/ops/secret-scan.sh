@@ -1,74 +1,31 @@
 #!/usr/bin/env bash
-# secret-scan.sh - Escaneo de secretos en el repositorio
+# Basic high-confidence check of tracked files. Complements, does not replace, Gitleaks.
 set -euo pipefail
-
-echo "=============================================="
-echo " Qlik Automate Creator - Secret Scan"
-echo "=============================================="
-echo ""
-
-PATTERNS=(
-  "AKIA[0-9A-Z]{16}"        # AWS Access Key
-  "[a-zA-Z0-9+/]{40}=="      # Base64 encoded secrets (generico)
-  "password\s*=\s*['\"][^'\"]{8,}['\"]"  # password=...
-  "secret\s*=\s*['\"][^'\"]{8,}['\"]"    # secret=...
-  "token\s*=\s*['\"][^'\"]{8,}['\"]"     # token=...
-  "api[_-]?key\s*=\s*['\"][^'\"]{8,}['\"]" # api_key=...
+cd "$(git rev-parse --show-toplevel)"
+failed=0
+patterns=(
+  'AKIA[0-9A-Z]{16}'
+  'AIza[0-9A-Za-z_-]{35}'
+  'gh[pousr]_[A-Za-z0-9]{30,}'
+  'github_pat_[A-Za-z0-9_]{50,}'
+  '^[[:space:]]*-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----[[:space:]]*$'
 )
-
-FOUND=0
-
-# Escaneo basico con grep
-echo "Escaneando archivos..."
-
-for pattern in "${PATTERNS[@]}"; do
-  if grep -rE "$pattern" --include="*.ts" --include="*.js" --include="*.json" \
-    --include="*.yaml" --include="*.yml" --include="*.sh" \
-    --exclude-dir=node_modules \
-    --exclude-dir=dist \
-    --exclude-dir=.git \
-    --exclude="*.test.ts" \
-    --exclude="*.test.js" \
-    . 2>/dev/null | grep -v "cambiar_en_produccion" | grep -v "TU_PASSWORD" | grep -v "example"; then
-    echo "  PATRON: $pattern"
-    FOUND=$((FOUND+1))
+for pattern in "${patterns[@]}"; do
+  status=0
+  git grep -I -l -E -e "$pattern" -- . ':!scripts/ops/secret-scan.sh' || status=$?
+  if [[ $status -eq 0 ]]; then
+    echo 'Secret scan: possible credential; inspect listed files locally (values not printed).'
+    failed=1
+  elif [[ $status -ne 1 ]]; then
+    echo 'Secret scan: scanner failed.' >&2
+    exit "$status"
   fi
 done
-
-# Verificar .gitignore
-echo ""
-echo "Verificando .gitignore..."
-if [ -f .gitignore ] && grep -q "\.env" .gitignore && grep -q "node_modules" .gitignore; then
-  echo "  OK: .gitignore incluye archivos sensibles"
-else
-  echo "  WARNING: .gitignore puede estar incompleto"
-fi
-
-# Verificar que no hay secretos en archivos de configuracion
-echo ""
-echo "Verificando archivos de configuracion..."
-SENSITIVE_FILES=(
-  ".env.production"
-  ".env"
-  "compose.yaml"
-)
-
-for file in "${SENSITIVE_FILES[@]}"; do
-  if [ -f "$file" ]; then
-    if grep -qE "(password|secret|token|key)\s*=\s*['\"][^'\"]{8,}" "$file" 2>/dev/null; then
-      if [ "$file" = ".env.production" ] || [ "$file" = ".env" ]; then
-        echo "  $file: contiene valores sensibles (verificar que es .gitignore)"
-      fi
-    fi
-  fi
-done
-
-echo ""
-echo "=============================================="
-if [ $FOUND -eq 0 ]; then
-  echo " SECRET SCAN: PASSED (sin secretos obvios)"
-else
-  echo " SECRET SCAN: ATTENTION ($FOUND match(es) revisados)"
-fi
-echo "=============================================="
-exit 0
+while IFS= read -r file; do
+  case "${file##*/}" in
+    .env.example|.env.*.example) ;;
+    .env|.env.*) echo "Secret scan: tracked environment file: $file"; failed=1 ;;
+  esac
+done < <(git ls-files)
+if [[ $failed -ne 0 ]]; then exit 1; fi
+echo 'Secret scan: basic checks passed.'
