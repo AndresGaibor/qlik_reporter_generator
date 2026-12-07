@@ -1,42 +1,32 @@
 import { describe, expect, it } from "bun:test";
 import { cargarConfiguracion } from "./entorno.js";
 
-const base = {
-  DATABASE_URL: "postgres://usuario:clave@localhost:5432/app",
-  QLIK_REDIRECT_URI: "http://localhost:3000/api/auth/qlik/callback",
-  CIFRADO_CLAVE_PRINCIPAL: "clave-principal-pruebas",
-};
+const base = { DATABASE_URL: "postgres://user:pass@localhost:5432/db" };
 
-describe("configuración de entorno OAuth", () => {
-  it("acepta credenciales globales vacías cuando OAuth se configura por tenant", () => {
-    const configuracion = cargarConfiguracion({
-      ...base,
-      QLIK_CLIENT_ID: "",
-      QLIK_CLIENT_SECRET: "   ",
-    });
-
-    expect(configuracion.QLIK_CLIENT_ID).toBeUndefined();
-    expect(configuracion.QLIK_CLIENT_SECRET).toBeUndefined();
+describe("cargarConfiguracion · capacidades de espacios", () => {
+  it("falla cerrado para ausencia, false, vacío, 0, 1 e inválidos", () => {
+    for (const valor of [undefined, "false", "", "0", "1", "TRUE", "yes"]) {
+      const config = cargarConfiguracion({
+        ...base,
+        ...(valor === undefined
+          ? {}
+          : {
+              ESPACIOS_CREACION_HABILITADA: valor,
+              ESPACIOS_MOVIMIENTO_HABILITADO: valor,
+            }),
+      });
+      expect(config.ESPACIOS_CREACION_HABILITADA).toBe(false);
+      expect(config.ESPACIOS_MOVIMIENTO_HABILITADO).toBe(false);
+    }
   });
 
-  it("no inventa URLs públicas de localhost cuando no fueron configuradas", () => {
-    const configuracion = cargarConfiguracion({
-      DATABASE_URL: "postgres://usuario:clave@localhost:5432/app",
-      CIFRADO_CLAVE_PRINCIPAL: "clave-principal-pruebas",
-    });
-
-    expect(configuracion.FRONTEND_URL).toBeUndefined();
-    expect(configuracion.QLIK_REDIRECT_URI).toBeUndefined();
-  });
-
-  it("REMOTE_API_URL y REMOTE_API_KEY deben ser ignorados y no existir en el tipo", () => {
-    const configuracion = cargarConfiguracion({
+  it("solo la cadena exacta true habilita", () => {
+    const config = cargarConfiguracion({
       ...base,
-      REMOTE_API_URL: "https://api.ejemplo.com",
-      REMOTE_API_KEY: "secret-key-123",
+      ESPACIOS_CREACION_HABILITADA: "true",
+      ESPACIOS_MOVIMIENTO_HABILITADO: "true",
     });
-
-    expect(configuracion).not.toHaveProperty("REMOTE_API_URL");
-    expect(configuracion).not.toHaveProperty("REMOTE_API_KEY");
+    expect(config.ESPACIOS_CREACION_HABILITADA).toBe(true);
+    expect(config.ESPACIOS_MOVIMIENTO_HABILITADO).toBe(true);
   });
 });

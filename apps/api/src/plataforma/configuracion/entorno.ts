@@ -27,8 +27,15 @@ const esquemaEntorno = z.object({
   CIFRADO_CLAVE_PRINCIPAL: z.string().optional(),
   SUPERADMINMAIL: z.string().optional(),
   GOOGLE_SIGNED_URL_MINUTOS: z.coerce.number().int().min(1).max(60).default(15),
-  ESPACIOS_CREACION_HABILITADA: z.coerce.boolean().default(false),
-  ESPACIOS_MOVIMIENTO_HABILITADO: z.coerce.boolean().default(false),
+  // Solo "true" habilita. "false", "1", "0", vacío o inválido fallan cerrados.
+  ESPACIOS_CREACION_HABILITADA: z
+    .string()
+    .optional()
+    .transform((valor) => valor === "true"),
+  ESPACIOS_MOVIMIENTO_HABILITADO: z
+    .string()
+    .optional()
+    .transform((valor) => valor === "true"),
 });
 
 export type ConfiguracionAplicacion = z.infer<typeof esquemaEntorno>;
