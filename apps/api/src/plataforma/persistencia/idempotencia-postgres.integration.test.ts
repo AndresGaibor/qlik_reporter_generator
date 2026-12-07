@@ -50,27 +50,41 @@ describe.skipIf(saltar)(
         estado: "enviando",
         appId: "app-1",
       };
+      let listos = 0;
+      const { promise: liberar, resolve: abrirBarrera } =
+        Promise.withResolvers<void>();
+      const enBarrera = async () => {
+        listos += 1;
+        if (listos === 2) abrirBarrera();
+        await liberar;
+      };
       const resultados = await Promise.all([
-        idempotencia.reservar(
-          {
-            organizacionId: orgId,
-            alcance,
-            clave,
-            hashSolicitud: "a".repeat(64),
-          },
-          new Date(Date.now() + 60_000),
-          a,
-        ),
-        idempotencia.reservar(
-          {
-            organizacionId: orgId,
-            alcance,
-            clave,
-            hashSolicitud: "b".repeat(64),
-          },
-          new Date(Date.now() + 60_000),
-          b,
-        ),
+        (async () => {
+          await enBarrera();
+          return idempotencia.reservar(
+            {
+              organizacionId: orgId,
+              alcance,
+              clave,
+              hashSolicitud: "a".repeat(64),
+            },
+            new Date(Date.now() + 60_000),
+            a,
+          );
+        })(),
+        (async () => {
+          await enBarrera();
+          return idempotencia.reservar(
+            {
+              organizacionId: orgId,
+              alcance,
+              clave,
+              hashSolicitud: "b".repeat(64),
+            },
+            new Date(Date.now() + 60_000),
+            b,
+          );
+        })(),
       ]);
       expect([...resultados].sort()).toEqual(["existente", "iniciada"]);
 
