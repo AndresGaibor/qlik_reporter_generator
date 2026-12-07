@@ -160,7 +160,9 @@ export function optimizarPlanRelacionalVNext(
           inputRel?.op === "union_all" &&
           esExpresionDeterminista(rel.condition)
         ) {
-          const branches = entradasUnionDistribuibles(inputRel, byId);
+          const branches = entradasUnionDistribuibles(inputRel, byId, [
+            rel.condition,
+          ]);
           if (branches) {
             const pushedFilters = branches.map((source, index) =>
               crearFiltroDerivado(
@@ -270,7 +272,11 @@ export function optimizarPlanRelacionalVNext(
         }
 
         if (inputRel.op === "union_all" && esProjectFusionable(rel)) {
-          const branches = entradasUnionDistribuibles(inputRel, byId);
+          const branches = entradasUnionDistribuibles(
+            inputRel,
+            byId,
+            rel.projections.map((projection) => projection.expression),
+          );
           if (branches) {
             const branchProjects = branches.map((source, index) => ({
               ...rel,

@@ -9,6 +9,7 @@ import type {
   PlanCompilacionVNext,
   RelacionVNext,
 } from "./ir.js";
+import { parseSimpleSelect, stripTicks } from "./metadata-ir-consulta.js";
 import type { DiagnosticoVNext } from "./modelo.js";
 
 const NUMERIC_TYPES = new Set([
@@ -27,14 +28,37 @@ export function enriquecerPlanConMetadataBigQuery(
   catalogo?: CatalogoMetadataBigQuery,
 ): PlanCompilacionVNext {
   if (!catalogo || Object.keys(catalogo).length === 0) return plan;
-  const relations: RelacionVNext[] = [];
+  const original = new Map(
+    plan.relations.map((relation) => [relation.id, relation]),
+  );
   const byId = new Map<string, RelacionVNext>();
+  const visiting = new Set<string>();
   const diagnostics = [...plan.diagnostics];
-  for (const relation of plan.relations) {
+  // The optimizer appends derived relations; array order is not dependency order.
+  const visit = (relation: RelacionVNext): RelacionVNext => {
+    const cached = byId.get(relation.id);
+    if (cached) return cached;
+    if (visiting.has(relation.id))
+      throw new Error("Ciclo en el grafo de metadata del compilador");
+    visiting.add(relation.id);
+    const dependencies =
+      relation.op === "join"
+        ? [relation.left, relation.right]
+        : relation.op === "union_all"
+          ? relation.inputs
+          : "input" in relation
+            ? [relation.input]
+            : [];
+    for (const id of dependencies) {
+      const dependency = original.get(id);
+      if (dependency) visit(dependency);
+    }
     const enriched = enriquecerRelacion(relation, byId, catalogo);
-    relations.push(enriched);
     byId.set(enriched.id, enriched);
-  }
+    visiting.delete(relation.id);
+    return enriched;
+  };
+  const relations = plan.relations.map(visit);
   for (const relation of relations) {
     if (relation.op === "join") {
       const joinDiags = validarTiposJoinKeys(relation, byId);
@@ -45,17 +69,28 @@ export function enriquecerPlanConMetadataBigQuery(
       "input" in relation
     ) {
       const input = byId.get(relation.input);
-      if (input?.schemaKnown && input?.fieldMetadata) {
+      if (input?.schemaKnown) {
         const fieldDiags = validarCamposConocidos(
           relation.projections,
-          input.fieldMetadata,
+          input.fields,
           relation.span,
         );
         diagnostics.push(...fieldDiags);
       }
     }
   }
-  return { ...plan, relations, diagnostics };
+  return {
+    ...plan,
+    relations,
+    diagnostics: [
+      ...new Map(
+        diagnostics.map((diagnostic) => [
+          JSON.stringify(diagnostic),
+          diagnostic,
+        ]),
+      ).values(),
+    ],
+  };
 }
 
 function enriquecerRelacion(
@@ -84,8 +119,16 @@ function enriquecerRelacion(
       sourceRefs: input.sourceRefs,
     };
   }
+  const preservesSchema =
+    relation.op === "filter" ||
+    relation.op === "sort" ||
+    relation.op === "limit" ||
+    relation.op === "semi_filter";
   return {
     ...relation,
+    ...(preservesSchema
+      ? { fields: [...input.fields], schemaKnown: input.schemaKnown }
+      : {}),
     fieldMetadata: input.fieldMetadata,
     sourceRefs: input.sourceRefs,
   };
@@ -148,13 +191,29 @@ function enriquecerJoin(
   for (const field of relation.fields) {
     const leftMeta = left.fieldMetadata?.[field];
     const rightMeta = right.fieldMetadata?.[field];
-    const meta = leftMeta ?? rightMeta;
+    const fromLeft = left.fields.includes(field);
+    const coalesced =
+      relation.keys.includes(field) &&
+      (relation.join === "right" || relation.join === "full");
+    // COALESCE may change the physical type. Do not guess when types differ.
+    if (
+      coalesced &&
+      (!leftMeta ||
+        !rightMeta ||
+        leftMeta.type.toUpperCase() !== rightMeta.type.toUpperCase())
+    )
+      continue;
+    const meta = fromLeft ? leftMeta : rightMeta;
     if (!meta) continue;
     const nullableByJoin =
-      (relation.join === "left" && !leftMeta) ||
-      (relation.join === "right" && !rightMeta) ||
-      relation.join === "full";
-    result[field] = nullableByJoin ? { ...meta, mode: "NULLABLE" } : meta;
+      (relation.join === "left" && !fromLeft) ||
+      (relation.join === "right" && fromLeft && !coalesced) ||
+      relation.join === "full" ||
+      (coalesced && rightMeta?.mode !== "REQUIRED");
+    result[field] =
+      nullableByJoin && meta.mode !== "REPEATED"
+        ? { ...meta, mode: "NULLABLE" }
+        : meta;
   }
   return {
     ...relation,
@@ -206,7 +265,7 @@ function validarTiposJoinKeys(
 
 function validarCamposConocidos(
   projections: readonly { expression: string; alias: string }[],
-  inputMetadata: Readonly<Record<string, MetadataCampoIRVNext>>,
+  inputFields: readonly string[],
   span: DiagnosticoVNext["span"],
 ): DiagnosticoVNext[] {
   const diagnostics: DiagnosticoVNext[] = [];
@@ -220,7 +279,7 @@ function validarCamposConocidos(
       continue;
     }
     if (ast.kind !== "identifier") continue;
-    const fieldExists = Object.keys(inputMetadata).some(
+    const fieldExists = inputFields.some(
       (key) => key.toLowerCase() === ast.name.toLowerCase(),
     );
     if (!fieldExists) {
@@ -244,11 +303,23 @@ function enriquecerUnion(
     .filter(Boolean) as RelacionVNext[];
   const metadata: Record<string, MetadataCampoIRVNext> = {};
   for (const field of relation.fields) {
-    const values = inputs
-      .map((input) => input.fieldMetadata?.[field])
-      .filter(Boolean) as MetadataCampoIRVNext[];
+    const values: MetadataCampoIRVNext[] = [];
+    let missing = false;
+    let unknown = inputs.length !== relation.inputs.length;
+    for (const input of inputs) {
+      if (!input.fields.includes(field)) {
+        if (!input.schemaKnown) unknown = true;
+        else missing = true; // SQL UNION adapter inserts NULL.
+        continue;
+      }
+      const value = input.fieldMetadata?.[field];
+      if (value) values.push(value);
+      else unknown = true;
+    }
+    if (unknown) continue;
     const merged = mergeMetadata(values);
-    if (merged) metadata[field] = merged;
+    if (merged)
+      metadata[field] = missing ? { ...merged, mode: "NULLABLE" } : merged;
   }
   return {
     ...relation,
@@ -422,13 +493,9 @@ function mergeMetadata(
 ): MetadataCampoIRVNext | undefined {
   if (values.length === 0) return undefined;
   const first = values[0];
-  if (
-    !first ||
-    values.some(
-      (value) => value.type !== first.type || value.mode === "REPEATED",
-    )
-  )
+  if (!first || values.some((value) => value.mode === "REPEATED"))
     return undefined;
+  if (values.some((value) => value.type !== first.type)) return undefined;
   return {
     ...first,
     mode: values.every((value) => value.mode === "REQUIRED")
@@ -478,80 +545,4 @@ function lookupCaseInsensitive<T>(
     (candidate) => candidate.toLowerCase() === name.toLowerCase(),
   );
   return key ? { key, value: record[key] as T } : undefined;
-}
-
-interface SimpleSelectItem {
-  star?: boolean;
-  source?: string;
-  alias?: string;
-}
-interface SimpleSelect {
-  table: string;
-  items: SimpleSelectItem[];
-  complete: boolean;
-}
-
-function parseSimpleSelect(sql: string): SimpleSelect | undefined {
-  const cleaned = sql.trim().replace(/;\s*$/, "");
-  if (
-    /\b(?:WITH|UNION|JOIN|PIVOT|UNPIVOT)\b/i.test(cleaned) ||
-    /FROM\s*\(/i.test(cleaned)
-  )
-    return undefined;
-  const match = cleaned.match(
-    /^\s*SELECT\s+([\s\S]+?)\s+FROM\s+((?:`[^`]+`|[A-Za-z0-9_]+)(?:\s*\.\s*(?:`[^`]+`|[A-Za-z0-9_]+))*)(?:\s+(?:AS\s+)?[A-Za-z_][A-Za-z0-9_]*)?(?:\s+(?:WHERE|GROUP\s+BY|ORDER\s+BY|QUALIFY|HAVING|LIMIT)\b|\s*$)/i,
-  );
-  if (!match?.[1] || !match[2]) return undefined;
-  const items = splitTopLevel(match[1]).map(parseSelectItem);
-  return {
-    table: stripTicks(match[2]),
-    items,
-    complete: items.every((item) =>
-      Boolean(item.star || (item.source && item.alias)),
-    ),
-  };
-}
-
-function parseSelectItem(raw: string): SimpleSelectItem {
-  const text = raw.trim();
-  if (text === "*" || /^[A-Za-z_][A-Za-z0-9_]*\.\*$/.test(text))
-    return { star: true };
-  const match = text.match(
-    /^(?:[A-Za-z_][A-Za-z0-9_]*\.)?(?:`([^`]+)`|([A-Za-z_][A-Za-z0-9_]*))(?:\s+(?:AS\s+)?(?:`([^`]+)`|([A-Za-z_][A-Za-z0-9_]*)))?$/i,
-  );
-  const source = match?.[1] ?? match?.[2];
-  const alias = match?.[3] ?? match?.[4] ?? source;
-  return source && alias ? { source: source.trim(), alias: alias.trim() } : {};
-}
-
-function splitTopLevel(value: string): string[] {
-  const parts: string[] = [];
-  let current = "";
-  let depth = 0;
-  let quote: string | undefined;
-  for (let index = 0; index < value.length; index += 1) {
-    const char = value[index] as string;
-    if (quote) {
-      current += char;
-      if (char === quote && value[index - 1] !== "\\") quote = undefined;
-      continue;
-    }
-    if (["'", '"', "`"].includes(char)) {
-      quote = char;
-      current += char;
-      continue;
-    }
-    if (char === "(") depth += 1;
-    else if (char === ")") depth = Math.max(0, depth - 1);
-    if (char === "," && depth === 0) {
-      parts.push(current.trim());
-      current = "";
-    } else current += char;
-  }
-  if (current.trim()) parts.push(current.trim());
-  return parts;
-}
-
-function stripTicks(value: string): string {
-  return value.trim().replace(/`/g, "");
 }

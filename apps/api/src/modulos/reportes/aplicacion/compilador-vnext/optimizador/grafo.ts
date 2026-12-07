@@ -1,8 +1,10 @@
 import type { PlanCompilacionVNext, RelacionVNext } from "../ir.js";
+import { referenciasExpresion } from "./expresiones.js";
 
 export function entradasUnionDistribuibles(
   relation: Extract<RelacionVNext, { op: "union_all" }>,
   byId: ReadonlyMap<string, RelacionVNext>,
+  expressions: readonly string[],
 ): RelacionVNext[] | undefined {
   if (tieneCamposInternos(relation)) return undefined;
   const inputs = relation.inputs.map((id) => byId.get(id));
@@ -16,6 +18,47 @@ export function entradasUnionDistribuibles(
         input.fields.some((field, index) => field !== relation.fields[index]),
     )
   ) {
+    return undefined;
+  }
+  // A UNION can coerce types before the outer expression is evaluated.
+  // Distribute only when each referenced field has the same proven scalar type.
+  const scalarTypes = new Set([
+    "STRING",
+    "BOOL",
+    "BOOLEAN",
+    "INT64",
+    "INTEGER",
+    "NUMERIC",
+    "DECIMAL",
+    "BIGNUMERIC",
+    "BIGDECIMAL",
+    "FLOAT64",
+    "FLOAT",
+    "DATE",
+    "DATETIME",
+    "TIME",
+    "TIMESTAMP",
+  ]);
+  try {
+    for (const expression of expressions) {
+      for (const field of referenciasExpresion(expression)) {
+        const first = branches[0]?.fieldMetadata?.[field]?.type.toUpperCase();
+        if (
+          !first ||
+          !scalarTypes.has(first) ||
+          branches.some((branch) => {
+            const metadata = branch.fieldMetadata?.[field];
+            return (
+              !metadata ||
+              metadata.mode === "REPEATED" ||
+              metadata.type.toUpperCase() !== first
+            );
+          })
+        )
+          return undefined;
+      }
+    }
+  } catch {
     return undefined;
   }
   return branches;

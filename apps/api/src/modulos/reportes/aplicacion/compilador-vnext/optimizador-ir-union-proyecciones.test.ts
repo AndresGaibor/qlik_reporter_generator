@@ -203,6 +203,10 @@ describe("distribución segura sobre UNION ALL", () => {
     id,
     op: "native_sql",
     fields,
+    fieldMetadata: {
+      Fecha: { type: "DATE", mode: "REQUIRED" },
+      monto: { type: "NUMERIC", mode: "REQUIRED" },
+    },
     sql: `SELECT ${fields.join(", ")} FROM \`p.d.${id}\``,
     connection: "Google BigQuery:Prod",
   });

@@ -17,7 +17,7 @@ const clavesTexto =
   /^(trazaId|ejecucionReporteId|trabajoId|flujoIdQlik|hashDataflowSha256|organizacionId|tenantQlikId|codigo|codigoError|tipo|etapa|estrategia|metodo|estado|modo|propietario|servicio|senal|versionCompilador|resultado|operacion)$/;
 const valorTexto = /^[A-Za-z0-9_.:-]{1,128}$/;
 const clavesNumericas =
-  /^(duracionMs|fuentes|tablasConMetadata|camposSalida|bytesProcesados|costoEstimadoUsd|intentos|maxIntentosAlcanzado|estado|estadoQlik|retryAfter|concurrencia|enVuelo|pendientes|reservados|finalizados|fallidos|bloqueados|antiguedad.*|.*Ms|.*Total|trabajosPendientes|trabajosReservados|leasesExpirados|ejecucionesActivas|resultadosDesconocidos|ejecucionesBloqueadas|erroresReconciliacion|cancelacionesPendientes|segundosDesdeUltimaVerificacionExitosa)$/;
+  /^(versionCompilador|diagnosticos|duracionMs|fuentes|tablasConMetadata|camposSalida|bytesProcesados|costoEstimadoUsd|intentos|maxIntentosAlcanzado|estado|estadoQlik|retryAfter|concurrencia|enVuelo|pendientes|reservados|finalizados|fallidos|bloqueados|antiguedad.*|.*Ms|.*Total|trabajosPendientes|trabajosReservados|leasesExpirados|ejecucionesActivas|resultadosDesconocidos|ejecucionesBloqueadas|erroresReconciliacion|cancelacionesPendientes|segundosDesdeUltimaVerificacionExitosa)$/;
 const clavesBooleanas =
   /^(compatible|completado|maxIntentosAlcanzado|reservaPerdida|reintentable|activo)$/;
 

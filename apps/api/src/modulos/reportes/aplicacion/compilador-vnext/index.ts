@@ -51,10 +51,9 @@ export function compilarPlanDataflowVNext(
   return {
     ...emission,
     diagnostics: planFinal.diagnostics,
-    camposSalida:
-      output?.fields.filter(
-        (field) => !output.internalFields?.includes(field),
-      ) ?? [],
+    // internalFields names logical dual aliases, not hidden SQL columns.
+    // The visible schema is already relation.fields.
+    camposSalida: output?.fields ?? [],
     esquemaSalidaConocido: output?.schemaKnown ?? false,
   };
 }

@@ -10,6 +10,7 @@ import {
   compilarPlanDataflowVNext,
 } from "./compilador-vnext/index.js";
 import { ErrorCompilacionVNext } from "./compilador-vnext/modelo.js";
+import { VERSION_COMPILADOR } from "./compilador-vnext/version.js";
 import { localizarComponenteDataflow } from "./contexto-diagnostico-dataflow.js";
 import { parsearDataflow } from "./parser-dataflow.js";
 import { resolverFuentesSql } from "./sql-bigquery-seguro.js";
@@ -227,6 +228,8 @@ export async function prepararDataflowActual(
     resumen.camposSalida = camposSalida.length;
     registradorConsola.info("dataflow.compilacion.ok", {
       ...contexto,
+      versionCompilador: VERSION_COMPILADOR,
+      diagnosticos: compilacion.diagnostics.length,
       duracionMs: Date.now() - inicio,
       fuentes: fuentes.size,
       camposSalida: camposSalida.length,
@@ -255,6 +258,7 @@ export async function prepararDataflowActual(
     }
     registradorConsola.advertencia("dataflow.preparacion.fallida", {
       ...contexto,
+      versionCompilador: VERSION_COMPILADOR,
       etapa,
       duracionMs: Date.now() - inicio,
       codigo:

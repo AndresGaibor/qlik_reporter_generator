@@ -183,6 +183,20 @@ function normalizarIdCte(id: string): string {
   return normalized || "relation";
 }
 
+function seleccionVisible(
+  input: RelacionVNext | undefined,
+  includeInternal: boolean,
+): string {
+  if (
+    includeInternal ||
+    !input?.schemaKnown ||
+    !input.fields.length ||
+    !input.internalFields?.length
+  )
+    return "*";
+  return input.fields.map(quote).join(", ");
+}
+
 export function emitirRelacion(
   relation: RelacionVNext,
   byId: Map<string, RelacionVNext>,
@@ -234,7 +248,7 @@ export function emitirRelacion(
           ? { dualComponents: input.dualComponents }
           : {}),
       };
-      return `SELECT *\nFROM ${wrap(emit(relation.input, true), "src")}\nWHERE ${qlik(relation.condition, "condition", filterEnvironment)}`;
+      return `SELECT ${seleccionVisible(input, includeInternal)}\nFROM ${wrap(emit(relation.input, true), "src")}\nWHERE ${qlik(relation.condition, "condition", filterEnvironment)}`;
     }
     case "project": {
       const input = byId.get(relation.input);
@@ -315,7 +329,7 @@ export function emitirRelacion(
         ...environment,
         ...metadataDeEntrada(input, environment),
       };
-      return `SELECT *\nFROM ${wrap(emit(relation.input, true), "src")}\nORDER BY ${relation.orderBy
+      return `SELECT ${seleccionVisible(input, includeInternal)}\nFROM ${wrap(emit(relation.input, true), "src")}\nORDER BY ${relation.orderBy
         .map(
           (item) =>
             `${qlik(item.expression, "value", sortEnvironment)} ${item.direction.toUpperCase()}`,
@@ -345,9 +359,9 @@ export function emitirRelacion(
               `${qlik(item.expression, "value", orderEnvironment)} ${item.direction.toUpperCase()}`,
           )
           .join(", ");
-        return `SELECT *\nFROM ${wrap(emit(input.input, true), "src")}\nORDER BY ${order}\nLIMIT ${limit}`;
+        return `SELECT ${seleccionVisible(byId.get(input.input), includeInternal)}\nFROM ${wrap(emit(input.input, true), "src")}\nORDER BY ${order}\nLIMIT ${limit}`;
       }
-      return `SELECT *\nFROM ${wrap(emit(relation.input, true), "src")}\nLIMIT ${limit}`;
+      return `SELECT ${seleccionVisible(input, includeInternal)}\nFROM ${wrap(emit(relation.input, true), "src")}\nLIMIT ${limit}`;
     }
     case "join":
       return emitirJoin(relation, byId, emit);
