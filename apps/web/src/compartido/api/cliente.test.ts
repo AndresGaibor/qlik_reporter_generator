@@ -104,3 +104,61 @@ describe("ClienteApi", () => {
     expect(JSON.parse(String(opciones.body))).toEqual({ nombre: "Nueva" });
   });
 });
+
+it("usa el mensaje público marcado por el servidor en una respuesta 5xx", async () => {
+  globalThis.fetch = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({
+          exito: false,
+          error: {
+            codigo: "SETUP_ERROR",
+            mensaje: "No se pudo completar la configuración inicial",
+            mensajePublico: true,
+            referencia: "INC-1234",
+          },
+        }),
+        { status: 500, headers: { "content-type": "application/json" } },
+      ),
+  ) as unknown as typeof fetch;
+
+  const cliente = new ClienteApi("/api");
+  const error = await cliente.get("/prueba").catch((causa) => causa);
+
+  expect((error as Error).message).toBe(
+    "No se pudo completar la configuración inicial",
+  );
+  expect((error as ErrorClienteApi).referencia).toBe("INC-1234");
+});
+
+it("descarta mensaje y detalles internos de una respuesta 5xx", async () => {
+  globalThis.fetch = vi.fn(
+    async () =>
+      new Response(
+        JSON.stringify({
+          exito: false,
+          error: {
+            codigo: "INTERNO",
+            mensaje: "Cookie: a=1 password=hunter2 SELECT * FROM t",
+            detalles: { sql: "SELECT * FROM t" },
+            trazaId: "trace-2026-0042",
+          },
+        }),
+        { status: 500, headers: { "content-type": "application/json" } },
+      ),
+  ) as unknown as typeof fetch;
+
+  const cliente = new ClienteApi("/api");
+  const error = await cliente.get("/prueba").catch((causa) => causa);
+
+  expect(error).toBeInstanceOf(ErrorClienteApi);
+  if (!(error instanceof ErrorClienteApi)) {
+    throw new Error("Se esperaba ErrorClienteApi");
+  }
+  expect(error.message).toBe(
+    "El servidor tuvo un problema. Por favor intenta más tarde.",
+  );
+  expect(error.detalles).toBeUndefined();
+  expect(error.referencia).toBe("trace-2026-0042");
+  expect(JSON.stringify(error)).not.toContain("hunter2");
+});

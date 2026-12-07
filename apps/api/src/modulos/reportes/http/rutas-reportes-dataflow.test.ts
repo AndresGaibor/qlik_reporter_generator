@@ -504,6 +504,81 @@ describe("fachada /api/reportes para Dataflows", () => {
     expect(qlik.obtenerScriptApp).toHaveBeenCalledWith("app-real-1", "current");
   });
 
+  it("reserva la información técnica para el perfil autorizado fuera del modo usuario final", async () => {
+    const qlik = {
+      listarFlujos: vi.fn(async () => [{ id: "df-1", appId: "app-1", name: "Ventas" }]),
+      obtenerScriptApp: vi.fn(async () => ({ script: "LOAD id; SQL SELECT id FROM `p.d.t`;" })),
+      validarScriptApp: vi.fn(async () => ({ errores: [], advertencias: [] })),
+    };
+    const ejecucion = {
+      id: "11111111-1111-4111-8111-111111111111",
+      organizacionId: "org-1",
+      tenantQlikId: "tenant-1",
+      flujoIdQlik: "df-1",
+      flujoNombreSnapshot: "Ventas",
+      automatizacionIdQlik: "auto-1",
+      ejecutadoPorUsuarioId: "user-1",
+      ejecutadoPorNombre: "Ana",
+      ejecutadoPorCorreo: "ana@empresa.com",
+      hashDataflowSha256: "a".repeat(64),
+      scriptDataflow: "LOAD secreto;",
+      sqlBigQueryCompilado: "SELECT secreto",
+      scriptExportacion: "EXPORT secreto",
+      uriBaseGcs: "gs://bucket/ventas/",
+      estado: "completada",
+      versionCompilador: 9,
+      etapaError: null,
+      mensajeError: null,
+      creadoEn: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const repo = {
+      listarEjecuciones: vi.fn(async () => [ejecucion]),
+      listarUltimasEjecucionesPorFlujo: vi.fn(async () => []),
+      listarJobsBigQueryPorEjecucionIds: vi.fn(async () => new Map()),
+      listarJobsBigQueryPorEjecucion: vi.fn(async () => []),
+    };
+    const admin = appCon(qlik, { repositorioReportes: repo });
+    const adminEjecuciones = (await (await admin.request("/api/reportes/df-1/ejecuciones")).json()).datos;
+    expect(adminEjecuciones[0].scriptDataflow).toBe("LOAD secreto;");
+    expect(adminEjecuciones[0].hashDataflowSha256).toBe("a".repeat(64));
+
+    const adminResumen = (await (await admin.request("/api/reportes/df-1/resumen")).json()).datos;
+    expect(adminResumen.fuentes[0].dataset).toBeTruthy();
+
+    const usuario = appCon(qlik, {
+      repositorioReportes: repo,
+      resolverSesion: async () => ({ ...sesion, roles: ["usuario" as const] }),
+    });
+    const usuarioPreflight = (await (await usuario.request("/api/reportes/df-1/preflight")).json()).datos;
+    expect(usuarioPreflight.sqlBigQuery).toBe("");
+    expect(usuarioPreflight.hashDataflowSha256).toBe("");
+    const usuarioResumen = (await (await usuario.request("/api/reportes/df-1/resumen")).json()).datos;
+    expect(usuarioResumen.fuentes[0].dataset).toBeUndefined();
+    expect(usuarioResumen.fuentes[0].tabla).toBeUndefined();
+    const usuarioEjecuciones = (await (await usuario.request("/api/reportes/df-1/ejecuciones")).json()).datos;
+    expect(usuarioEjecuciones[0].scriptDataflow).toBe("");
+    expect(usuarioEjecuciones[0].sqlBigQueryCompilado).toBe("");
+    expect(usuarioEjecuciones[0].ejecutadoPorCorreo).toBeNull();
+
+    const final = appCon(qlik, { repositorioReportes: repo });
+    const finalPreflight = (
+      await (
+        await final.request("/api/reportes/df-1/preflight", {
+          headers: { Cookie: "qlik_vista_usuario_final=1" },
+        })
+      ).json()
+    ).datos;
+    expect(finalPreflight.sqlBigQuery).toBe("");
+    const finalEjecuciones = (
+      await (
+        await final.request("/api/reportes/df-1/ejecuciones", {
+          headers: { Cookie: "qlik_vista_usuario_final=1" },
+        })
+      ).json()
+    ).datos;
+    expect(finalEjecuciones[0].scriptDataflow).toBe("");
+  });
+
   it("rechaza un Dataflow que no está disponible en el tenant", async () => {
     const app = appCon({ listarFlujos: vi.fn(async () => []) });
     const respuesta = await app.request("/api/reportes/df-1");

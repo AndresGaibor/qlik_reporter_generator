@@ -1,0 +1,1237 @@
+diff --git a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts
+index 29f0f95..ce9c786 100644
+--- a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts
++++ b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts
+@@ -413,6 +413,57 @@ describe("fachada /api/reportes para Dataflows", () => {
+     ]);
+   });
+ 
++  it("usa la modificación posterior a la ejecución y deja al final los reportes sin fechas", async () => {
++    const listarUltimasEjecucionesPorFlujo = vi.fn(async () => [
++      {
++        flujoIdQlik: "df-ejecutado",
++        ultimaEjecucionEn: new Date("2026-08-10T10:00:00Z"),
++      },
++    ]);
++    const app = appCon(
++      {
++        listarFlujos: vi.fn(async () => [
++          {
++            id: "df-ejecutado",
++            name: "Ejecutado",
++            createdAt: "2026-01-01T00:00:00Z",
++            updatedAt: "2026-08-20T10:00:00Z",
++          },
++          {
++            id: "df-solo-creado",
++            name: "Solo creado",
++            createdAt: "2026-05-01T00:00:00Z",
++          },
++          { id: "df-sin-fechas", name: "Sin fechas" },
++        ]),
++      },
++      {
++        repositorioReportes: {
++          listarUltimasEjecucionesPorFlujo,
++          listarEjecuciones: vi.fn(async () => []),
++        } as never,
++      },
++    );
++
++    const respuesta = await app.request("/api/reportes");
++    const datos = (await respuesta.json()).datos;
++
++    expect(datos.map((reporte: { id: string }) => reporte.id)).toEqual([
++      "df-ejecutado",
++      "df-solo-creado",
++      "df-sin-fechas",
++    ]);
++    expect(datos[0]).toMatchObject({
++      ultimaEjecucionEn: "2026-08-10T10:00:00.000Z",
++      modificadoEn: "2026-08-20T10:00:00Z",
++    });
++    expect(datos[2]).toMatchObject({
++      ultimaEjecucionEn: null,
++      creadoEn: null,
++      modificadoEn: null,
++    });
++  });
++
+   it("expone la carpeta canónica de descargas en lista y detalle", async () => {
+     const app = appCon({
+       listarFlujos: vi.fn(async () => [
+diff --git a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
+index ae36f6d..aab2f8d 100644
+--- a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
++++ b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
+@@ -720,30 +720,36 @@ export function filtrarFlujosVisibles(
+       );
+ }
+ 
++type ReporteConActividad = {
++  nombre: string;
++  creadoEn: string | null;
++  modificadoEn: string | null;
++  ultimaEjecucionEn: string | null;
++};
++
++function instanteActividad(valor: string | null): number {
++  if (!valor) return Number.NEGATIVE_INFINITY;
++  const instante = Date.parse(valor);
++  return Number.isNaN(instante) ? Number.NEGATIVE_INFINITY : instante;
++}
++
++/** Última actividad real: el instante más reciente entre creación, edición y ejecución. */
++function ultimaActividadReporte(reporte: ReporteConActividad): number {
++  return Math.max(
++    instanteActividad(reporte.ultimaEjecucionEn),
++    instanteActividad(reporte.creadoEn),
++    instanteActividad(reporte.modificadoEn),
++  );
++}
++
+ function compararActividadReporte(
+-  a: {
+-    nombre: string;
+-    creadoEn: string | null;
+-    modificadoEn: string | null;
+-    ultimaEjecucionEn: string | null;
+-  },
+-  b: {
+-    nombre: string;
+-    creadoEn: string | null;
+-    modificadoEn: string | null;
+-    ultimaEjecucionEn: string | null;
+-  },
++  a: ReporteConActividad,
++  b: ReporteConActividad,
+ ) {
+-  const actividadA = Date.parse(
+-    a.ultimaEjecucionEn ?? a.creadoEn ?? a.modificadoEn ?? "",
+-  );
+-  const actividadB = Date.parse(
+-    b.ultimaEjecucionEn ?? b.creadoEn ?? b.modificadoEn ?? "",
+-  );
+-  const diferencia =
+-    (Number.isNaN(actividadB) ? 0 : actividadB) -
+-    (Number.isNaN(actividadA) ? 0 : actividadA);
+-  return diferencia || a.nombre.localeCompare(b.nombre, "es");
++  const actividadA = ultimaActividadReporte(a);
++  const actividadB = ultimaActividadReporte(b);
++  if (actividadA !== actividadB) return actividadB > actividadA ? 1 : -1;
++  return a.nombre.localeCompare(b.nombre, "es");
+ }
+ 
+ function esEjecucionActiva(ejecucion: { estado: string }) {
+diff --git a/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx b/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
+new file mode 100644
+index 0000000..ee565dc
+--- /dev/null
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
+@@ -0,0 +1,32 @@
++import { renderToStaticMarkup } from "react-dom/server";
++import { expect, test } from "vitest";
++import { EstadoError } from "./estado-error";
++
++test("muestra un detalle sanitizado y una referencia para soporte", () => {
++  const html = renderToStaticMarkup(
++    <EstadoError
++      titulo="No se pudieron cargar los reportes"
++      descripcion="Inténtalo nuevamente."
++      referencia="inc-2026-0042"
++      mensaje={
++        "Authorization: Bearer token-secreto password=hunter2 SELECT * FROM usuarios WHERE id = 1 at handler (/srv/app/src/x.ts:10:5) persona@empresa.com"
++      }
++    />,
++  );
++
++  expect(html).toContain("Información para soporte");
++  expect(html).toContain("Referencia: inc-2026-0042");
++  expect(html).not.toContain("Bearer");
++  expect(html).not.toContain("hunter2");
++  expect(html).not.toContain("SELECT");
++  expect(html).not.toContain("/srv/");
++  expect(html).not.toContain("persona@empresa.com");
++});
++
++test("omite referencias con formato inesperado", () => {
++  const html = renderToStaticMarkup(
++    <EstadoError mensaje="Fallo" referencia="<script>alert(1)</script>" />,
++  );
++  expect(html).not.toContain("Referencia:");
++  expect(html).not.toContain("<script>");
++});
+diff --git a/apps/web/src/compartido/componentes/feedback/estado-error.tsx b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+index d26d2a6..6956bca 100644
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+@@ -1,5 +1,6 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
++import { sanitizarDetalleSoporte } from "@/compartido/utiles/sanitizar-detalle";
+ 
+ export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
+ 
+@@ -8,6 +9,7 @@ interface EstadoErrorProps {
+   tipo?: TipoError;
+   titulo?: string;
+   descripcion?: string;
++  referencia?: string;
+   onReintentar?: () => void;
+ }
+ 
+@@ -79,10 +81,15 @@ export function EstadoError({
+   tipo: tipoForzado,
+   titulo,
+   descripcion,
++  referencia,
+   onReintentar,
+ }: EstadoErrorProps) {
+   const tipo = tipoForzado ?? clasificarError(mensaje);
+   const copia = COPIAS_POR_TIPO[tipo];
++  const detalle = sanitizarDetalleSoporte(mensaje);
++  const referenciaSegura = referencia?.match(/^[A-Za-z0-9._-]{4,64}$/)
++    ? referencia
++    : null;
+ 
+   return (
+     <div
+@@ -100,16 +107,21 @@ export function EstadoError({
+         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
+           {descripcion ?? copia.descripcion}
+         </p>
+-        {mensaje && (
++        {referenciaSegura && (
++          <p className="mt-2 font-mono text-xs text-ink-500">
++            Referencia: {referenciaSegura}
++          </p>
++        )}
++        {detalle && (
+           <details className="mt-3">
+             <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700">
+               Información para soporte
+             </summary>
+             <p
+-              className="mt-1 text-left rounded bg-danger-50 px-3 py-2 text-xs text-danger-700"
++              className="mt-1 text-left rounded bg-danger-50 px-3 py-2 text-xs break-words text-danger-700"
+               data-detalle-error
+             >
+-              {mensaje}
++              {detalle}
+             </p>
+           </details>
+         )}
+diff --git a/apps/web/src/compartido/utiles/sanitizar-detalle.test.ts b/apps/web/src/compartido/utiles/sanitizar-detalle.test.ts
+new file mode 100644
+index 0000000..8815cac
+--- /dev/null
++++ b/apps/web/src/compartido/utiles/sanitizar-detalle.test.ts
+@@ -0,0 +1,58 @@
++import { expect, test } from "vitest";
++import { sanitizarDetalleSoporte } from "./sanitizar-detalle";
++
++test("conserva mensajes seguros", () => {
++  expect(sanitizarDetalleSoporte("El servidor no responde")).toBe(
++    "El servidor no responde",
++  );
++  expect(sanitizarDetalleSoporte(undefined)).toBe("");
++});
++
++test("oculta cabeceras y credenciales", () => {
++  const texto = sanitizarDetalleSoporte(
++    "Authorization: Bearer abc123.def456 password=hunter2 token=abc123",
++  );
++  expect(texto).not.toContain("Bearer");
++  expect(texto).not.toContain("hunter2");
++  expect(texto).not.toContain("abc123");
++  expect(texto).toContain("Authorization=[omitido]");
++});
++
++test("oculta tokens JWT y valores largos", () => {
++  const jwt =
++    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.firmaSeguraDeEjemplo";
++  const texto = sanitizarDetalleSoporte(`Sesión inválida ${jwt}`);
++  expect(texto).not.toContain(jwt);
++  expect(texto).toContain("[token omitido]");
++});
++
++test("oculta consultas SQL", () => {
++  const texto = sanitizarDetalleSoporte(
++    "Fallo al ejecutar SELECT * FROM usuarios WHERE correo = 'x'",
++  );
++  expect(texto).not.toContain("SELECT");
++  expect(texto).toContain("[consulta SQL omitida]");
++});
++
++test("oculta trazas y rutas internas", () => {
++  const texto = sanitizarDetalleSoporte(
++    "Error interno\n    at handler (/srv/app/src/reportes.ts:42:13)",
++  );
++  expect(texto).not.toContain("reportes.ts");
++  expect(texto).not.toContain("/srv/");
++  expect(texto).not.toContain("at handler");
++});
++
++test("oculta correos de otros usuarios", () => {
++  const texto = sanitizarDetalleSoporte(
++    "No se encontró el usuario persona@empresa.com",
++  );
++  expect(texto).not.toContain("persona@empresa.com");
++  expect(texto).toContain("[correo omitido]");
++});
++
++test("limita el tamaño del detalle", () => {
++  const texto = sanitizarDetalleSoporte("dato ".repeat(400));
++  expect(texto.length).toBeLessThanOrEqual(401);
++  expect(texto.endsWith("…")).toBe(true);
++});
+diff --git a/apps/web/src/compartido/utiles/sanitizar-detalle.ts b/apps/web/src/compartido/utiles/sanitizar-detalle.ts
+new file mode 100644
+index 0000000..32c67bb
+--- /dev/null
++++ b/apps/web/src/compartido/utiles/sanitizar-detalle.ts
+@@ -0,0 +1,39 @@
++const REGLAS: Array<[RegExp, string]> = [
++  [
++    /\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)\b\s*[:=]\s*(?:(?:bearer|basic)\s+)?("[^"]*"|'[^']*'|[^\s,;]+)/gi,
++    "$1=[omitido]",
++  ],
++  [
++    /\b(password|passwd|contraseña|token|access_token|refresh_token|api[_-]?key|secret|client[_-]?secret)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;&]+)/gi,
++    "$1=[omitido]",
++  ],
++  [/\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g, "[token omitido]"],
++  [
++    /\b(?:select|insert|update|delete|merge)\b[^\n]*\b(?:from|into|set|values|where|join)\b[^\n]*/gi,
++    "[consulta SQL omitida]",
++  ],
++  [/\b(?:traceback|stack trace)\b[\s\S]*/gi, ""],
++  [/\n?\s*at\s+[^\n]+/gi, ""],
++  [
++    /\/(?:home|Users|root|app|srv|var|opt|tmp|etc|usr)\/[^\s'",;)]+/g,
++    "[ruta interna omitida]",
++  ],
++  [/[A-Za-z]:\\[^\s'",;)]+/g, "[ruta interna omitida]"],
++  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[correo omitido]"],
++  [/\b[A-Za-z0-9+/=_-]{32,}\b/g, "[valor omitido]"],
++];
++
++/**
++ * Prepara un mensaje técnico para mostrarlo al usuario final:
++ * elimina credenciales, SQL, trazas, rutas internas y correos.
++ */
++export function sanitizarDetalleSoporte(valor?: string | null): string {
++  if (!valor) return "";
++  let texto = valor;
++  for (const [patron, reemplazo] of REGLAS) {
++    texto = texto.replace(patron, reemplazo);
++  }
++  texto = texto.replace(/\s+/g, " ").trim();
++  if (texto.length > 400) texto = `${texto.slice(0, 400)}…`;
++  return texto;
++}
+diff --git a/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx b/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx
+index 05028a0..073157d 100644
+--- a/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx
++++ b/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx
+@@ -1,7 +1,7 @@
+ import { act } from "react";
+ import { type Root, createRoot } from "react-dom/client";
+ import { renderToStaticMarkup } from "react-dom/server";
+-import { afterEach, expect, test } from "vitest";
++import { afterEach, expect, test, vi } from "vitest";
+ import { ListaReportes } from "./lista-reportes";
+ 
+ (
+@@ -82,7 +82,7 @@ test("usa la fecha de creación cuando el reporte nunca se ha ejecutado", () =>
+           espacioId: "sp-1",
+           espacioNombre: "Comercial",
+           creadoEn: "2026-08-19T10:05:00Z",
+-          modificadoEn: "2026-08-20T12:00:00Z",
++          modificadoEn: "2026-08-18T12:00:00Z",
+           ultimaEjecucionEn: null,
+         },
+       ],
+@@ -136,12 +136,145 @@ test("organiza las acciones secundarias en un menú accesible", () => {
+     }),
+   );
+ 
+-  expect(html).toContain("lg:grid-cols-[");
++  expect(html).toContain("<table");
++  expect(html).toContain("<caption");
++  expect(html).toContain('scope="col"');
++  expect(html).toContain('aria-sort="descending"');
+   expect(html).toContain("Acciones de Ventas");
+   expect(html).toContain("Ejecutar");
+   expect(html).not.toContain("Ver detalles</a>");
+ });
+ 
++function htmlDe(
++  reporte: Record<string, unknown>,
++  props: Partial<Parameters<typeof ListaReportes>[0]> = {},
++) {
++  return renderToStaticMarkup(
++    ListaReportes({
++      reportes: [
++        {
++          id: "77777777-7777-4777-8777-777777777777",
++          nombre: "Reporte",
++          espacioId: "sp-1",
++          espacioNombre: "Comercial",
++          ...reporte,
++        },
++      ],
++      idEjecutando: null,
++      onEjecutar: () => {},
++      hayFiltros: false,
++      ...props,
++    } as Parameters<typeof ListaReportes>[0]),
++  );
++}
++
++test("muestra la actividad cronológicamente más reciente con su tipo", () => {
++  const html = htmlDe({
++    creadoEn: "2026-07-01T10:00:00Z",
++    modificadoEn: "2026-08-20T10:00:00Z",
++    ultimaEjecucionEn: "2026-08-10T10:00:00Z",
++  });
++  expect(html).toContain("20 ago 2026");
++  expect(html).toContain("Modificación");
++  expect(html).not.toContain("10 ago 2026");
++});
++
++test("no duplica el mensaje cuando no hay actividad", () => {
++  const html = htmlDe({
++    creadoEn: null,
++    modificadoEn: null,
++    ultimaEjecucionEn: null,
++  });
++  expect(html.match(/Sin actividad/g)).toHaveLength(1);
++  expect(html).not.toContain("Sin ejecuciones");
++});
++
++test("prioriza el inicio de ejecución cuando coincide con la modificación", () => {
++  const html = htmlDe({
++    creadoEn: "2026-07-01T10:00:00Z",
++    modificadoEn: "2026-08-20T10:00:00Z",
++    ultimaEjecucionEn: "2026-08-20T10:00:00Z",
++  });
++  expect(html).toContain("Inicio de ejecución");
++  expect(html).not.toContain("Modificación");
++});
++
++test("ignora fechas inválidas y mantiene la actividad válida", () => {
++  expect(
++    htmlDe({
++      creadoEn: "no-es-fecha",
++      modificadoEn: "2026-13-40T00:00:00Z",
++      ultimaEjecucionEn: null,
++    }),
++  ).toContain("Sin actividad");
++  expect(
++    htmlDe({
++      creadoEn: "2026-07-01T10:00:00Z",
++      modificadoEn: "2026-13-40T00:00:00Z",
++      ultimaEjecucionEn: null,
++    }),
++  ).toContain("1 jul 2026");
++});
++
++test("el nombre es un enlace neutro, sin subrayado ni verde de marca", () => {
++  const enlace = /<a[^>]*href="\/reportes\/[^"]*"[^>]*>/.exec(htmlDe({}))?.[0];
++  expect(enlace).toContain("font-medium text-ink-700");
++  expect(enlace).not.toContain("underline");
++  expect(enlace).not.toContain("text-brand");
++});
++
++test("abre el detalle desde la fila y aísla las acciones", async () => {
++  const asignar = vi.fn();
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  const onEjecutar = vi.fn();
++  act(() =>
++    root?.render(
++      <ListaReportes
++        reportes={[
++          {
++            id: "88888888-8888-4888-8888-888888888888",
++            nombre: "Ventas",
++            espacioId: "sp-1",
++            espacioNombre: "Comercial",
++            modificadoEn: "2026-09-09T13:49:00Z",
++          },
++        ]}
++        idEjecutando={null}
++        onEjecutar={onEjecutar}
++        onAbrirDetalle={asignar}
++        hayFiltros={false}
++      />,
++    ),
++  );
++
++  const fila = container.querySelector<HTMLTableRowElement>("tbody tr");
++  act(() => fila?.click());
++  expect(asignar).toHaveBeenCalledWith(
++    "/reportes/88888888-8888-4888-8888-888888888888",
++  );
++
++  asignar.mockClear();
++  const ejecutar = [...container.querySelectorAll("button")].find((boton) =>
++    boton.textContent?.includes("Ejecutar"),
++  );
++  act(() => ejecutar?.click());
++  expect(onEjecutar).toHaveBeenCalledOnce();
++  expect(asignar).not.toHaveBeenCalled();
++
++  const seleccion = vi.spyOn(window, "getSelection").mockReturnValue({
++    toString: () => "texto seleccionado",
++  } as unknown as Selection);
++  const celda = container.querySelector<HTMLElement>(
++    "td[data-etiqueta='Espacio']",
++  );
++  act(() => celda?.click());
++  expect(asignar).not.toHaveBeenCalled();
++
++  seleccion.mockRestore();
++});
++
+ test("abre el menú de acciones, navega con el teclado, cierra con Escape y devuelve el foco", async () => {
+   container = document.createElement("div");
+   document.body.append(container);
+diff --git a/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx b/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
+index 0b8ec85..8ec77f6 100644
+--- a/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
++++ b/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
+@@ -1,10 +1,15 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Icon } from "@/compartido/componentes/ui/icon";
+ import type { ResumenReporte } from "@qlik/contratos";
+-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+-
+-const COLUMNAS =
+-  "lg:grid-cols-[minmax(0,2.8fr)_minmax(130px,1.2fr)_minmax(150px,1.5fr)_minmax(160px,1.6fr)_150px]";
++import {
++  type KeyboardEvent,
++  type MouseEvent,
++  type ReactNode,
++  useEffect,
++  useId,
++  useRef,
++  useState,
++} from "react";
+ 
+ interface Props {
+   reportes: ResumenReporte[];
+@@ -15,6 +20,8 @@ interface Props {
+   hayFiltros: boolean;
+   soloBusqueda?: boolean;
+   onLimpiarFiltros?: () => void;
++  /** Seam para pruebas; por defecto navega con location.assign. */
++  onAbrirDetalle?: (url: string) => void;
+   pie?: ReactNode;
+ }
+ 
+@@ -27,6 +34,7 @@ export function ListaReportes({
+   hayFiltros,
+   soloBusqueda = false,
+   onLimpiarFiltros,
++  onAbrirDetalle,
+   pie,
+ }: Props) {
+   if (reportes.length === 0) {
+@@ -54,116 +62,236 @@ export function ListaReportes({
+   }
+   return (
+     <div className="overflow-visible rounded-lg border border-line-200 bg-surface">
+-      <div
+-        className={`hidden ${COLUMNAS} gap-4 border-b border-line-200 px-4 py-2.5 text-xs font-medium text-ink-500 lg:grid`}
+-      >
+-        <span>Reporte</span>
+-        <span>Espacio</span>
+-        <span>Creado por</span>
+-        <span title="Ordenado de más reciente a más antiguo">
+-          Última actividad <span aria-hidden="true">↓</span>
+-          <span className="sr-only">
+-            . Ordenado de más reciente a más antiguo.
+-          </span>
+-        </span>
+-        <span className="text-right">Acciones</span>
+-      </div>
+-      <div className="divide-y divide-line-200">
+-        {reportes.map((reporte) => {
+-          const ejecutando = idEjecutando === reporte.id;
+-          const detalleUrl = `/reportes/${reporte.id}`;
+-          const actividad = obtenerActividadReporte(reporte);
+-          return (
+-            <div
+-              key={reporte.id}
+-              className={`grid gap-3 px-4 py-2 transition-colors hover:bg-hover/60 ${COLUMNAS} lg:items-center lg:gap-4`}
++      <table className="block w-full border-collapse text-left lg:table lg:table-fixed">
++        <caption className="sr-only">Listado de reportes</caption>
++        <colgroup className="hidden lg:table-column-group">
++          <col className="w-[30%]" />
++          <col className="w-[15%]" />
++          <col className="w-[19%]" />
++          <col className="w-[22%]" />
++          <col className="w-[14%]" />
++        </colgroup>
++        <thead className="hidden border-b border-line-200 lg:table-header-group">
++          <tr>
++            <th
++              scope="col"
++              className="px-4 py-2.5 text-xs font-medium text-ink-500"
++            >
++              Reporte
++            </th>
++            <th
++              scope="col"
++              className="px-4 py-2.5 text-xs font-medium text-ink-500"
+             >
+-              <div className="group relative flex min-w-0 flex-wrap items-center gap-2">
+-                <a
+-                  href={detalleUrl}
+-                  title={reporte.nombre}
+-                  className="min-w-0 truncate rounded-sm font-semibold text-brand-700 underline decoration-1 underline-offset-2 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++              Espacio
++            </th>
++            <th
++              scope="col"
++              className="px-4 py-2.5 text-xs font-medium text-ink-500"
++            >
++              Creado por
++            </th>
++            <th
++              scope="col"
++              aria-sort="descending"
++              title="Ordenado de más reciente a más antiguo"
++              className="px-4 py-2.5 text-xs font-medium text-ink-500"
++            >
++              Última actividad <span aria-hidden="true">↓</span>
++            </th>
++            <th
++              scope="col"
++              className="px-4 py-2.5 text-right text-xs font-medium text-ink-500"
++            >
++              Acciones
++            </th>
++          </tr>
++        </thead>
++        <tbody className="block lg:table-row-group">
++          {reportes.map((reporte) => {
++            const ejecutando = idEjecutando === reporte.id;
++            const detalleUrl = `/reportes/${reporte.id}`;
++            const actividad = obtenerActividadReporte(reporte);
++            return (
++              <tr
++                key={reporte.id}
++                tabIndex={-1}
++                onClick={(evento) =>
++                  alHacerClicFila(evento, detalleUrl, onAbrirDetalle)
++                }
++                onKeyDown={(evento) =>
++                  alHacerClicFila(evento, detalleUrl, onAbrirDetalle)
++                }
++                className="block cursor-pointer border-b border-line-200 px-4 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover focus-within:bg-hover lg:table-row lg:px-0 lg:py-0"
++              >
++                <td
++                  data-etiqueta="Reporte"
++                  className="flex min-w-0 items-start gap-2 px-0 py-1 text-base before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                 >
+-                  {reporte.nombre}
+-                </a>
+-                <span
+-                  aria-hidden="true"
+-                  className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover:block group-focus-within:block"
++                  <div className="flex min-w-0 flex-wrap items-center gap-2">
++                    <NombreReporte nombre={reporte.nombre} href={detalleUrl} />
++                    {reporte.compartidoConmigo && (
++                      <span className="inline-flex items-center gap-1 text-xs text-ink-500">
++                        <Icon name="users" size="sm" className="text-ink-400" />
++                        Compartido contigo
++                      </span>
++                    )}
++                    {!reporte.compartidoConmigo &&
++                      reporte.compartidoTodaOrganizacion && (
++                        <span className="inline-flex items-center gap-1 text-xs text-ink-500">
++                          <Icon
++                            name="users"
++                            size="sm"
++                            className="text-ink-400"
++                          />
++                          Compartido con la organización
++                        </span>
++                      )}
++                  </div>
++                </td>
++                <td
++                  data-etiqueta="Espacio"
++                  className="flex min-w-0 items-start gap-2 px-0 py-1 text-base text-ink-700 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                 >
+-                  {reporte.nombre}
+-                </span>
+-                {reporte.compartidoConmigo && (
+-                  <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-500">
+-                    <Icon name="users" size="sm" className="text-ink-400" />
+-                    Compartido contigo
++                  <span className="min-w-0 break-words">
++                    {reporte.espacioNombre ?? "Personal"}
+                   </span>
+-                )}
+-                {!reporte.compartidoConmigo &&
+-                  reporte.compartidoTodaOrganizacion && (
+-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-500">
+-                      <Icon name="users" size="sm" className="text-ink-400" />
+-                      Compartido con la organización
+-                    </span>
+-                  )}
+-              </div>
+-              <div className="group relative min-w-0">
+-                <p
+-                  className="truncate text-base text-ink-700"
+-                  title={reporte.espacioNombre ?? "Personal"}
++                </td>
++                <td
++                  data-etiqueta="Creado por"
++                  className="flex min-w-0 items-start gap-2 px-0 py-1 text-base text-ink-700 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                 >
+-                  {reporte.espacioNombre ?? "Personal"}
+-                </p>
+-                <span
+-                  aria-hidden="true"
+-                  className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-xs rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover:block"
++                  <span className="min-w-0 break-words">
++                    {reporte.creadoPorNombre ?? "No disponible"}
++                  </span>
++                </td>
++                <td
++                  data-etiqueta="Última actividad"
++                  className="flex min-w-0 items-start gap-2 px-0 py-1 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
+                 >
+-                  {reporte.espacioNombre ?? "Personal"}
+-                </span>
+-              </div>
+-              <p
+-                className="truncate text-base text-ink-700"
+-                title={reporte.creadoPorNombre ?? "No disponible"}
+-              >
+-                {reporte.creadoPorNombre ?? "No disponible"}
+-              </p>
+-              <div className="min-w-0">
+-                <span className="block whitespace-nowrap text-base text-ink-700">
+-                  {actividad.fecha
+-                    ? formatearFechaReporte(actividad.fecha)
+-                    : "Sin ejecuciones"}
+-                </span>
+-                <span className="block text-xs text-ink-500">
+-                  {actividad.etiqueta}
+-                </span>
+-              </div>
+-              <div className="flex items-center justify-end gap-2">
+-                <Button
+-                  variant="outline"
+-                  size="sm"
+-                  data-accion="ejecutar"
+-                  disabled={ejecutando}
+-                  onClick={() => onEjecutar(reporte)}
+-                  className="gap-1.5 border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50"
++                  <div className="min-w-0">
++                    <span className="block whitespace-nowrap text-base text-ink-700">
++                      {actividad.fecha
++                        ? formatearFechaReporte(actividad.fecha)
++                        : "Sin actividad"}
++                    </span>
++                    {actividad.etiqueta && (
++                      <span className="block text-xs text-ink-500">
++                        {actividad.etiqueta}
++                      </span>
++                    )}
++                  </div>
++                </td>
++                <td
++                  data-etiqueta="Acciones"
++                  className="flex items-center justify-between gap-2 px-0 py-1 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:text-right lg:before:hidden"
+                 >
+-                  <Icon name="play" size="sm" />
+-                  {ejecutando ? "Iniciando…" : "Ejecutar"}
+-                </Button>
+-                <MenuAccionesReporte
+-                  nombre={reporte.nombre}
+-                  detalleUrl={detalleUrl}
+-                  mostrarCompartir={puedeCompartir?.(reporte) ?? true}
+-                  onCompartir={() => onCompartir?.(reporte)}
+-                />
+-              </div>
+-            </div>
+-          );
+-        })}
+-      </div>
++                  <div className="flex items-center justify-end gap-2">
++                    <Button
++                      variant="outline"
++                      size="sm"
++                      data-accion="ejecutar"
++                      disabled={ejecutando}
++                      onClick={() => onEjecutar(reporte)}
++                      className="gap-1.5 border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50"
++                    >
++                      <Icon name="play" size="sm" />
++                      {ejecutando ? "Iniciando…" : "Ejecutar"}
++                    </Button>
++                    <MenuAccionesReporte
++                      nombre={reporte.nombre}
++                      detalleUrl={detalleUrl}
++                      mostrarCompartir={puedeCompartir?.(reporte) ?? true}
++                      onCompartir={() => onCompartir?.(reporte)}
++                    />
++                  </div>
++                </td>
++              </tr>
++            );
++          })}
++        </tbody>
++      </table>
+       {pie}
+     </div>
+   );
+ }
+ 
++function NombreReporte({ nombre, href }: { nombre: string; href: string }) {
++  const enlaceRef = useRef<HTMLAnchorElement>(null);
++  const [truncado, setTruncado] = useState(false);
++  const [emergenteOculto, setEmergenteOculto] = useState(false);
++
++  useEffect(() => {
++    const enlace = enlaceRef.current;
++    if (!enlace) return;
++    // La etiqueta condiciona el ancho del texto truncado; se remide al cambiar.
++    void nombre;
++    const medir = () =>
++      setTruncado(enlace.scrollWidth > enlace.clientWidth + 1);
++    medir();
++    if (typeof ResizeObserver === "undefined") return;
++    const observador = new ResizeObserver(medir);
++    observador.observe(enlace);
++    return () => observador.disconnect();
++  }, [nombre]);
++
++  return (
++    <div className="group/nombre relative min-w-0">
++      <a
++        ref={enlaceRef}
++        href={href}
++        className="block min-w-0 truncate rounded-sm font-medium text-ink-700 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++        onBlur={() => setEmergenteOculto(false)}
++        onKeyDown={(evento) => {
++          if (evento.key === "Escape" && truncado) {
++            evento.preventDefault();
++            setEmergenteOculto(true);
++          }
++        }}
++      >
++        {nombre}
++      </a>
++      {truncado && !emergenteOculto && (
++        <span
++          aria-hidden="true"
++          className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover/nombre:block group-focus-within/nombre:block"
++        >
++          {nombre}
++        </span>
++      )}
++    </div>
++  );
++}
++
++function alHacerClicFila(
++  evento: MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>,
++  detalleUrl: string,
++  alAbrir?: (url: string) => void,
++) {
++  if (evento.defaultPrevented) return;
++  const objetivo = evento.target as HTMLElement | null;
++  if (
++    objetivo?.closest(
++      "a, button, input, select, textarea, [role='menu'], [role='menuitem']",
++    )
++  )
++    return;
++  if ("key" in evento) {
++    if (evento.key !== "Enter" && evento.key !== " ") return;
++    evento.preventDefault();
++  } else if (
++    evento.button !== 0 ||
++    evento.metaKey ||
++    evento.ctrlKey ||
++    evento.shiftKey ||
++    evento.altKey
++  )
++    return;
++  if (window.getSelection()?.toString()) return;
++  if (alAbrir) alAbrir(detalleUrl);
++  else window.location.assign(detalleUrl);
++}
++
+ function MenuAccionesReporte({
+   nombre,
+   detalleUrl,
+@@ -183,14 +311,14 @@ function MenuAccionesReporte({
+ 
+   useEffect(() => {
+     if (!abierto) return;
+-    const fuera = (evento: MouseEvent) => {
++    const fuera = (evento: globalThis.MouseEvent) => {
+       if (
+         contenedorRef.current &&
+         !contenedorRef.current.contains(evento.target as Node)
+       )
+         setAbierto(false);
+     };
+-    const alEscape = (evento: KeyboardEvent) => {
++    const alEscape = (evento: globalThis.KeyboardEvent) => {
+       if (evento.key !== "Escape") return;
+       setAbierto(false);
+       disparadorRef.current?.focus();
+@@ -288,20 +416,28 @@ function MenuAccionesReporte({
+   );
+ }
+ 
++function instanteActividad(valor?: string | null): number {
++  if (!valor) return Number.NEGATIVE_INFINITY;
++  const instante = Date.parse(valor);
++  return Number.isNaN(instante) ? Number.NEGATIVE_INFINITY : instante;
++}
++
+ function obtenerActividadReporte(reporte: ResumenReporte) {
+-  if (reporte.ultimaEjecucionEn) {
+-    return {
+-      fecha: reporte.ultimaEjecucionEn,
+-      etiqueta: "Inicio de ejecución",
+-    };
+-  }
+-  if (reporte.creadoEn) {
+-    return { fecha: reporte.creadoEn, etiqueta: "Creación" };
+-  }
+-  if (reporte.modificadoEn) {
+-    return { fecha: reporte.modificadoEn, etiqueta: "Modificación" };
+-  }
+-  return { fecha: null, etiqueta: "Sin ejecuciones" };
++  const candidatos = [
++    { fecha: reporte.ultimaEjecucionEn, etiqueta: "Inicio de ejecución" },
++    { fecha: reporte.modificadoEn, etiqueta: "Modificación" },
++    { fecha: reporte.creadoEn, etiqueta: "Creación" },
++  ]
++    .map((candidato) => ({
++      ...candidato,
++      instante: instanteActividad(candidato.fecha),
++    }))
++    .filter((candidato) => Number.isFinite(candidato.instante))
++    .sort((a, b) => b.instante - a.instante);
++  const masReciente = candidatos[0];
++  return masReciente
++    ? { fecha: masReciente.fecha, etiqueta: masReciente.etiqueta }
++    : { fecha: null, etiqueta: null };
+ }
+ 
+ function formatearFechaReporte(valor: string) {
+diff --git a/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.test.tsx b/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.test.tsx
+index f26dced..c4f141a 100644
+--- a/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.test.tsx
++++ b/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.test.tsx
+@@ -97,8 +97,9 @@ test("muestra identificación, periodo, campos, volumen y costo estimados", asyn
+   expect(vista.textContent).toContain("2 campos");
+   expect(vista.textContent).toContain("$0,25 USD");
+   expect(vista.textContent).toContain("Período");
+-  expect(vista.textContent).toContain("Datos a procesar");
++  expect(vista.textContent).toContain("Datos estimados a procesar");
+   expect(vista.textContent).toContain("Costo estimado");
++  expect(vista.textContent).not.toContain("No se pudo estimar el costo");
+ });
+ 
+ test("usa «No disponible» cuando la estimación no es válida y no muestra cero", async () => {
+@@ -117,6 +118,9 @@ test("usa «No disponible» cuando la estimación no es válida y no muestra cer
+   await vi.waitFor(() => expect(vista.textContent).toContain("No disponible"));
+   expect(vista.textContent).not.toContain("0 B");
+   expect(vista.textContent).not.toContain("$0,00 USD");
++  expect(vista.textContent).toContain(
++    "No se pudo estimar el costo. Si continúas, el costo de procesamiento será desconocido antes de la ejecución.",
++  );
+ });
+ 
+ test("usa singular y rangos entre meses y años", async () => {
+@@ -142,6 +146,27 @@ test("usa singular y rangos entre meses y años", async () => {
+   expect(vista.textContent).not.toContain("1 campos");
+ });
+ 
++test("no muestra el período cuando la fecha de calendario es inválida", async () => {
++  api.obtenerResumenReporte.mockResolvedValueOnce({
++    flujoId: "df-1",
++    nombre: "Ventas",
++    campos: [{ nombreVisible: "Cliente" }],
++    filtros: [],
++    rangoTemporal: {
++      campo: "fecha",
++      fechaInicial: "2026-02-29",
++      fechaFinal: "2026-03-01",
++    },
++    estado: "analizado",
++    advertencias: [],
++    analizadoEn: "2026-08-18T12:00:00Z",
++  });
++  const vista = montar();
++  await vi.waitFor(() => expect(vista.textContent).toContain("1 campo"));
++  expect(vista.textContent).not.toContain("29 feb");
++  expect(vista.textContent).toContain("No disponible");
++});
++
+ test("informa y permite reintentar cuando fallan las estimaciones", async () => {
+   api.obtenerResumenReporte.mockRejectedValueOnce(new Error("sin conexión"));
+   const vista = montar();
+diff --git a/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.tsx b/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.tsx
+index 71c01ce..02a1040 100644
+--- a/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.tsx
++++ b/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.tsx
+@@ -4,6 +4,7 @@ import {
+   preflightDataflowReporte,
+ } from "@/modulos/reportes/api";
+ import type { RiesgoConfirmacionPendiente } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
++import { presentarPeriodoCalendario } from "@/modulos/reportes/utiles-presentacion-reporte";
+ import type { TenantSesionDisponible } from "@qlik/contratos/autenticacion";
+ import { useQuery } from "@tanstack/react-query";
+ import { AlertTriangle, Play, X } from "lucide-react";
+@@ -198,7 +199,7 @@ export function ModalConfirmarEjecucion({
+             <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+               <Dato
+                 etiqueta="Período"
+-                valor={presentarPeriodo(
++                valor={presentarPeriodoCalendario(
+                   resumen.data?.rangoTemporal?.fechaInicial,
+                   resumen.data?.rangoTemporal?.fechaFinal,
+                 )}
+@@ -216,7 +217,7 @@ export function ModalConfirmarEjecucion({
+                 cargando={cargandoEstimaciones && !resumen.data}
+               />
+               <Dato
+-                etiqueta="Datos a procesar"
++                etiqueta="Datos estimados a procesar"
+                 valor={
+                   validado && preflight.data
+                     ? formatearBytes(preflight.data.bytesProcesados)
+@@ -240,6 +241,15 @@ export function ModalConfirmarEjecucion({
+               />
+             </dl>
+ 
++            {!cargandoEstimaciones &&
++              !errorEstimaciones &&
++              !(validado && preflight.data) && (
++                <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
++                  No se pudo estimar el costo. Si continúas, el costo de
++                  procesamiento será desconocido antes de la ejecución.
++                </p>
++              )}
++
+             {errorEstimaciones && (
+               <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                 <p>No se pudieron consultar las estimaciones del reporte.</p>
+@@ -313,31 +323,6 @@ function Dato({
+   );
+ }
+ 
+-function presentarPeriodo(
+-  fechaInicial?: string,
+-  fechaFinal?: string,
+-): string | null {
+-  if (!fechaInicial || !fechaFinal) return fechaInicial ?? fechaFinal ?? null;
+-  const inicial = new Date(fechaInicial);
+-  const final = new Date(fechaFinal);
+-  if (Number.isNaN(inicial.getTime()) || Number.isNaN(final.getTime()))
+-    return `${fechaInicial} al ${fechaFinal}`;
+-  const dia = (fecha: Date) =>
+-    new Intl.DateTimeFormat("es-EC", { day: "numeric" }).format(fecha);
+-  const mes = (fecha: Date) =>
+-    new Intl.DateTimeFormat("es-EC", { month: "short" }).format(fecha);
+-  const anio = (fecha: Date) =>
+-    new Intl.DateTimeFormat("es-EC", { year: "numeric" }).format(fecha);
+-  if (
+-    inicial.getUTCFullYear() === final.getUTCFullYear() &&
+-    inicial.getUTCMonth() === final.getUTCMonth()
+-  )
+-    return `${dia(inicial)}–${dia(final)} ${mes(final)} ${anio(final)}`;
+-  if (inicial.getUTCFullYear() === final.getUTCFullYear())
+-    return `${dia(inicial)} ${mes(inicial)} – ${dia(final)} ${mes(final)} ${anio(final)}`;
+-  return `${dia(inicial)} ${mes(inicial)} ${anio(inicial)} – ${dia(final)} ${mes(final)} ${anio(final)}`;
+-}
+-
+ function formatearBytes(bytes: number): string {
+   const numero = (valor: number) =>
+     new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 }).format(valor);
+diff --git a/apps/web/src/modulos/reportes/pagina-reportes.tsx b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+index bda4f20..52e4c8e 100644
+--- a/apps/web/src/modulos/reportes/pagina-reportes.tsx
++++ b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+@@ -1,4 +1,5 @@
+ import { useContextoVista } from "@/app/contexto-vista";
++import { ErrorClienteApi } from "@/compartido/api/cliente";
+ import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
+ import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
+ import { Button } from "@/compartido/componentes/ui/button";
+@@ -101,6 +102,11 @@ export function PaginaReportes() {
+           titulo="No se pudieron cargar los reportes"
+           descripcion="Inténtalo nuevamente."
+           mensaje={consulta.error.message}
++          referencia={
++            consulta.error instanceof ErrorClienteApi
++              ? consulta.error.referencia
++              : undefined
++          }
+           onReintentar={() => void consulta.refetch()}
+         />
+       </PageLayout>
+diff --git a/apps/web/src/modulos/reportes/utiles-presentacion-reporte.test.ts b/apps/web/src/modulos/reportes/utiles-presentacion-reporte.test.ts
+index d6d2181..c2196c8 100644
+--- a/apps/web/src/modulos/reportes/utiles-presentacion-reporte.test.ts
++++ b/apps/web/src/modulos/reportes/utiles-presentacion-reporte.test.ts
+@@ -4,6 +4,7 @@ import {
+   calcularDuracion,
+   extraerMensajeError,
+   presentarEstadoEjecucion,
++  presentarPeriodoCalendario,
+ } from "./utiles-presentacion-reporte";
+ 
+ describe("presentación operativa del reporte", () => {
+@@ -49,3 +50,52 @@ describe("identificadores y errores", () => {
+     expect(extraerMensajeError(undefined)).toBeNull();
+   });
+ });
++
++describe("fechas de calendario", () => {
++  test("conserva los días originales en el mismo mes y año", () => {
++    expect(presentarPeriodoCalendario("2026-11-01", "2026-11-30")).toBe(
++      "1–30 nov 2026",
++    );
++  });
++
++  test("formatea el primer y el último día del mes", () => {
++    expect(presentarPeriodoCalendario("2026-11-01", "2026-11-01")).toBe(
++      "1 nov 2026",
++    );
++    expect(presentarPeriodoCalendario("2026-11-30", "2026-11-30")).toBe(
++      "30 nov 2026",
++    );
++  });
++
++  test("formatea rangos entre meses y años distintos", () => {
++    expect(presentarPeriodoCalendario("2026-11-28", "2026-12-03")).toBe(
++      "28 nov – 3 dic 2026",
++    );
++    expect(presentarPeriodoCalendario("2026-12-28", "2027-01-03")).toBe(
++      "28 dic 2026 – 3 ene 2027",
++    );
++  });
++
++  test("acepta el 29 de febrero de un año bisiesto y rechaza el inválido", () => {
++    expect(presentarPeriodoCalendario("2028-02-29", "2028-02-29")).toBe(
++      "29 feb 2028",
++    );
++    expect(presentarPeriodoCalendario("2026-02-29", "2026-03-01")).toBeNull();
++  });
++
++  test("devuelve null ante fechas inválidas", () => {
++    expect(presentarPeriodoCalendario("2026-13-01", "2026-13-30")).toBeNull();
++    expect(presentarPeriodoCalendario("01/11/2026", "2026-11-30")).toBeNull();
++    expect(presentarPeriodoCalendario("2026-11-01", "no-es-fecha")).toBeNull();
++  });
++
++  test("formatea cuando solo existe fecha inicial o final", () => {
++    expect(presentarPeriodoCalendario("2026-11-01", undefined)).toBe(
++      "1 nov 2026",
++    );
++    expect(presentarPeriodoCalendario(undefined, "2026-11-30")).toBe(
++      "30 nov 2026",
++    );
++    expect(presentarPeriodoCalendario(undefined, undefined)).toBeNull();
++  });
++});
+diff --git a/apps/web/src/modulos/reportes/utiles-presentacion-reporte.ts b/apps/web/src/modulos/reportes/utiles-presentacion-reporte.ts
+index 050c35e..791a96a 100644
+--- a/apps/web/src/modulos/reportes/utiles-presentacion-reporte.ts
++++ b/apps/web/src/modulos/reportes/utiles-presentacion-reporte.ts
+@@ -89,3 +89,78 @@ export function extraerMensajeError(error: unknown): string | null {
+   }
+   return extraerMensajeError(registro.error);
+ }
++
++const MESES_CORTOS = [
++  "ene",
++  "feb",
++  "mar",
++  "abr",
++  "may",
++  "jun",
++  "jul",
++  "ago",
++  "sept",
++  "oct",
++  "nov",
++  "dic",
++];
++
++interface FechaCalendario {
++  anio: number;
++  mes: number;
++  dia: number;
++}
++
++/** Las fechas YYYY-MM-DD son de calendario: no se convierten a instantes locales. */
++function parsearFechaCalendario(valor?: string): FechaCalendario | null {
++  if (!valor) return null;
++  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor.trim());
++  if (!coincidencia) return null;
++  const anio = Number(coincidencia[1]);
++  const mes = Number(coincidencia[2]);
++  const dia = Number(coincidencia[3]);
++  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
++  if (
++    fecha.getUTCFullYear() !== anio ||
++    fecha.getUTCMonth() !== mes - 1 ||
++    fecha.getUTCDate() !== dia
++  ) {
++    return null;
++  }
++  return { anio, mes, dia };
++}
++
++function presentarDiaCalendario(fecha: FechaCalendario): string {
++  return `${fecha.dia} ${MESES_CORTOS[fecha.mes - 1]}`;
++}
++
++/**
++ * Formatea un rango de fechas de calendario conservando los días originales
++ * en cualquier zona horaria. Devuelve null si alguna fecha es inválida.
++ */
++export function presentarPeriodoCalendario(
++  fechaInicial?: string,
++  fechaFinal?: string,
++): string | null {
++  const inicial = parsearFechaCalendario(fechaInicial);
++  const final = parsearFechaCalendario(fechaFinal);
++  if ((fechaInicial && !inicial) || (fechaFinal && !final)) return null;
++  if (inicial && final) {
++    if (
++      inicial.anio === final.anio &&
++      inicial.mes === final.mes &&
++      inicial.dia === final.dia
++    ) {
++      return `${presentarDiaCalendario(inicial)} ${inicial.anio}`;
++    }
++    if (inicial.anio === final.anio && inicial.mes === final.mes) {
++      return `${inicial.dia}–${final.dia} ${MESES_CORTOS[final.mes - 1]} ${final.anio}`;
++    }
++    if (inicial.anio === final.anio) {
++      return `${presentarDiaCalendario(inicial)} – ${presentarDiaCalendario(final)} ${final.anio}`;
++    }
++    return `${presentarDiaCalendario(inicial)} ${inicial.anio} – ${presentarDiaCalendario(final)} ${final.anio}`;
++  }
++  const unico = inicial ?? final;
++  return unico ? `${presentarDiaCalendario(unico)} ${unico.anio}` : null;
++}

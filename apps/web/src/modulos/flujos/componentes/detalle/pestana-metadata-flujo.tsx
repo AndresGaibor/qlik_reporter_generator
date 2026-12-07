@@ -1,3 +1,4 @@
+import { formatearFechaYHora } from "@/compartido/utiles/formateador-fechas";
 import type { ResumenFlujo } from "../../api";
 
 export function PestanaMetadataFlujo({ flujo }: { flujo: ResumenFlujo }) {
@@ -28,7 +29,7 @@ export function PestanaMetadataFlujo({ flujo }: { flujo: ResumenFlujo }) {
             </span>
             <span className="font-mono text-ink-900">
               {flujo.modificadoEn
-                ? new Date(flujo.modificadoEn).toLocaleString()
+                ? formatearFechaYHora(flujo.modificadoEn).replace(",", " ·")
                 : "—"}
             </span>
           </div>

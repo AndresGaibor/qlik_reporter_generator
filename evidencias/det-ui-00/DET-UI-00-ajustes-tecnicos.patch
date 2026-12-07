@@ -1,0 +1,726 @@
+--- a/apps/api/src/app.ts
++++ b/apps/api/src/app.ts
+@@ -254,6 +254,8 @@
+           estimarConsulta: estimador.estimarConsulta.bind(estimador),
+           obtenerMetadataTabla: estimador.obtenerMetadataTabla.bind(estimador),
+           obtenerEsquemaTabla: estimador.obtenerEsquemaTabla.bind(estimador),
++          obtenerEsquemaConsulta:
++            estimador.obtenerEsquemaConsulta.bind(estimador),
+         },
+       };
+     });
+@@ -361,6 +363,7 @@
+       });
+     } catch (error) {
+       return responderError(c, "Base de datos no disponible", 503, {
++        mensajeSeguro: true,
+         codigo: "DB_NOT_READY",
+       });
+     }
+--- a/apps/api/src/nucleo/http/respuestas.ts
++++ b/apps/api/src/nucleo/http/respuestas.ts
+@@ -5,15 +5,70 @@
+ export const MENSAJE_ERROR_INTERNO =
+   "Ocurrió un error interno. Inténtalo nuevamente.";
+ 
+-/** Códigos cuyos `detalles` son datos funcionales y no información interna. */
+-const CODIGOS_CON_DETALLES: Record<string, true> = {
+-  VALIDACION: true,
+-  DATOS_INVALIDOS: true,
+-  EXECUTION_RISK_CONFIRMATION_REQUIRED: true,
+-  PLANTILLA_INCOMPATIBLE: true,
+-};
+-
+ const REFERENCIA_VALIDA = /^[A-Za-z0-9._-]{4,64}$/;
++const CODIGO_VALIDO = /^[A-Za-z0-9_.-]{1,80}$/;
++
++function tieneCaracteresDeControl(valor: string): boolean {
++  for (const caracter of valor) {
++    const codigo = caracter.codePointAt(0) ?? 0;
++    if ((codigo < 32 && ![9, 10, 13].includes(codigo)) || codigo === 127)
++      return true;
++  }
++  return false;
++}
++
++function esTexto(valor: unknown, maximo = 300): valor is string {
++  return (
++    typeof valor === "string" &&
++    valor.length > 0 &&
++    valor.length <= maximo &&
++    !tieneCaracteresDeControl(valor)
++  );
++}
++
++function soloTextosSeguros(valor: unknown, profundidad = 0): boolean {
++  if (profundidad > 4) return false;
++  if (typeof valor === "string") return esTexto(valor, 500);
++  if (typeof valor === "number") return Number.isFinite(valor);
++  if (typeof valor === "boolean") return true;
++  if (Array.isArray(valor))
++    return (
++      valor.length <= 50 &&
++      valor.every((item) => soloTextosSeguros(item, profundidad + 1))
++    );
++  if (valor && typeof valor === "object")
++    return (
++      Object.keys(valor).length <= 30 &&
++      Object.values(valor).every((item) =>
++        soloTextosSeguros(item, profundidad + 1),
++      )
++    );
++  return false;
++}
++
++function detallesPublicos(codigo: string, detalles: unknown): unknown {
++  if (detalles === undefined) return undefined;
++  if (codigo === "EXECUTION_RISK_CONFIRMATION_REQUIRED") {
++    const hash = (detalles as { hashDataflowSha256?: unknown })
++      ?.hashDataflowSha256;
++    return typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash)
++      ? { hashDataflowSha256: hash }
++      : undefined;
++  }
++  if (codigo === "PLANTILLA_INCOMPATIBLE") {
++    const objeto = detalles as Record<string, unknown>;
++    const seguro: Record<string, string> = {};
++    if (esTexto(objeto?.tipo, 100)) seguro.tipo = objeto.tipo;
++    if (esTexto(objeto?.razon, 300)) seguro.razon = objeto.razon;
++    return Object.keys(seguro).length > 0 ? seguro : undefined;
++  }
++  if (codigo === "VALIDACION" || codigo === "DATOS_INVALIDOS") {
++    if (!soloTextosSeguros(detalles)) return undefined;
++    const serializado = JSON.stringify(detalles);
++    return serializado.length <= 4000 ? detalles : undefined;
++  }
++  return undefined;
++}
+ 
+ export function responderExito<T>(
+   c: Context,
+@@ -36,27 +91,37 @@
+     reintentable?: boolean;
+     retryAfterSeconds?: number;
+     accionRecomendada?: string;
+-    /** Indica que el mensaje es público y controlado (por defecto en 5xx). */
++    /** Solo los mensajes revisados pueden marcarse como públicos. */
+     mensajeSeguro?: boolean;
+   } = {},
+ ) {
+   const esInterno = estado >= 500;
++  const mensajePublico = esInterno && opciones.mensajeSeguro === true;
++  const mensajeFinal =
++    esInterno && !mensajePublico ? MENSAJE_ERROR_INTERNO : mensaje;
++  const codigo =
++    opciones.codigo && CODIGO_VALIDO.test(opciones.codigo)
++      ? opciones.codigo
++      : undefined;
+   const detalles =
+-    !esInterno &&
+-    opciones.codigo !== undefined &&
+-    CODIGOS_CON_DETALLES[opciones.codigo] === true
+-      ? opciones.detalles
++    !esInterno && codigo
++      ? detallesPublicos(codigo, opciones.detalles)
+       : undefined;
+   const referencia =
+     opciones.referencia && REFERENCIA_VALIDA.test(opciones.referencia)
+       ? opciones.referencia
+       : undefined;
+-  const mensajePublico = esInterno && opciones.mensajeSeguro !== false;
++  const accionRecomendada =
++    !esInterno && esTexto(opciones.accionRecomendada)
++      ? opciones.accionRecomendada
++      : undefined;
+   return c.json(
+-    respuestaFallida(mensaje, {
++    respuestaFallida(mensajeFinal, {
+       ...opciones,
++      codigo,
+       detalles,
+       referencia,
++      accionRecomendada,
+       ...(mensajePublico ? { mensajePublico: true } : {}),
+     }),
+     estado,
+--- a/apps/api/src/plataforma/errores/manejador-http.ts
++++ b/apps/api/src/plataforma/errores/manejador-http.ts
+@@ -68,6 +68,7 @@
+           ...(referencia || error.estadoHttp >= 500
+             ? { referencia: referencia ?? trazaId }
+             : {}),
++          mensajeSeguro: true,
+           ...(error.reintentable !== undefined
+             ? { reintentable: error.reintentable }
+             : {}),
+@@ -113,6 +114,7 @@
+         {
+           codigo: error.codigoError ? `QLIK_${error.codigoError}` : "QLIK_API",
+           trazaId,
++          mensajeSeguro: true,
+           referencia:
+             incidente?.referencia ?? (estado >= 500 ? trazaId : undefined),
+           ...(error.retryAfter
+--- a/apps/api/src/plataforma/errores/manejador-http.test.ts
++++ b/apps/api/src/plataforma/errores/manejador-http.test.ts
+@@ -161,6 +161,50 @@
+     expect(JSON.stringify(cuerpo)).not.toContain("no-debe-salir");
+   });
+ 
++  it("limita los detalles públicos a las propiedades permitidas por código", async () => {
++    const hash = "c".repeat(64);
++    const riesgo = await appCon(
++      new ErrorAplicacion(
++        "EXECUTION_RISK_CONFIRMATION_REQUIRED",
++        "Riesgo",
++        409,
++        {
++          hashDataflowSha256: hash,
++          secreto: "no-debe-salir",
++        },
++      ),
++    ).request("/falla");
++    const cuerpoRiesgo = await riesgo.json();
++    expect(cuerpoRiesgo.error.detalles).toEqual({ hashDataflowSha256: hash });
++    expect(JSON.stringify(cuerpoRiesgo)).not.toContain("no-debe-salir");
++
++    const plantilla = await appCon(
++      new ErrorAplicacion("PLANTILLA_INCOMPATIBLE", "Contrato inválido", 422, {
++        tipo: "estructura",
++        razon: "falta columna",
++        secreto: "no-debe-salir",
++      }),
++    ).request("/falla");
++    const cuerpoPlantilla = await plantilla.json();
++    expect(cuerpoPlantilla.error.detalles).toEqual({
++      tipo: "estructura",
++      razon: "falta columna",
++    });
++    expect(JSON.stringify(cuerpoPlantilla)).not.toContain("no-debe-salir");
++  });
++
++  it("descarta códigos y acciones con formato no controlado", async () => {
++    const respuesta = await appCon(
++      new ErrorAplicacion("<script>", "Falla", 400, undefined, {
++        accionRecomendada: "x".repeat(400),
++      }),
++    ).request("/falla");
++    const cuerpo = await respuesta.json();
++    expect(cuerpo.error.codigo).toBeUndefined();
++    expect(cuerpo.error.accionRecomendada).toBeUndefined();
++    expect(JSON.stringify(cuerpo)).not.toContain("<script>");
++  });
++
+   it("omite referencias con formato inválido", async () => {
+     const app = appCon(
+       new ErrorAplicacion("ERROR", "Falla", 400, undefined, {
+--- a/apps/api/src/modulos/setup/http/rutas-setup.ts
++++ b/apps/api/src/modulos/setup/http/rutas-setup.ts
+@@ -83,7 +83,7 @@
+         c,
+         "No se pudo completar la configuración inicial",
+         500,
+-        { codigo: "SETUP_ERROR" },
++        { mensajeSeguro: true, codigo: "SETUP_ERROR" },
+       );
+     }
+   });
+--- a/apps/api/src/modulos/admin/http/rutas-comunes.ts
++++ b/apps/api/src/modulos/admin/http/rutas-comunes.ts
+@@ -31,6 +31,7 @@
+ export function responderErrorAdmin(c: Context, error: unknown) {
+   if (error instanceof ErrorAplicacion) {
+     return responderError(c, error.message, error.estadoHttp as never, {
++      mensajeSeguro: true,
+       codigo: error.codigo,
+       detalles: error.detalles,
+     });
+@@ -77,6 +78,7 @@
+     });
+   }
+   return responderError(c, "Error interno sin detalle", 500, {
++    mensajeSeguro: true,
+     codigo: "ERROR_INTERNO",
+   });
+ }
+--- a/apps/api/src/modulos/admin/http/rutas-configuracion-tenant.ts
++++ b/apps/api/src/modulos/admin/http/rutas-configuracion-tenant.ts
+@@ -204,7 +204,9 @@
+   const handlerObtenerBigQuery = async (c: Context) => {
+     try {
+       if (!obtenerBigQuery) {
+-        return responderError(c, "Configuración BigQuery no disponible", 503);
++        return responderError(c, "Configuración BigQuery no disponible", 503, {
++          mensajeSeguro: true,
++        });
+       }
+       const organizacionId = obtenerParametroRequerido(c, "id");
+       const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+@@ -222,7 +224,9 @@
+   const handlerGuardarBigQuery = async (c: Context) => {
+     try {
+       if (!guardarBigQuery || !obtenerBigQuery) {
+-        return responderError(c, "Configuración BigQuery no disponible", 503);
++        return responderError(c, "Configuración BigQuery no disponible", 503, {
++          mensajeSeguro: true,
++        });
+       }
+       const organizacionId = obtenerParametroRequerido(c, "id");
+       const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+@@ -289,7 +293,9 @@
+   const handlerProbarBigQuery = async (c: Context) => {
+     try {
+       if (!probarBigQuery) {
+-        return responderError(c, "Prueba BigQuery no disponible", 503);
++        return responderError(c, "Prueba BigQuery no disponible", 503, {
++          mensajeSeguro: true,
++        });
+       }
+       const organizacionId = obtenerParametroRequerido(c, "id");
+       const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+@@ -320,7 +326,9 @@
+         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+         if (!obtenerTalend) {
+-          return responderError(c, "Configuración Talend no disponible", 501);
++          return responderError(c, "Configuración Talend no disponible", 501, {
++            mensajeSeguro: true,
++          });
+         }
+         return responderExito(
+           c,
+@@ -340,7 +348,9 @@
+         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+         if (!guardarTalend) {
+-          return responderError(c, "Configuración Talend no disponible", 501);
++          return responderError(c, "Configuración Talend no disponible", 501, {
++            mensajeSeguro: true,
++          });
+         }
+         const entrada = esquemaConfigurarTalend.parse(await c.req.json());
+         let tareaId = entrada.tareaId?.trim();
+@@ -386,7 +396,9 @@
+         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
+         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
+         if (!probarTalend) {
+-          return responderError(c, "Configuración Talend no disponible", 501);
++          return responderError(c, "Configuración Talend no disponible", 501, {
++            mensajeSeguro: true,
++          });
+         }
+         return responderExito(
+           c,
+--- a/apps/api/src/modulos/admin/http/rutas-superadmins.ts
++++ b/apps/api/src/modulos/admin/http/rutas-superadmins.ts
+@@ -52,9 +52,7 @@
+           c,
+           "No se pudo crear el superadministrador",
+           500,
+-          {
+-            codigo: "ERROR_CREACION",
+-          },
++          { mensajeSeguro: true, codigo: "ERROR_CREACION" },
+         );
+       }
+ 
+--- a/apps/api/src/modulos/descargas/http/rutas-descargas/helpers.ts
++++ b/apps/api/src/modulos/descargas/http/rutas-descargas/helpers.ts
+@@ -149,10 +149,11 @@
+       c,
+       "La cuenta de servicio no tiene permisos para acceder al bucket",
+       502,
+-      { codigo: "GCS_SIN_PERMISOS" },
++      { mensajeSeguro: true, codigo: "GCS_SIN_PERMISOS" },
+     );
+   }
+   return responderError(c, "No se pudo consultar Google Cloud Storage", 502, {
++    mensajeSeguro: true,
+     codigo: "GCS_NO_DISPONIBLE",
+   });
+ }
+--- a/apps/api/src/modulos/descargas/http/rutas-descargas/registrar-carpetas.ts
++++ b/apps/api/src/modulos/descargas/http/rutas-descargas/registrar-carpetas.ts
+@@ -52,9 +52,7 @@
+         c,
+         "El almacenamiento no permite explorar carpetas",
+         501,
+-        {
+-          codigo: "GCS_EXPLORADOR_NO_DISPONIBLE",
+-        },
++        { mensajeSeguro: true, codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
+       );
+     }
+     const subruta = normalizarSubruta(c.req.query("ruta") ?? "");
+@@ -126,9 +124,7 @@
+         c,
+         "El almacenamiento no permite generar ZIP",
+         501,
+-        {
+-          codigo: "GCS_ZIP_NO_DISPONIBLE",
+-        },
++        { mensajeSeguro: true, codigo: "GCS_ZIP_NO_DISPONIBLE" },
+       );
+     try {
+       const subruta = normalizarSubruta(c.req.query("ruta") ?? "");
+@@ -214,7 +210,7 @@
+         c,
+         "El almacenamiento no permite descargar CSV",
+         501,
+-        { codigo: "GCS_LECTURA_NO_DISPONIBLE" },
++        { mensajeSeguro: true, codigo: "GCS_LECTURA_NO_DISPONIBLE" },
+       );
+     try {
+       const subruta = normalizarSubruta(c.req.query("ruta") ?? "");
+@@ -243,6 +239,7 @@
+     } catch (error) {
+       if (error instanceof ErrorAplicacion)
+         return responderError(c, error.message, error.estadoHttp as 422, {
++          mensajeSeguro: true,
+           codigo: error.codigo,
+         });
+       return responderErrorGcs(c, error);
+@@ -272,6 +269,7 @@
+     } catch (error) {
+       if (error instanceof ErrorAplicacion)
+         return responderError(c, error.message, error.estadoHttp as 422, {
++          mensajeSeguro: true,
+           codigo: error.codigo,
+         });
+       throw error;
+@@ -284,7 +282,7 @@
+           c,
+           "El almacenamiento no permite eliminar archivos",
+           501,
+-          { codigo: "GCS_BORRADO_NO_DISPONIBLE" },
++          { mensajeSeguro: true, codigo: "GCS_BORRADO_NO_DISPONIBLE" },
+         );
+       await almacenamiento.eliminarArchivo(
+         `${configuracion.prefijo}${carpetaUsuario}/${rutaRelativa}`,
+@@ -318,6 +316,7 @@
+     } catch (error) {
+       if (error instanceof ErrorAplicacion)
+         return responderError(c, error.message, error.estadoHttp as 422, {
++          mensajeSeguro: true,
+           codigo: error.codigo,
+         });
+       throw error;
+@@ -337,7 +336,7 @@
+           c,
+           "El almacenamiento no permite eliminar carpetas",
+           501,
+-          { codigo: "GCS_BORRADO_NO_DISPONIBLE" },
++          { mensajeSeguro: true, codigo: "GCS_BORRADO_NO_DISPONIBLE" },
+         );
+       const eliminados = await almacenamiento.eliminarPrefijo(
+         `${configuracion.prefijo}${carpetaUsuario}/${subruta}`,
+--- a/apps/api/src/modulos/descargas/http/rutas-descargas/registrar-ejecuciones.ts
++++ b/apps/api/src/modulos/descargas/http/rutas-descargas/registrar-ejecuciones.ts
+@@ -75,7 +75,7 @@
+           c,
+           error.message,
+           error.estadoHttp as Parameters<typeof responderError>[2],
+-          { codigo: error.codigo },
++          { mensajeSeguro: true, codigo: error.codigo },
+         );
+       throw error;
+     }
+@@ -130,9 +130,7 @@
+           c,
+           error.message,
+           error.estadoHttp as Parameters<typeof responderError>[2],
+-          {
+-            codigo: error.codigo,
+-          },
++          { mensajeSeguro: true, codigo: error.codigo },
+         );
+       throw error;
+     }
+@@ -173,9 +171,7 @@
+           c,
+           error.message,
+           error.estadoHttp as Parameters<typeof responderError>[2],
+-          {
+-            codigo: error.codigo,
+-          },
++          { mensajeSeguro: true, codigo: error.codigo },
+         );
+       throw error;
+     }
+@@ -183,7 +179,9 @@
+   rutas.get("/usuarios-compartibles", async (c) => {
+     const sesion = await dependencias.resolverSesion(c);
+     if (!dependencias.resolverUsuariosOrganizacion)
+-      return responderError(c, "No se pudo consultar los usuarios", 501);
++      return responderError(c, "No se pudo consultar los usuarios", 501, {
++        mensajeSeguro: true,
++      });
+     const usuarios = await dependencias.resolverUsuariosOrganizacion(
+       sesion.organizacionId,
+     );
+@@ -294,7 +292,12 @@
+       });
+     const almacenamiento = await dependencias.resolverAlmacenamiento(c);
+     if (!almacenamiento.abrirLectura)
+-      return responderError(c, "El almacenamiento no permite generar ZIP", 501);
++      return responderError(
++        c,
++        "El almacenamiento no permite generar ZIP",
++        501,
++        { mensajeSeguro: true },
++      );
+     const { prefijo } = parsearUriGcsPermitida(ejecucion.uriBaseGcs);
+     if (!prefijo.endsWith(`${ejecucion.id}/`))
+       return responderError(c, "La ruta de resultados no es válida", 422);
+@@ -520,6 +523,7 @@
+           error.message,
+           error.estadoHttp as Parameters<typeof responderError>[2],
+           {
++            mensajeSeguro: true,
+             codigo: error.codigo,
+             detalles: error.detalles,
+           },
+--- a/apps/api/src/modulos/descargas/http/rutas-descargas/registrar-explorador.ts
++++ b/apps/api/src/modulos/descargas/http/rutas-descargas/registrar-explorador.ts
+@@ -39,7 +39,7 @@
+         c,
+         "El almacenamiento no permite explorar carpetas",
+         501,
+-        { codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
++        { mensajeSeguro: true, codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
+       );
+     }
+     try {
+@@ -141,9 +141,7 @@
+         c,
+         "El almacenamiento no permite explorar carpetas",
+         501,
+-        {
+-          codigo: "GCS_EXPLORADOR_NO_DISPONIBLE",
+-        },
++        { mensajeSeguro: true, codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
+       );
+     }
+     try {
+--- a/apps/api/src/modulos/diagnostico/http/rutas-diagnostico.ts
++++ b/apps/api/src/modulos/diagnostico/http/rutas-diagnostico.ts
+@@ -246,6 +246,7 @@
+   const trazaId = c.get("solicitudId") as string | undefined;
+   if (error instanceof ErrorAplicacion) {
+     return responderError(c, error.message, error.estadoHttp as never, {
++      mensajeSeguro: true,
+       codigo: error.codigo,
+       detalles: error.detalles,
+       trazaId,
+@@ -265,6 +266,7 @@
+     });
+   }
+   return responderError(c, "Error interno del centro de diagnóstico", 500, {
++    mensajeSeguro: true,
+     codigo: "ERROR_INTERNO",
+   });
+ }
+--- a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
++++ b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
+@@ -120,7 +120,9 @@
+   rutas.get("/usuarios-compartibles", async (c) => {
+     const sesion = await dependencias.resolverSesion(c);
+     if (!dependencias.resolverUsuariosOrganizacion)
+-      return responderError(c, "No se pudo consultar los usuarios", 501);
++      return responderError(c, "No se pudo consultar los usuarios", 501, {
++        mensajeSeguro: true,
++      });
+     const usuarios = await dependencias.resolverUsuariosOrganizacion(
+       sesion.organizacionId,
+     );
+@@ -373,6 +375,7 @@
+   rutas.post("/:flujoId/ejecuciones/:ejecucionId/reconciliar", async (c) => {
+     if (!dependencias.motorEjecuciones) {
+       return responderError(c, "El motor persistente no está habilitado", 501, {
++        mensajeSeguro: true,
+         codigo: "MOTOR_NO_HABILITADO",
+       });
+     }
+@@ -572,7 +575,7 @@
+           ? "El motor está drenando; no se aceptan nuevas ejecuciones"
+           : "El motor de ejecuciones está desactivado",
+         503,
+-        { codigo: "MOTOR_NO_ACEPTA_EJECUCIONES" },
++        { mensajeSeguro: true, codigo: "MOTOR_NO_ACEPTA_EJECUCIONES" },
+       );
+     }
+     if (
+@@ -1082,6 +1085,7 @@
+     {
+       codigo: error.codigo,
+       detalles: error.detalles,
++      mensajeSeguro: true,
+     },
+   );
+ }
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+@@ -1,6 +1,6 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
+-import { useState } from "react";
++import { useId, useState } from "react";
+ 
+ export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
+ 
+@@ -86,17 +86,32 @@
+ }: EstadoErrorProps) {
+   const tipo = tipoForzado ?? clasificarError(mensaje);
+   const copia = COPIAS_POR_TIPO[tipo];
+-  const [copiada, setCopiada] = useState(false);
++  const estadoCopiaId = useId();
++  const [estadoCopia, setEstadoCopia] = useState<
++    "inicial" | "copiada" | "error"
++  >("inicial");
+   const referenciaSegura = referencia?.match(/^[A-Za-z0-9._-]{4,64}$/)
+     ? referencia
+     : null;
++
++  const [referenciaAnterior, setReferenciaAnterior] =
++    useState(referenciaSegura);
++  if (referenciaSegura !== referenciaAnterior) {
++    setReferenciaAnterior(referenciaSegura);
++    setEstadoCopia("inicial");
++  }
++
+   const copiarReferencia = async () => {
+     if (!referenciaSegura) return;
++    if (!navigator.clipboard?.writeText) {
++      setEstadoCopia("error");
++      return;
++    }
+     try {
+       await navigator.clipboard.writeText(referenciaSegura);
+-      setCopiada(true);
++      setEstadoCopia("copiada");
+     } catch {
+-      setCopiada(false);
++      setEstadoCopia("error");
+     }
+   };
+ 
+@@ -121,11 +136,25 @@
+             <span className="font-mono">Referencia: {referenciaSegura}</span>
+             <button
+               type="button"
++              aria-describedby={estadoCopiaId}
+               onClick={() => void copiarReferencia()}
+               className="rounded-sm underline underline-offset-2 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+             >
+-              {copiada ? "Copiada" : "Copiar"}
++              {estadoCopia === "copiada" ? "Copiada" : "Copiar"}
+             </button>
++            <output
++              id={estadoCopiaId}
++              aria-live="polite"
++              className={
++                estadoCopia === "error" ? "text-danger-700" : "sr-only"
++              }
++            >
++              {estadoCopia === "copiada"
++                ? "Referencia copiada al portapapeles"
++                : estadoCopia === "error"
++                  ? "No se pudo copiar la referencia"
++                  : ""}
++            </output>
+           </p>
+         )}
+         {onReintentar && (
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
+@@ -69,3 +69,57 @@
+   expect(escribir).toHaveBeenCalledWith("inc-2026-0042");
+   expect(container.textContent).toContain("Copiada");
+ });
++
++test("informa un fallo de portapapeles sin afirmar que copió", async () => {
++  const escribir = vi.fn(async () => {
++    throw new Error("bloqueado");
++  });
++  Object.defineProperty(navigator, "clipboard", {
++    configurable: true,
++    value: { writeText: escribir },
++  });
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  await act(async () =>
++    root?.render(<EstadoError referencia="inc-2026-0042" mensaje="Fallo" />),
++  );
++  const copiar = [...container.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Copiar",
++  );
++  await act(async () => {
++    copiar?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
++  });
++  expect(container.textContent).toContain("No se pudo copiar la referencia");
++  expect(
++    [...container.querySelectorAll("button")].some(
++      (boton) => boton.textContent === "Copiar",
++    ),
++  ).toBe(true);
++});
++
++test("reinicia la confirmación cuando cambia la referencia", async () => {
++  Object.defineProperty(navigator, "clipboard", {
++    configurable: true,
++    value: { writeText: vi.fn(async () => undefined) },
++  });
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  await act(async () =>
++    root?.render(<EstadoError referencia="inc-2026-0042" mensaje="Fallo" />),
++  );
++  const copiar = () =>
++    [...(container?.querySelectorAll("button") ?? [])].find(
++      (boton) =>
++        boton.textContent === "Copiar" || boton.textContent === "Copiada",
++    );
++  await act(async () => {
++    copiar()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
++  });
++  expect(container.textContent).toContain("Copiada");
++  await act(async () =>
++    root?.render(<EstadoError referencia="inc-2026-9999" mensaje="Fallo" />),
++  );
++  expect(copiar()?.textContent).toBe("Copiar");
++});
+--- a/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
++++ b/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
+@@ -235,8 +235,20 @@
+     return () => observador.disconnect();
+   }, [nombre]);
+ 
++  useEffect(() => {
++    if (!truncado || emergenteOculto) return;
++    const alEscape = (evento: globalThis.KeyboardEvent) => {
++      if (evento.key === "Escape") setEmergenteOculto(true);
++    };
++    document.addEventListener("keydown", alEscape);
++    return () => document.removeEventListener("keydown", alEscape);
++  }, [truncado, emergenteOculto]);
++
+   return (
+-    <div className="group/nombre relative min-w-0">
++    <div
++      className="group/nombre relative min-w-0"
++      onMouseLeave={() => setEmergenteOculto(false)}
++    >
+       <a
+         ref={enlaceRef}
+         href={href}
+@@ -254,7 +266,7 @@
+       {truncado && !emergenteOculto && (
+         <span
+           aria-hidden="true"
+-          className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover/nombre:block group-focus-within/nombre:block"
++          className="pointer-events-auto absolute left-0 top-full z-20 hidden w-max max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover/nombre:block group-focus-within/nombre:block"
+         >
+           {nombre}
+         </span>

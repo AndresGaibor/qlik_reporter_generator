@@ -320,7 +320,7 @@ test("pide cancelación y no la muestra como completada mientras está pendiente
   api.cancelarEjecucionReporte.mockReturnValueOnce(diferido.promise);
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Reporte en procesamiento"),
+    expect(montado.textContent).toContain("Reporte en ejecución"),
   );
   const abrirCancelacion = [...montado.querySelectorAll("button")].find(
     (item) => item.textContent?.includes("Cancelar ejecución"),

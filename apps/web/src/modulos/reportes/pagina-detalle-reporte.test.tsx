@@ -111,7 +111,8 @@ test("carga metadata, resumen, preflight e historial por el ID Qlik", async () =
   expect(
     client.getQueryData(["ejecuciones-reporte", "tenant-1", "df-1"]),
   ).toBeDefined();
-  expect(container?.textContent).toContain("Evidencia técnica");
+  expect(container?.textContent).toContain("Historial");
+  expect(container?.textContent).not.toContain("Información técnica");
   expect(container?.textContent).not.toContain("Diseño y validación");
   expect(container?.textContent).not.toContain("Dataflow de Qlik ·");
   expect(container?.textContent).not.toContain("Clonar");
@@ -372,7 +373,9 @@ test("abre Resumen por defecto cuando el hash es desconocido", async () => {
     ),
   );
   await vi.waitFor(() => expect(container?.textContent).toContain("Resumen"));
-  expect(container?.textContent).not.toContain("Historial de ejecuciones");
+  expect(container?.textContent).not.toContain(
+    "Historial de ejecuciones del reporte",
+  );
   window.location.hash = "";
 });
 
@@ -394,7 +397,7 @@ test("al cambiar de pestaña actualiza el hash de la URL", async () => {
   await vi.waitFor(() => expect(container?.textContent).toContain("Resumen"));
   const botonHistorial = [
     ...(container?.querySelectorAll("button") ?? []),
-  ].find((item) => item.textContent?.includes("Auditoría de ejecuciones"));
+  ].find((item) => item.textContent?.includes("Historial"));
   expect(botonHistorial).toBeTruthy();
   await act(async () =>
     botonHistorial?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
@@ -439,3 +442,23 @@ function claveEnviada(indice: number): unknown {
   };
   return espia.mock.calls[indice]?.[1];
 }
+
+test("no abre la pestaña técnica por hash cuando el perfil no está autorizado", async () => {
+  window.location.hash = "#tecnico";
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaDetalleReporte id="df-1" />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() => expect(container?.textContent).toContain("Resumen"));
+  expect(container?.textContent).not.toContain("Información técnica");
+  window.location.hash = "";
+});

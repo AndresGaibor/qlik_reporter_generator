@@ -62,7 +62,7 @@ export function ListaReportes({
   }
   return (
     <div className="overflow-visible rounded-lg border border-line-200 bg-surface">
-      <table className="block w-full border-collapse text-left lg:table-fixed">
+      <table className="block w-full border-collapse text-left lg:table lg:table-fixed">
         <caption className="sr-only">Listado de reportes</caption>
         <colgroup className="hidden lg:table-column-group">
           <col className="w-[30%]" />
@@ -186,23 +186,25 @@ export function ListaReportes({
                   data-etiqueta="Acciones"
                   className="flex items-center justify-between gap-2 px-0 py-1 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:text-right lg:before:hidden"
                 >
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-accion="ejecutar"
-                    disabled={ejecutando}
-                    onClick={() => onEjecutar(reporte)}
-                    className="gap-1.5 border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50"
-                  >
-                    <Icon name="play" size="sm" />
-                    {ejecutando ? "Iniciando…" : "Ejecutar"}
-                  </Button>
-                  <MenuAccionesReporte
-                    nombre={reporte.nombre}
-                    detalleUrl={detalleUrl}
-                    mostrarCompartir={puedeCompartir?.(reporte) ?? true}
-                    onCompartir={() => onCompartir?.(reporte)}
-                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      data-accion="ejecutar"
+                      disabled={ejecutando}
+                      onClick={() => onEjecutar(reporte)}
+                      className="gap-1.5 border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50"
+                    >
+                      <Icon name="play" size="sm" />
+                      {ejecutando ? "Iniciando…" : "Ejecutar"}
+                    </Button>
+                    <MenuAccionesReporte
+                      nombre={reporte.nombre}
+                      detalleUrl={detalleUrl}
+                      mostrarCompartir={puedeCompartir?.(reporte) ?? true}
+                      onCompartir={() => onCompartir?.(reporte)}
+                    />
+                  </div>
                 </td>
               </tr>
             );
@@ -233,12 +235,24 @@ function NombreReporte({ nombre, href }: { nombre: string; href: string }) {
     return () => observador.disconnect();
   }, [nombre]);
 
+  useEffect(() => {
+    if (!truncado || emergenteOculto) return;
+    const alEscape = (evento: globalThis.KeyboardEvent) => {
+      if (evento.key === "Escape") setEmergenteOculto(true);
+    };
+    document.addEventListener("keydown", alEscape);
+    return () => document.removeEventListener("keydown", alEscape);
+  }, [truncado, emergenteOculto]);
+
   return (
-    <div className="group/nombre relative min-w-0">
+    <div
+      className="group/nombre relative min-w-0"
+      onMouseLeave={() => setEmergenteOculto(false)}
+    >
       <a
         ref={enlaceRef}
         href={href}
-        className="block min-w-0 truncate rounded-sm font-medium text-ink-700 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        className="block min-w-0 whitespace-normal break-words rounded-sm font-medium text-ink-700 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:truncate"
         onBlur={() => setEmergenteOculto(false)}
         onKeyDown={(evento) => {
           if (evento.key === "Escape" && truncado) {
@@ -252,7 +266,7 @@ function NombreReporte({ nombre, href }: { nombre: string; href: string }) {
       {truncado && !emergenteOculto && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-max max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover/nombre:block group-focus-within/nombre:block"
+          className="pointer-events-auto absolute left-0 top-full z-20 hidden w-max max-w-md whitespace-normal rounded-md border border-line-200 bg-surface px-2 py-1 text-xs font-normal text-ink-700 shadow-panel group-hover/nombre:block group-focus-within/nombre:block"
         >
           {nombre}
         </span>

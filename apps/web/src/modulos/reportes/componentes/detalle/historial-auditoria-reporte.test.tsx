@@ -21,6 +21,8 @@ const ejecucionBase: DetalleEjecucionReporte = {
   automatizacionIdQlik: "auto-1",
   runIdQlik: "run-1",
   ejecutadoPorUsuarioId: null,
+  ejecutadoPorNombre: "Ana Pérez",
+  ejecutadoPorCorreo: "ana@empresa.com",
   automatizacionPersonalId: null,
   hashDataflowSha256: "a".repeat(64),
   scriptDataflow: "LOAD [id];",
@@ -34,6 +36,16 @@ const ejecucionBase: DetalleEjecucionReporte = {
   iniciadoEn: "2026-08-18T12:00:00Z",
   finalizadoEn: "2026-08-18T12:01:30Z",
   creadoEn: "2026-08-18T12:00:00Z",
+  metricas: {
+    duracionTotalMs: 90000,
+    duracionBigQueryMs: 45000,
+    totalBytesProcessed: "4096",
+    totalBytesBilled: "2048",
+    totalSlotMs: "1024",
+  },
+  jobIdBigQuery: "job-xyz-789",
+  bigQueryProjectId: "my-project",
+  bigQueryLocation: "us-central1",
 };
 
 let root: Root | undefined;
@@ -44,74 +56,112 @@ afterEach(() => {
   container?.remove();
   root = undefined;
   container = undefined;
+  navegar.mockClear();
 });
 
-function montar(
-  mostrarDetallesTecnicos: boolean,
-  ejecucion: DetalleEjecucionReporte = ejecucionBase,
-  id?: string,
-  ejecucionesDescargables?: ReadonlySet<string>,
-  resumenesDescarga?: ReadonlyMap<string, ResumenDescargaEjecucion>,
-  hostQlik?: string,
-) {
+function montar({
+  ejecuciones = [ejecucionBase],
+  mostrarDetallesTecnicos = false,
+  id = undefined as string | undefined,
+  ejecucionesDescargables = undefined as ReadonlySet<string> | undefined,
+  resumenesDescarga = undefined as ReadonlyMap<string, ResumenDescargaEjecucion> | undefined,
+  hostQlik = undefined as string | undefined,
+  cargando = false,
+  error = undefined as unknown,
+} = {}) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   act(() => {
     root?.render(
       <HistorialAuditoriaReporte
-        ejecuciones={[ejecucion]}
+        ejecuciones={ejecuciones}
         mostrarDetallesTecnicos={mostrarDetallesTecnicos}
         id={id}
         ejecucionesDescargables={ejecucionesDescargables}
         resumenesDescarga={resumenesDescarga}
         hostQlik={hostQlik}
+        cargando={cargando}
+        error={error}
       />,
     );
   });
   return container;
 }
 
-test("mantiene la evidencia técnica dentro del acordeón sin mostrarla fuera", () => {
-  const vista = montar(false);
-  expect(vista.textContent).toContain("Auditoría de ejecuciones");
-  expect(vista.textContent).toContain("Ver auditoría técnica");
-  expect(vista.textContent).toContain("SHA-256 completo");
-  expect(vista.querySelector("details")?.open).toBe(false);
-  expect(vista.textContent).toContain("Tiempo transcurrido: 1 min 30 s");
+function expandir(vista: HTMLElement) {
+  const boton = [...vista.querySelectorAll("button")].find((item) =>
+    item.textContent?.includes("Ver detalle"),
+  );
+  act(() => boton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+}
+
+test("muestra un estado vacío claro sin duplicar la acción de ejecutar", () => {
+  const vista = montar({ ejecuciones: [] });
+  expect(vista.textContent).toContain("Todavía no hay ejecuciones");
+  expect(vista.textContent).toContain(
+    "El historial se mostrará aquí cuando ejecutes el reporte.",
+  );
+  expect(vista.textContent).not.toContain("Ejecutar reporte");
 });
 
-test("abre el historial del worker de Qlik Automate de la ejecución", () => {
-  const vista = montar(
-    false,
-    ejecucionBase,
-    undefined,
-    undefined,
-    undefined,
-    "https://tenant.qlikcloud.com/",
-  );
+test("presenta la tabla compacta con fecha, autor, estado, duración y resultado", () => {
+  const vista = montar({ ejecucionesDescargables: new Set(["e-1"]) });
+  expect(vista.textContent).toContain("Fecha");
+  expect(vista.textContent).toContain("Ejecutado por");
+  expect(vista.textContent).toContain("18 ago 2026 · 12:00");
+  expect(vista.textContent).toContain("Ana Pérez");
+  expect(vista.textContent).toContain("Completada");
+  expect(vista.textContent).toContain("1 min 30 s");
+  expect(vista.querySelector("table")).toBeTruthy();
+  expect(vista.querySelector('[scope="col"]')).toBeTruthy();
+});
+
+test("no muestra el correo ni la información técnica a un perfil operativo", () => {
+  const vista = montar({ mostrarDetallesTecnicos: false });
+  expandir(vista);
+  expect(vista.textContent).not.toContain("ana@empresa.com");
+  expect(vista.textContent).not.toContain("LOAD [id]");
+  expect(vista.textContent).not.toContain("SHA-256");
+  expect(vista.textContent).not.toContain("Ver worker en Qlik");
+});
+
+test("muestra la información técnica expandida solo al perfil autorizado", () => {
+  const vista = montar({
+    mostrarDetallesTecnicos: true,
+    hostQlik: "https://tenant.qlikcloud.com/",
+  });
+  expect(vista.textContent).not.toContain("LOAD [id]");
+  expandir(vista);
+  expect(vista.textContent).toContain("Información técnica");
+  expect(vista.textContent).toContain("Script Dataflow utilizado");
+  expect(vista.textContent).toContain("LOAD [id]");
+  expect(vista.textContent).toContain("job-xyz-789");
+  expect(vista.textContent).toContain("ana@empresa.com");
   const enlace = [...vista.querySelectorAll("a")].find((item) =>
     item.textContent?.includes("Ver worker en Qlik"),
   );
-
-  expect(enlace?.getAttribute("href")).toBe(
-    "https://tenant.qlikcloud.com/analytics/automations/editor/auto-1/history",
-  );
-  expect(enlace?.getAttribute("target")).toBe("_blank");
+  expect(enlace?.getAttribute("href")).toContain("/automations/editor/auto-1/history");
 });
 
-test("Ver archivos abre el reporte y la ejecución seleccionada", () => {
-  navegar.mockClear();
-  const vista = montar(
-    false,
-    ejecucionBase,
-    "reporte-25",
-    new Set([ejecucionBase.id]),
+test("distingue una ejecución sin archivos de una sin acceso", () => {
+  const vista = montar({ id: "reporte-25", ejecucionesDescargables: new Set() });
+  expect(vista.textContent).toContain("Archivos no compartidos");
+  expandir(vista);
+  expect(vista.textContent).toContain(
+    "No tienes acceso a los archivos de esta ejecución.",
   );
+  expect(vista.textContent).not.toContain("Ver archivos");
+});
+
+test("Ver archivos navega a la ejecución cuando está compartida", () => {
+  const vista = montar({
+    id: "reporte-25",
+    ejecucionesDescargables: new Set(["e-1"]),
+  });
   const boton = [...vista.querySelectorAll("button")].find((item) =>
     item.textContent?.includes("Ver archivos"),
   );
-
   expect(boton).toBeTruthy();
   act(() => boton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(navegar).toHaveBeenCalledWith({
@@ -120,13 +170,7 @@ test("Ver archivos abre el reporte y la ejecución seleccionada", () => {
   });
 });
 
-test("no ofrece Ver archivos cuando la ejecución no está compartida", () => {
-  const vista = montar(false, ejecucionBase, "reporte-25", new Set());
-  expect(vista.textContent).not.toContain("Ver archivos");
-  expect(vista.textContent).toContain("Archivos no compartidos contigo");
-});
-
-test("muestra archivos agrupados y registros cuando la metadata está disponible", () => {
+test("distingue completada sin registros y muestra el mensaje explicativo", () => {
   const resumen = {
     id: "e-1",
     flujoIdQlik: "flujo-1",
@@ -139,188 +183,57 @@ test("muestra archivos agrupados y registros cuando la metadata está disponible
     creadoEn: "2026-08-18T12:00:00.000Z",
     finalizadoEn: "2026-08-18T12:01:30.000Z",
     archivos: [],
-    filasExportadas: "2458729",
+    filasExportadas: "0",
     resultado: {
       estado: "disponible",
-      filasExportadas: "2458729",
+      filasExportadas: "0",
       fuenteFilasExportadas: "procesamiento_resultado",
-      partesDescarga: 3,
-      tamanoBytes: "10485760",
+      partesDescarga: 0,
+      tamanoBytes: "0",
     },
   } satisfies ResumenDescargaEjecucion;
-  const vista = montar(
-    false,
-    ejecucionBase,
-    "reporte-25",
-    new Set(["e-1"]),
-    new Map([["e-1", resumen]]),
+  const vista = montar({
+    resumenesDescarga: new Map([["e-1", resumen]]),
+    ejecucionesDescargables: new Set(["e-1"]),
+  });
+  expect(vista.textContent).toContain("Sin registros");
+  expandir(vista);
+  expect(vista.textContent).toContain(
+    "La ejecución terminó correctamente, pero no devolvió datos.",
   );
-
-  expect(vista.textContent).toContain("3 archivos agrupados");
-  expect(vista.textContent).toContain("2.458.729 registros");
 });
 
-test("mantiene el Job ID de BigQuery dentro de la auditoría técnica con acción de copia", () => {
-  const vista = montar(false, {
-    ...ejecucionBase,
-    jobIdBigQuery: "bquxjob_1234567890_abcdef",
-  });
-
-  expect(vista.textContent).toContain("Job BQ");
-  expect(vista.textContent).toContain("bquxjob_1234567890_abcdef");
-  expect(vista.querySelector('[aria-label="Copiar Job BQ"]')).toBeTruthy();
-  expect(vista.querySelector("details")?.open).toBe(false);
-});
-
-test("muestra los scripts técnicos sobre fondo claro al administrador", () => {
-  const vista = montar(true);
-  expect(vista.textContent).toContain("Ver auditoría técnica");
-  expect(vista.textContent).toContain("Script Dataflow utilizado");
-  const bloque = vista.querySelector("pre");
-  expect(bloque?.className).toContain("bg-surface");
-  expect(bloque?.className).not.toContain("bg-slate-950");
-});
-
-test("muestra métricas BigQuery y controles de copia en auditoría técnica", () => {
-  const ejecucionConBigQuery: DetalleEjecucionReporte = {
-    ...ejecucionBase,
-    jobIdBigQuery: "job-xyz-789",
-    bigQueryProjectId: "my-project",
-    bigQueryLocation: "us-central1",
-    metricas: {
-      duracionTotalMs: 90000,
-      duracionBigQueryMs: 45000,
-      totalBytesProcessed: "4096",
-      totalBytesBilled: "2048",
-      totalSlotMs: "1024",
-    },
-  };
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => {
-    root.render(
-      <HistorialAuditoriaReporte
-        ejecuciones={[ejecucionConBigQuery]}
-        mostrarDetallesTecnicos={true}
-      />,
-    );
-  });
-  const texto = container.textContent ?? "";
-  expect(texto).toContain("45 s");
-  expect(texto).toContain("4 KB");
-  expect(texto).toContain("job-xyz-789");
-  expect(texto).toContain("my-project");
-  expect(texto).toContain("us-central1");
-  expect(texto).toContain("Copiar");
-  act(() => root.unmount());
-  container.remove();
-});
-
-test("prioriza la duración verificada y presenta errores duplicados de Talend de forma accionable", () => {
-  const ejecucionConError: DetalleEjecucionReporte = {
+test("muestra un error operativo seguro y el detalle técnico solo al autorizado", () => {
+  const conError: DetalleEjecucionReporte = {
     ...ejecucionBase,
     estado: "error",
-    creadoEn: "2026-08-26T12:00:00Z",
-    iniciadoEn: "2026-08-26T17:04:51Z",
-    finalizadoEn: "2026-08-26T17:05:14Z",
-    etapaError: "talend",
-    mensajeError:
-      "Talend terminó con HTTP 409 duplicate para el job_id por defecto.",
-    metricas: {
-      duracionTotalMs: 22578,
-      duracionBigQueryMs: 17676,
-      totalBytesProcessed: null,
-      totalBytesBilled: null,
-      totalSlotMs: null,
-    },
+    mensajeError: "HTTP 409 duplicate job_id secreto",
   };
-  const vista = document.createElement("div");
-  document.body.append(vista);
-  const root = createRoot(vista);
-  act(() => {
-    root.render(
-      <HistorialAuditoriaReporte
-        ejecuciones={[ejecucionConError]}
-        mostrarDetallesTecnicos={false}
-      />,
-    );
-  });
-
-  expect(vista.textContent).toContain("Tiempo transcurrido: 22 s");
-  expect(vista.textContent).toContain("BigQuery: 17 s");
-  expect(vista.textContent).toContain(
-    "La exportación no pudo iniciarse porque ya existe una solicitud con el mismo identificador. Intenta nuevamente en unos minutos.",
+  const operativo = montar({ ejecuciones: [conError] });
+  expandir(operativo);
+  expect(operativo.textContent).toContain(
+    "La ejecución no pudo completarse.",
   );
-  expect(vista.textContent).not.toContain("Talend terminó");
-  expect(vista.textContent).not.toContain("HTTP 409");
+  expect(operativo.textContent).not.toContain("HTTP 409");
 
-  act(() => root.unmount());
-  vista.remove();
+  const tecnico = montar({
+    ejecuciones: [conError],
+    mostrarDetallesTecnicos: true,
+  });
+  expandir(tecnico);
+  expect(tecnico.textContent).toContain("Error técnico de la ejecución");
+  expect(tecnico.textContent).toContain("HTTP 409 duplicate job_id secreto");
 });
 
-test("oculta métricas BigQuery cuando no hay metadata", () => {
-  const ejecucionSinBigQuery: DetalleEjecucionReporte = {
-    ...ejecucionBase,
-    jobIdBigQuery: undefined,
-    bigQueryProjectId: undefined,
-    bigQueryLocation: undefined,
-    metricas: undefined,
-  };
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  act(() => {
-    root.render(
-      <HistorialAuditoriaReporte
-        ejecuciones={[ejecucionSinBigQuery]}
-        mostrarDetallesTecnicos={true}
-      />,
-    );
-  });
-  const texto = container.textContent ?? "";
-  expect(texto).not.toContain("job-xyz");
-  expect(texto).not.toContain("Copiar job");
-  expect(texto).not.toContain("Copiar run");
-  act(() => root.unmount());
-  container.remove();
-});
+test("distingue la carga y el error del historial", () => {
+  const cargando = montar({ ejecuciones: [], cargando: true });
+  expect(cargando.textContent).toContain("Cargando historial");
+  expect(cargando.textContent).not.toContain("Todavía no hay ejecuciones");
 
-test("una ejecución activa ofrece ver su progreso exacto", () => {
-  navegar.mockClear();
-  const vista = montar(
-    false,
-    { ...ejecucionBase, id: "e-activa", estado: "iniciada" },
-    "reporte-25",
-    new Set(["e-activa"]),
-  );
-  const boton = [...vista.querySelectorAll("button")].find((item) =>
-    item.textContent?.includes("Ver progreso"),
-  );
-  expect(boton).toBeTruthy();
-  act(() => boton?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  expect(navegar).toHaveBeenCalledWith({
-    to: "/reportes/$id/ejecuciones/$ejecucionId",
-    params: { id: "reporte-25", ejecucionId: "e-activa" },
+  const conError = montar({
+    ejecuciones: [],
+    error: new Error("fallo interno"),
   });
-});
-
-test("indica cuando los archivos de una ejecución fueron eliminados", () => {
-  const vista = montar(
-    false,
-    {
-      ...ejecucionBase,
-      id: "e-eliminada",
-      resultado: {
-        estado: "eliminado",
-        partesDescarga: null,
-        tamanoBytes: null,
-      },
-    },
-    "reporte-25",
-    new Set(["e-eliminada"]),
-  );
-  expect(vista.textContent).toContain(
-    "Archivos eliminados: ya no están disponibles",
-  );
+  expect(conError.textContent).toContain("No se pudo cargar el historial");
+  expect(conError.textContent).not.toContain("fallo interno");
 });

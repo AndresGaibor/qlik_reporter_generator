@@ -52,11 +52,13 @@ vi.mock("@/modulos/reportes/componentes/lista-reportes", () => ({
     reportes,
     onEjecutar,
     onLimpiarFiltros,
+    onAbrirDetalle,
     hayFiltros,
   }: {
     reportes: Array<{ id: string; nombre: string }>;
     onEjecutar: (reporte: { id: string; nombre: string }) => void;
     onLimpiarFiltros?: () => void;
+    onAbrirDetalle?: (url: string) => void;
     hayFiltros: boolean;
   }) => (
     <div>
@@ -72,6 +74,16 @@ vi.mock("@/modulos/reportes/componentes/lista-reportes", () => ({
       {hayFiltros && onLimpiarFiltros && (
         <button type="button" onClick={onLimpiarFiltros}>
           Limpiar filtros
+        </button>
+      )}
+      {onAbrirDetalle && (
+        <button
+          type="button"
+          onClick={() =>
+            onAbrirDetalle("/reportes/11111111-1111-4111-8111-111111111111")
+          }
+        >
+          Abrir fila
         </button>
       )}
     </div>
@@ -213,6 +225,34 @@ test("filtra filas locales por nombre/Dataflow y espacio sin consultar Automates
 
   expect(filtrarReportes(filas, "ventas", "sp-2")).toEqual([filas[1]]);
   expect(reportes).toBeDefined();
+});
+
+test("abre el detalle con la navegación cliente del enrutador", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaReportes />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Reporte Ventas"),
+  );
+  const abrir = [...(container?.querySelectorAll("button") ?? [])].find(
+    (item) => item.textContent === "Abrir fila",
+  );
+  await act(async () =>
+    abrir?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
+  );
+  expect(navegacion.navegar).toHaveBeenCalledWith({
+    to: "/reportes/11111111-1111-4111-8111-111111111111",
+  });
 });
 
 test("preserva el orden recibido al filtrar antes de paginar", () => {

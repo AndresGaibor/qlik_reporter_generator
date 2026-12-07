@@ -204,7 +204,9 @@ export function crearRutasConfiguracionTenant({
   const handlerObtenerBigQuery = async (c: Context) => {
     try {
       if (!obtenerBigQuery) {
-        return responderError(c, "Configuración BigQuery no disponible", 503);
+        return responderError(c, "Configuración BigQuery no disponible", 503, {
+          mensajeSeguro: true,
+        });
       }
       const organizacionId = obtenerParametroRequerido(c, "id");
       const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
@@ -222,7 +224,9 @@ export function crearRutasConfiguracionTenant({
   const handlerGuardarBigQuery = async (c: Context) => {
     try {
       if (!guardarBigQuery || !obtenerBigQuery) {
-        return responderError(c, "Configuración BigQuery no disponible", 503);
+        return responderError(c, "Configuración BigQuery no disponible", 503, {
+          mensajeSeguro: true,
+        });
       }
       const organizacionId = obtenerParametroRequerido(c, "id");
       const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
@@ -289,7 +293,9 @@ export function crearRutasConfiguracionTenant({
   const handlerProbarBigQuery = async (c: Context) => {
     try {
       if (!probarBigQuery) {
-        return responderError(c, "Prueba BigQuery no disponible", 503);
+        return responderError(c, "Prueba BigQuery no disponible", 503, {
+          mensajeSeguro: true,
+        });
       }
       const organizacionId = obtenerParametroRequerido(c, "id");
       const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
@@ -320,7 +326,9 @@ export function crearRutasConfiguracionTenant({
         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
         if (!obtenerTalend) {
-          return responderError(c, "Configuración Talend no disponible", 501);
+          return responderError(c, "Configuración Talend no disponible", 501, {
+            mensajeSeguro: true,
+          });
         }
         return responderExito(
           c,
@@ -340,7 +348,9 @@ export function crearRutasConfiguracionTenant({
         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
         if (!guardarTalend) {
-          return responderError(c, "Configuración Talend no disponible", 501);
+          return responderError(c, "Configuración Talend no disponible", 501, {
+            mensajeSeguro: true,
+          });
         }
         const entrada = esquemaConfigurarTalend.parse(await c.req.json());
         let tareaId = entrada.tareaId?.trim();
@@ -386,7 +396,9 @@ export function crearRutasConfiguracionTenant({
         const tenantQlikId = obtenerParametroRequerido(c, "tenantQlikId");
         exigirAccesoOrganizacion(await resolverContexto(c), organizacionId);
         if (!probarTalend) {
-          return responderError(c, "Configuración Talend no disponible", 501);
+          return responderError(c, "Configuración Talend no disponible", 501, {
+            mensajeSeguro: true,
+          });
         }
         return responderExito(
           c,

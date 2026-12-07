@@ -40,7 +40,6 @@ export function PanelEstadoEjecucion({
   return (
     <section
       className="rounded-lg border border-line-200 bg-surface p-5"
-      aria-live="polite"
       aria-busy={estado.enCurso}
     >
       <div className="flex items-start gap-3">
@@ -51,35 +50,30 @@ export function PanelEstadoEjecucion({
           />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                enCancelacion
-                  ? "border-amber-200 bg-amber-50 text-amber-800"
-                  : "border-brand-200 bg-brand-50 text-brand-800"
-              }`}
-            >
-              {enCancelacion ? "Cancelando" : estado.etiqueta}
-            </span>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-lg font-semibold text-ink-900">
+              {cancelando
+                ? "Cancelación solicitada"
+                : enCancelacion
+                  ? "Cancelando ejecución"
+                  : estado.etiqueta === "Preparando"
+                    ? "Preparando reporte"
+                    : "Reporte en ejecución"}
+            </h2>
             {transcurrido && (
-              <span className="text-[13px] text-ink-500">
+              <span className="text-sm text-ink-500">
                 {transcurrido} transcurridos
               </span>
             )}
           </div>
-          <h2 className="mt-3 text-xl font-semibold text-ink-900">
-            {enCancelacion
-              ? "Cancelando la ejecución"
-              : estado.etiqueta === "Preparando"
-                ? "Preparando el reporte"
-                : "Reporte en procesamiento"}
-          </h2>
-          <p className="mt-1 text-sm text-ink-700">
-            {ejecucion.progreso?.mensaje ??
-              (enCancelacion
-                ? "Estamos solicitando detener el procesamiento."
-                : "El reporte continúa procesándose.")}
-          </p>
+          <span role="status" className="sr-only">
+            {estado.etiqueta}
+          </span>
+          {ejecucion.progreso?.mensaje && (
+            <p className="mt-1 text-sm text-ink-700">
+              {ejecucion.progreso.mensaje}
+            </p>
+          )}
           {fase && (
             <p className="mt-2 text-[13px] text-ink-500">Fase: {fase}</p>
           )}
@@ -91,16 +85,22 @@ export function PanelEstadoEjecucion({
         </div>
       </div>
 
-      <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-app">
+      <div
+        role="progressbar"
+        aria-label="Progreso de la ejecución"
+        aria-valuetext="Progreso indeterminado"
+        className="mt-5 h-1.5 overflow-hidden rounded-full bg-app"
+      >
         <div
           aria-hidden="true"
-          className="h-full w-1/3 animate-pulse rounded-full bg-brand-500 motion-reduce:animate-none motion-reduce:w-full"
+          className="h-full w-1/3 animate-pulse rounded-full bg-brand-500 motion-reduce:animate-none"
         />
       </div>
+      <p className="mt-1 text-xs text-ink-500">Progreso indeterminado</p>
 
       <p className="mt-3 text-[13px] text-ink-500">
-        Puedes salir de esta pantalla y volver más tarde; el procesamiento
-        continúa en segundo plano. Esta vista se actualiza automáticamente.
+        Puedes salir de esta pantalla. La ejecución continuará en segundo
+        plano.
       </p>
 
       {(ejecucion.progreso?.tardaMasDeLoHabitual ||
@@ -132,7 +132,7 @@ export function PanelEstadoEjecucion({
         {enCancelacion ? (
           <p className="text-sm text-ink-600">
             {cancelando || ejecucion.estado === "cancelando"
-              ? "Solicitando cancelación. Esperando la confirmación del backend…"
+              ? "Solicitud enviada. La ejecución se mostrará como cancelada cuando se confirme su detención."
               : "Cancelación solicitada."}
           </p>
         ) : (

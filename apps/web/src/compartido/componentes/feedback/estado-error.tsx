@@ -1,6 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
-import { sanitizarDetalleSoporte } from "@/compartido/utiles/sanitizar-detalle";
+import { type ReactNode, useId, useState } from "react";
 
 export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
 
@@ -10,6 +10,7 @@ interface EstadoErrorProps {
   titulo?: string;
   descripcion?: string;
   referencia?: string;
+  accion?: ReactNode;
   onReintentar?: () => void;
 }
 
@@ -18,26 +19,23 @@ const COPIAS_POR_TIPO: Record<
   { titulo: string; descripcion: string; icono: IconName }
 > = {
   general: {
-    titulo: "No pudimos cargar esta información",
-    descripcion:
-      "Algo salió mal al obtener los datos. Verifica tu conexión e intenta nuevamente.",
+    titulo: "No se pudo cargar la información",
+    descripcion: "Inténtalo nuevamente.",
     icono: "cloud",
   },
   conexion: {
-    titulo: "Sin conexión a internet",
-    descripcion:
-      "No pudimos conectar con el servidor. Revisa tu conexión e intenta nuevamente.",
+    titulo: "No se pudo conectar con el servicio",
+    descripcion: "Revisa tu conexión e inténtalo nuevamente.",
     icono: "cloud",
   },
   servidor: {
-    titulo: "El servidor no responde",
-    descripcion:
-      "El servicio está teniendo problemas. Por favor espera unos minutos e intenta nuevamente.",
+    titulo: "Error temporal del servidor",
+    descripcion: "El servicio no está disponible. Inténtalo nuevamente.",
     icono: "cloud",
   },
   "no-encontrado": {
-    titulo: "No encontramos lo que buscabas",
-    descripcion: "Es posible que este recurso haya sido eliminado o no exista.",
+    titulo: "Recurso no encontrado",
+    descripcion: "El recurso no existe o ya no está disponible.",
     icono: "search",
   },
 };
@@ -82,53 +80,92 @@ export function EstadoError({
   titulo,
   descripcion,
   referencia,
+  accion,
   onReintentar,
 }: EstadoErrorProps) {
   const tipo = tipoForzado ?? clasificarError(mensaje);
   const copia = COPIAS_POR_TIPO[tipo];
-  const detalle = sanitizarDetalleSoporte(mensaje);
+  const estadoCopiaId = useId();
+  const [estadoCopia, setEstadoCopia] = useState<
+    "inicial" | "copiada" | "error"
+  >("inicial");
   const referenciaSegura = referencia?.match(/^[A-Za-z0-9._-]{4,64}$/)
     ? referencia
     : null;
+
+  const [referenciaAnterior, setReferenciaAnterior] =
+    useState(referenciaSegura);
+  if (referenciaSegura !== referenciaAnterior) {
+    setReferenciaAnterior(referenciaSegura);
+    setEstadoCopia("inicial");
+  }
+
+  const copiarReferencia = async () => {
+    if (!referenciaSegura) return;
+    if (!navigator.clipboard?.writeText) {
+      setEstadoCopia("error");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(referenciaSegura);
+      setEstadoCopia("copiada");
+    } catch {
+      setEstadoCopia("error");
+    }
+  };
 
   return (
     <div
       role="alert"
       aria-live="assertive"
-      className="mx-auto flex min-h-56 max-w-xl items-center justify-center rounded-xl border border-danger-200 bg-surface px-6 py-8 shadow-card"
+      className="mx-auto flex min-h-48 max-w-xl items-center justify-center rounded-lg border border-line-200 bg-surface px-6 py-7"
     >
       <div className="text-center">
-        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-danger-50 text-danger-600">
-          <Icon name={copia.icono} size="md" />
-        </span>
-        <h2 className="mt-4 text-lg font-semibold text-ink-900">
+        <Icon
+          name={copia.icono}
+          className="mx-auto h-7 w-7 text-danger-600"
+        />
+        <h2 className="mt-3 text-base font-semibold text-ink-900">
           {titulo ?? copia.titulo}
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
           {descripcion ?? copia.descripcion}
         </p>
         {referenciaSegura && (
-          <p className="mt-2 font-mono text-xs text-ink-500">
-            Referencia: {referenciaSegura}
+          <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-500">
+            <span className="font-mono">Referencia: {referenciaSegura}</span>
+            <button
+              type="button"
+              aria-describedby={estadoCopiaId}
+              onClick={() => void copiarReferencia()}
+              className="rounded-sm underline underline-offset-2 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              {estadoCopia === "copiada" ? "Copiada" : "Copiar"}
+            </button>
+            <output
+              id={estadoCopiaId}
+              aria-live="polite"
+              className={
+                estadoCopia === "error" ? "text-danger-700" : "sr-only"
+              }
+            >
+              {estadoCopia === "copiada"
+                ? "Referencia copiada al portapapeles"
+                : estadoCopia === "error"
+                  ? "No se pudo copiar la referencia"
+                  : ""}
+            </output>
           </p>
         )}
-        {detalle && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700">
-              Información para soporte
-            </summary>
-            <p
-              className="mt-1 text-left rounded bg-danger-50 px-3 py-2 text-xs break-words text-danger-700"
-              data-detalle-error
-            >
-              {detalle}
-            </p>
-          </details>
-        )}
-        {onReintentar && (
-          <Button type="button" className="mt-5" onClick={onReintentar}>
-            Reintentar
-          </Button>
+        {(onReintentar || accion) && (
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {onReintentar && (
+              <Button type="button" onClick={onReintentar}>
+                Reintentar
+              </Button>
+            )}
+            {accion}
+          </div>
         )}
       </div>
     </div>

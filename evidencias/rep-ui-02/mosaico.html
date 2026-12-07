@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>REP-UI-02 · Mosaico comparativo</title>
+<style>
+  body { margin: 0; padding: 24px 28px 40px; font: 14px/1.4 -apple-system, "Segoe UI", sans-serif; background: #fff; color: #202124; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.meta { color: #5f6368; margin: 0 0 24px; }
+  h2 { font-size: 15px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e1e3e6; }
+  .par, .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; font-weight: 600; color: #3c4043; margin-bottom: 6px; }
+  figure img { width: 100%; display: block; border: 1px solid #c7cbd1; }
+  .nota { font-size: 12px; color: #5f6368; }
+</style>
+</head>
+<body>
+  <h1>REP-UI-02 · Refinamiento final del listado de reportes</h1>
+  <p class="meta">Capturas reales de Chromium. Datos de prueba controlados (25 reportes simulados, red interceptada) y ordenados con la misma clave que usa el backend. Los estados se forzaron por intercepción de red.</p>
+
+  <h2>Antes / después · 1920 × 1080</h2>
+  <div class="par">
+    <figure><figcaption>Antes (REP-UI-01)</figcaption><img src="before-list-1920x1080.png" alt="Antes 1920"></figure>
+    <figure><figcaption>Después (REP-UI-02)</figcaption><img src="after-list-1920x1080.png" alt="Después 1920"></figure>
+  </div>
+
+  <h2>Antes / después · 1440 × 900</h2>
+  <div class="par">
+    <figure><figcaption>Antes</figcaption><img src="before-list-1440x900.png" alt="Antes 1440"></figure>
+    <figure><figcaption>Después</figcaption><img src="after-list-1440x900.png" alt="Después 1440"></figure>
+  </div>
+
+  <h2>Antes / después · 1366 × 768</h2>
+  <div class="par">
+    <figure><figcaption>Antes</figcaption><img src="before-list-1366x768.png" alt="Antes 1366"></figure>
+    <figure><figcaption>Después</figcaption><img src="after-list-1366x768.png" alt="Después 1366"></figure>
+  </div>
+
+  <h2>Enlaces, textos largos y foco</h2>
+  <div class="grid">
+    <figure><figcaption>Nombre truncado accesible al pasar el ratón</figcaption><img src="after-nombre-completo-1440x900.png" alt="Nombre completo"></figure>
+    <figure><figcaption>Espacio truncado accesible al pasar el ratón</figcaption><img src="after-espacio-completo-1440x900.png" alt="Espacio completo"></figure>
+    <figure><figcaption>Foco de teclado en el enlace del reporte</figcaption><img src="after-foco-teclado-1440x900.png" alt="Foco en enlace"></figure>
+    <figure><figcaption>Paginación en el pie de la tabla (10 por página)</figcaption><img src="after-list-1440x900.png" alt="Paginación 10"></figure>
+    <figure><figcaption>Selector de cantidad de registros (25 por página)</figcaption><img src="after-paginacion-25-1440x900.png" alt="Paginación 25"></figure>
+    <figure><figcaption>Menú secundario: Ver detalles / Compartir</figcaption><img src="after-menu-acciones-1440x900.png" alt="Menú"></figure>
+    <figure><figcaption>Selector de espacios abierto</figcaption><img src="after-selector-espacios-1440x900.png" alt="Selector"></figure>
+  </div>
+
+  <h2>Estados</h2>
+  <div class="grid">
+    <figure><figcaption>Vacío: «No hay reportes» (una sola acción principal)</figcaption><img src="after-vacio-1440x900.png" alt="Vacío"></figure>
+    <figure><figcaption>Sin resultados por búsqueda</figcaption><img src="after-sin-resultados-busqueda-1440x900.png" alt="Sin resultados búsqueda"></figure>
+    <figure><figcaption>Sin resultados por filtros</figcaption><img src="after-sin-resultados-filtros-1440x900.png" alt="Sin resultados filtros"></figure>
+    <figure><figcaption>Error de carga con encabezado conservado</figcaption><img src="after-error-1440x900.png" alt="Error"></figure>
+  </div>
+
+  <h2>Ventana de ejecución</h2>
+  <div class="grid">
+    <figure><figcaption>Confirmación antes de ejecutar</figcaption><img src="after-modal-confirmacion-1440x900.png" alt="Confirmación"></figure>
+    <figure><figcaption>Estimación no disponible</figcaption><img src="after-modal-sin-estimacion-1440x900.png" alt="Sin estimación"></figure>
+    <figure><figcaption>Inicio en progreso («Iniciando…», botones bloqueados)</figcaption><img src="after-modal-en-inicio-1440x900.png" alt="En inicio"></figure>
+  </div>
+
+  <h2>Token primario accesible</h2>
+  <div class="grid">
+    <figure><figcaption>Botón primario con hover (#007A37)</figcaption><img src="after-boton-primario-hover-1440x900.png" alt="Hover"></figure>
+    <figure><figcaption>Botón primario con foco de teclado</figcaption><img src="after-boton-primario-foco-1440x900.png" alt="Foco"></figure>
+    <figure><figcaption>Otra pantalla afectada: inicio de sesión</figcaption><img src="after-login-boton-primario-1440x900.png" alt="Login"></figure>
+  </div>
+  <p class="nota">El color #009845 (brand-600) sobre blanco mide 3,77:1; el botón primario usa brand-700 (#007A37) con 5,47:1. El logotipo no cambió.</p>
+</body>
+</html>

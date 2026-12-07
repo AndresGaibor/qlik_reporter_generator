@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>REP-UI-03 · Mosaico de evidencias</title>
+<style>
+  body { margin: 0; padding: 24px 28px 40px; font: 14px/1.4 -apple-system, "Segoe UI", sans-serif; background: #fff; color: #202124; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.meta { color: #5f6368; margin: 0 0 22px; }
+  h2 { font-size: 15px; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e1e3e6; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; font-weight: 600; color: #3c4043; margin-bottom: 6px; }
+  figure img { width: 100%; display: block; border: 1px solid #c7cbd1; }
+  figure.chico img { width: auto; max-width: 100%; }
+  .ancho { grid-column: 1 / -1; }
+  .nota { font-size: 12px; color: #5f6368; }
+</style>
+</head>
+<body>
+  <h1>REP-UI-03 · Cierre de calidad, accesibilidad y regresiones</h1>
+  <p class="meta">Capturas reales de Chromium. Datos de prueba controlados (25 reportes simulados) y respuestas interceptadas; estados verificados en el DOM antes de capturar. Zona horaria indicada por bloque.</p>
+
+  <h2>Listado (UTC) · 1920 × 1080 y 1366 × 768</h2>
+  <div class="grid">
+    <figure><figcaption>1920 × 1080</figcaption><img src="after-list-1920x1080.png" alt="Listado 1920"></figure>
+    <figure><figcaption>1366 × 768</figcaption><img src="after-list-1366x768.png" alt="Listado 1366"></figure>
+  </div>
+
+  <h2>Listado (UTC) · 1440 × 900 y resolución reducida 390 × 844</h2>
+  <div class="grid">
+    <figure><figcaption>1440 × 900</figcaption><img src="after-list-1440x900.png" alt="Listado 1440"></figure>
+    <figure><figcaption>390 × 844 · etiquetas por celda y filas apiladas</figcaption><img src="after-list-390x844.png" alt="Listado móvil"></figure>
+  </div>
+
+  <h2>Fila y nombre</h2>
+  <div class="grid">
+    <figure><figcaption>Fila con hover (fondo #F2F4F6)</figcaption><img src="after-fila-hover-1440x900.png" alt="Fila hover"></figure>
+    <figure><figcaption>Nombre truncado con texto completo al pasar el ratón</figcaption><img src="after-nombre-completo-1440x900.png" alt="Nombre completo hover"></figure>
+    <figure><figcaption>Texto truncado accesible con teclado (foco + texto completo)</figcaption><img src="after-foco-nombre-1440x900.png" alt="Nombre completo foco"></figure>
+    <figure class="ancho"><figcaption>Espacio y creador completos (ajuste de línea, sin truncamiento)</figcaption><img src="after-espacio-creador-completos-1440x900.png" alt="Espacio y creador completos"></figure>
+  </div>
+
+  <h2>Acciones</h2>
+  <div class="grid">
+    <figure><figcaption>Ejecutar con hover</figcaption><img src="after-ejecutar-hover-1440x900.png" alt="Ejecutar hover"></figure>
+    <figure><figcaption>Ejecutar con foco de teclado</figcaption><img src="after-ejecutar-foco-1440x900.png" alt="Ejecutar foco"></figure>
+    <figure><figcaption>Menú secundario abierto</figcaption><img src="after-menu-acciones-1440x900.png" alt="Menú"></figure>
+    <figure><figcaption>Navegación al detalle desde la fila</figcaption><img src="after-navegacion-detalle-1440x900.png" alt="Detalle"></figure>
+  </div>
+
+  <h2>Botón primario (#007A37)</h2>
+  <div class="grid3">
+    <figure class="chico"><figcaption>Normal</figcaption><img src="after-boton-primario-normal-1440x900.png" alt="Primario normal"></figure>
+    <figure class="chico"><figcaption>Hover (#00602C)</figcaption><img src="after-boton-primario-hover-1440x900.png" alt="Primario hover"></figure>
+    <figure class="chico"><figcaption>Foco visible</figcaption><img src="after-boton-primario-foco-1440x900.png" alt="Primario foco"></figure>
+  </div>
+
+  <h2>Ventana de ejecución (America/Guayaquil)</h2>
+  <div class="grid">
+    <figure><figcaption>Período 1–30 nov 2026 y estimación disponible</figcaption><img src="after-modal-periodo-guayaquil-1440x900.png" alt="Modal Guayaquil"></figure>
+    <figure><figcaption>Rango entre años: 28 dic 2026 – 3 ene 2027</figcaption><img src="after-modal-rango-anios-1440x900.png" alt="Modal entre años"></figure>
+    <figure><figcaption>Estimación no disponible con aviso de costo desconocido</figcaption><img src="after-modal-sin-estimacion-1440x900.png" alt="Modal sin estimación"></figure>
+  </div>
+
+  <h2>Error con información segura para soporte</h2>
+  <figure><figcaption>Referencia de incidencia y detalle sanitizado (sin credenciales, SQL ni rutas internas)</figcaption><img src="after-error-soporte-1440x900.png" alt="Error soporte"></figure>
+  <p class="nota">El árbol de accesibilidad de la tabla se entrega en <code>arbol-accesibilidad-tabla.txt</code>.</p>
+</body>
+</html>

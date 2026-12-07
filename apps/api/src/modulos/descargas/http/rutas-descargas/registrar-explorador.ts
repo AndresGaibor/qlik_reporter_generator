@@ -39,7 +39,7 @@ export function registrarRutasExplorador(
         c,
         "El almacenamiento no permite explorar carpetas",
         501,
-        { codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
+        { mensajeSeguro: true, codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
       );
     }
     try {
@@ -141,9 +141,7 @@ export function registrarRutasExplorador(
         c,
         "El almacenamiento no permite explorar carpetas",
         501,
-        {
-          codigo: "GCS_EXPLORADOR_NO_DISPONIBLE",
-        },
+        { mensajeSeguro: true, codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
       );
     }
     try {

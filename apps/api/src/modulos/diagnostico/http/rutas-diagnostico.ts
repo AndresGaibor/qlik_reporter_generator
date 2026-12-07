@@ -246,6 +246,7 @@ function responderErrorDiagnostico(c: Context, error: unknown) {
   const trazaId = c.get("solicitudId") as string | undefined;
   if (error instanceof ErrorAplicacion) {
     return responderError(c, error.message, error.estadoHttp as never, {
+      mensajeSeguro: true,
       codigo: error.codigo,
       detalles: error.detalles,
       trazaId,
@@ -265,6 +266,7 @@ function responderErrorDiagnostico(c: Context, error: unknown) {
     });
   }
   return responderError(c, "Error interno del centro de diagnóstico", 500, {
+    mensajeSeguro: true,
     codigo: "ERROR_INTERNO",
   });
 }

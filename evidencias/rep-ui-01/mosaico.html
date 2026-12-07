@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>REP-UI-01 · Mosaico comparativo</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 24px 28px 40px; font: 14px/1.4 -apple-system, "Segoe UI", sans-serif; background: #fff; color: #202124; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.meta { color: #5f6368; margin: 0 0 24px; }
+  h2 { font-size: 15px; text-transform: none; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e1e3e6; }
+  .par { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; font-weight: 600; color: #3c4043; margin-bottom: 6px; }
+  figure img { width: 100%; display: block; border: 1px solid #c7cbd1; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .nota { font-size: 12px; color: #5f6368; }
+</style>
+</head>
+<body>
+  <h1>REP-UI-01 · Listado de reportes</h1>
+  <p class="meta">Capturas reales renderizadas en Chromium. Datos de prueba controlados (25 reportes simulados, sin backend Qlik). Estados forzados por intercepción de red.</p>
+
+  <h2>Antes / después · 1920 × 1080</h2>
+  <div class="par">
+    <figure><figcaption>Antes</figcaption><img src="before-list-1920x1080.png" alt="Antes 1920"></figure>
+    <figure><figcaption>Después</figcaption><img src="after-list-1920x1080.png" alt="Después 1920"></figure>
+  </div>
+
+  <h2>Antes / después · 1440 × 900</h2>
+  <div class="par">
+    <figure><figcaption>Antes</figcaption><img src="before-list-1440x900.png" alt="Antes 1440"></figure>
+    <figure><figcaption>Después</figcaption><img src="after-list-1440x900.png" alt="Después 1440"></figure>
+  </div>
+
+  <h2>Antes / después · 1366 × 768</h2>
+  <div class="par">
+    <figure><figcaption>Antes</figcaption><img src="before-list-1366x768.png" alt="Antes 1366"></figure>
+    <figure><figcaption>Después</figcaption><img src="after-list-1366x768.png" alt="Después 1366"></figure>
+  </div>
+
+  <h2>Estados y interacciones</h2>
+  <div class="grid">
+    <figure><figcaption>Búsqueda activa (3 de 25 reportes)</figcaption><img src="after-busqueda-1440x900.png" alt="Búsqueda"></figure>
+    <figure><figcaption>Selector de espacios abierto</figcaption><img src="after-selector-espacios-1440x900.png" alt="Selector"></figure>
+    <figure><figcaption>Menú de acciones abierto</figcaption><img src="after-menu-acciones-1440x900.png" alt="Menú"></figure>
+    <figure><figcaption>Foco de teclado en el enlace del reporte</figcaption><img src="after-foco-teclado-1440x900.png" alt="Foco"></figure>
+    <figure><figcaption>Estado vacío</figcaption><img src="after-vacio-1440x900.png" alt="Vacío"></figure>
+    <figure><figcaption>Búsqueda sin resultados</figcaption><img src="after-sin-resultados-1440x900.png" alt="Sin resultados"></figure>
+    <figure><figcaption>Error de carga con reintento</figcaption><img src="after-error-1440x900.png" alt="Error"></figure>
+    <figure><figcaption>Ejecución en curso (confirmación e «Iniciando…»)</figcaption><img src="after-ejecucion-en-curso-1440x900.png" alt="Ejecución"></figure>
+  </div>
+  <p class="nota">El estado de ejecución terminada correctamente no existe en el listado: el contrato solo expone la fecha de la última ejecución iniciada (<code>ultimaEjecucionEn</code>), no su estado.</p>
+</body>
+</html>

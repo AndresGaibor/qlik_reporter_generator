@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>REP-UI-04 · Evidencias finales</title>
+<style>
+  body { margin: 0; padding: 24px 28px 40px; font: 14px/1.4 -apple-system, "Segoe UI", sans-serif; background: #fff; color: #202124; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.meta { color: #5f6368; margin: 0 0 22px; }
+  h2 { font-size: 15px; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e1e3e6; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; font-weight: 600; color: #3c4043; margin-bottom: 6px; }
+  figure img { width: 100%; display: block; border: 1px solid #c7cbd1; }
+  .nota { font-size: 12px; color: #5f6368; }
+</style>
+</head>
+<body>
+  <h1>REP-UI-04 · Ajustes finales de cierre</h1>
+  <p class="meta">Capturas reales de Chromium sobre la aplicación con datos de prueba controlados y red interceptada. Estados verificados en el DOM antes de capturar.</p>
+
+  <h2>Listado</h2>
+  <div class="grid">
+    <figure><figcaption>Escritorio 1440 × 900</figcaption><img src="after-list-escritorio-1440x900.png" alt="Listado escritorio"></figure>
+    <figure><figcaption>Móvil 390 × 844: nombres en varias líneas, sin hover</figcaption><img src="after-list-movil-390x844.png" alt="Listado móvil"></figure>
+  </div>
+
+  <h2>Error con divulgación mínima</h2>
+  <figure><figcaption>Mensaje público, referencia de incidencia y acción de copia; sin detalles técnicos</figcaption><img src="after-error-soporte-1440x900.png" alt="Error mínimo"></figure>
+
+  <h2>Navegación cliente y estado conservado</h2>
+  <div class="grid">
+    <figure><figcaption>Detalle abierto desde la fila sin recargar el documento</figcaption><img src="after-navegacion-cliente-1440x900.png" alt="Navegación cliente"></figure>
+    <figure><figcaption>Regreso: búsqueda y página 2 conservadas</figcaption><img src="after-regreso-estado-1440x900.png" alt="Regreso estado"></figure>
+    <figure><figcaption>Regreso: filtro de espacio conservado</figcaption><img src="after-regreso-espacio-1440x900.png" alt="Regreso espacio"></figure>
+  </div>
+
+  <h2>Estimación parcial</h2>
+  <figure><figcaption>Preflight con valores pero validación fallida: se muestran «No disponible» y el aviso de costo desconocido</figcaption><img src="after-modal-parcial-1440x900.png" alt="Modal parcial"></figure>
+  <p class="nota">Los árboles de accesibilidad de escritorio y móvil para Chromium y WebKit están en los archivos <code>arbol-*.txt</code>.</p>
+</body>
+</html>

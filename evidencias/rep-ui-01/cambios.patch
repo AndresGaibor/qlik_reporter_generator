@@ -1,0 +1,823 @@
+diff --git a/apps/web/src/app/componentes-header.tsx b/apps/web/src/app/componentes-header.tsx
+index 738c531..af14307 100644
+--- a/apps/web/src/app/componentes-header.tsx
++++ b/apps/web/src/app/componentes-header.tsx
+@@ -17,7 +17,7 @@ export function HeaderLink({
+     <Link
+       to={to}
+       className={[
+-        "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
++        "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
+         activo
+           ? "bg-brand-50 text-brand-800"
+           : "text-ink-700 hover:bg-hover hover:text-ink-900",
+@@ -50,7 +50,7 @@ export function BarraUsuario({
+ }) {
+   return (
+     <details className="group relative">
+-      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-hover [&::-webkit-details-marker]:hidden">
++      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
+         <Avatar iniciales={inicialesDe(nombre)} src={avatarUrl} tam="md" />
+         <span className="hidden max-w-52 truncate font-semibold text-ink-900 lg:inline-block">
+           {nombre}
+diff --git a/apps/web/src/compartido/componentes/feedback/estado-error.tsx b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+index bd98b08..e2720e3 100644
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+@@ -6,6 +6,8 @@ export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
+ interface EstadoErrorProps {
+   mensaje?: string;
+   tipo?: TipoError;
++  titulo?: string;
++  descripcion?: string;
+   onReintentar?: () => void;
+ }
+ 
+@@ -75,6 +77,8 @@ function clasificarError(mensaje: string | undefined): TipoError {
+ export function EstadoError({
+   mensaje,
+   tipo: tipoForzado,
++  titulo,
++  descripcion,
+   onReintentar,
+ }: EstadoErrorProps) {
+   const tipo = tipoForzado ?? clasificarError(mensaje);
+@@ -91,10 +95,10 @@ export function EstadoError({
+           <Icon name={copia.icono} size="md" />
+         </span>
+         <h2 className="mt-4 text-lg font-semibold text-ink-900">
+-          {copia.titulo}
++          {titulo ?? copia.titulo}
+         </h2>
+         <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
+-          {copia.descripcion}
++          {descripcion ?? copia.descripcion}
+         </p>
+         {mensaje && (
+           <details className="mt-3">
+diff --git a/apps/web/src/compartido/componentes/ui/context-switcher.tsx b/apps/web/src/compartido/componentes/ui/context-switcher.tsx
+index 5d24b51..8402ba3 100644
+--- a/apps/web/src/compartido/componentes/ui/context-switcher.tsx
++++ b/apps/web/src/compartido/componentes/ui/context-switcher.tsx
+@@ -87,7 +87,7 @@ export function ContextSwitcher({
+         <Icon
+           name="chev"
+           size="sm"
+-          className={`ml-1 rotate-90 text-ink-400 transition-transform ${abierto ? "-rotate-90" : ""}`}
++          className={`ml-1 text-ink-400 transition-transform ${abierto ? "rotate-90" : "-rotate-90"}`}
+         />
+       </button>
+ 
+diff --git a/apps/web/src/compartido/componentes/ui/page-header.tsx b/apps/web/src/compartido/componentes/ui/page-header.tsx
+index 78d2d69..d23c1db 100644
+--- a/apps/web/src/compartido/componentes/ui/page-header.tsx
++++ b/apps/web/src/compartido/componentes/ui/page-header.tsx
+@@ -1,16 +1,34 @@
++import { cn } from "@/compartido/utiles/cn";
+ import type { ReactNode } from "react";
+ 
+ interface PageHeaderProps {
+   title: string;
+   description?: string;
+   actions?: ReactNode;
++  /** Sin separador inferior ni margen propio; el título baja a 24 px. */
++  compacto?: boolean;
+ }
+ 
+-export function PageHeader({ title, description, actions }: PageHeaderProps) {
++export function PageHeader({
++  title,
++  description,
++  actions,
++  compacto = false,
++}: PageHeaderProps) {
+   return (
+-    <header className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-line-200 pb-5 sm:flex-row sm:gap-6">
++    <header
++      className={cn(
++        "flex flex-col items-start justify-between gap-4 sm:flex-row sm:gap-6",
++        !compacto && "mb-6 border-b border-line-200 pb-5",
++      )}
++    >
+       <div className="min-w-0 flex-1">
+-        <h1 className="font-display text-page-title font-semibold tracking-tight text-ink-900">
++        <h1
++          className={cn(
++            "font-display font-semibold tracking-tight text-ink-900",
++            compacto ? "text-[24px] leading-8" : "text-page-title",
++          )}
++        >
+           {title}
+         </h1>
+         {description && (
+diff --git a/apps/web/src/compartido/componentes/ui/select-buscable.tsx b/apps/web/src/compartido/componentes/ui/select-buscable.tsx
+index 6940acf..b6ded7d 100644
+--- a/apps/web/src/compartido/componentes/ui/select-buscable.tsx
++++ b/apps/web/src/compartido/componentes/ui/select-buscable.tsx
+@@ -24,6 +24,8 @@ interface SelectBuscableProps {
+   error?: boolean;
+   placeholder?: string;
+   etiqueta?: string;
++  /** Oculta la etiqueta visual; `etiqueta` sigue usándose como nombre accesible. */
++  mostrarEtiqueta?: boolean;
+   /** Placeholder del input de búsqueda interno */
+   searchPlaceholder?: string;
+   /** Texto cuando no hay resultados */
+@@ -40,6 +42,7 @@ export function SelectBuscable({
+   error = false,
+   placeholder = "Todos los espacios",
+   etiqueta = "Filtrar por espacio",
++  mostrarEtiqueta = true,
+   searchPlaceholder = "Buscar por nombre...",
+   emptyText,
+   allowClear = false,
+@@ -97,7 +100,7 @@ export function SelectBuscable({
+ 
+   return (
+     <div className="relative w-full" ref={contenedorRef}>
+-      {etiqueta && (
++      {etiqueta && mostrarEtiqueta && (
+         <label
+           htmlFor={disparadorId}
+           className="block text-sm font-semibold text-ink-900 mb-1.5"
+@@ -123,14 +126,13 @@ export function SelectBuscable({
+             setAbierto(true);
+           }
+         }}
+-        className={`w-full h-11 flex items-center justify-between px-3.5 rounded-md border bg-surface cursor-pointer shadow-card text-sm transition-all duration-150 ease-soft ${
++        className={`w-full h-10 flex items-center justify-between px-3 rounded-md border bg-surface cursor-pointer shadow-card text-sm transition-all duration-150 ease-soft ${
+           abierto
+             ? "border-brand-600 ring-2 ring-brand-100 shadow-panel"
+             : "border-line-200 hover:border-line-300"
+         } ${cargando ? "opacity-60 cursor-not-allowed" : ""}`}
+       >
+-        <div className="flex items-center gap-2.5 truncate min-w-0">
+-          <Icon name="cloud" size="sm" className="text-obj-600 shrink-0" />
++        <div className="flex items-center gap-2 truncate min-w-0">
+           {cargando ? (
+             <span className="text-ink-400 font-normal">Cargando...</span>
+           ) : opcionActual ? (
+@@ -158,7 +160,7 @@ export function SelectBuscable({
+           <Icon
+             name="chev"
+             size="sm"
+-            className={`text-ink-400 transition-transform duration-150 ${abierto ? "-rotate-90" : "rotate-90"}`}
++            className={`text-ink-400 transition-transform duration-150 ${abierto ? "rotate-90" : "-rotate-90"}`}
+           />
+         </div>
+       </button>
+@@ -215,10 +217,7 @@ export function SelectBuscable({
+                     : "text-ink-700 hover:bg-hover"
+                 }`}
+               >
+-                <span className="flex items-center gap-2">
+-                  <Icon name="cloud" size="sm" className="text-ink-400" />
+-                  {placeholder}
+-                </span>
++                <span className="flex items-center gap-2">{placeholder}</span>
+                 {!valorSeleccionado && (
+                   <Icon name="check" size="sm" className="text-brand-600" />
+                 )}
+diff --git a/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.test.tsx b/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.test.tsx
+index 176f1e2..d475e43 100644
+--- a/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.test.tsx
++++ b/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.test.tsx
+@@ -14,7 +14,9 @@ afterEach(() => {
+   container = undefined;
+ });
+ 
+-function montar() {
++function montar(
++  props: { totalResultados?: number; totalReportes?: number } = {},
++) {
+   container = document.createElement("div");
+   document.body.append(container);
+   root = createRoot(container);
+@@ -28,23 +30,39 @@ function montar() {
+         espacios={[{ id: "space-1", nombre: "Ventas" }]}
+         espacioFiltrado="space-1"
+         onEspacioChange={() => undefined}
+-        totalResultados={3}
++        totalResultados={props.totalResultados ?? 3}
++        totalReportes={props.totalReportes}
+       />,
+     );
+   });
+   return container;
+ }
+ 
+-test("mantiene los filtros compactos sin un botón Buscar permanente", () => {
++test("mantiene los filtros compactos con nombres accesibles", () => {
+   const vista = montar();
+-  const botones = Array.from(vista.querySelectorAll("button"));
++  const busqueda = vista.querySelector<HTMLInputElement>(
++    'input[type="search"]',
++  );
+ 
+   expect(vista.textContent).toContain("Reportes");
+-  expect(vista.textContent).toContain("Espacio");
+-  expect(vista.textContent).toContain("Buscar");
+   expect(vista.textContent).toContain("3 reportes");
+-  expect(botones.some((boton) => boton.textContent?.trim() === "Buscar")).toBe(
+-    false,
++  expect(vista.textContent).not.toContain("Buscar");
++  expect(busqueda?.placeholder).toBe("Buscar por nombre");
++  expect(busqueda?.getAttribute("aria-label")).toBe(
++    "Buscar reportes por nombre",
+   );
+-  expect(vista.querySelector('input[type="search"]')).not.toBeNull();
++  expect(
++    vista.querySelector('[aria-label="Filtrar por espacio"]'),
++  ).not.toBeNull();
++  expect(
++    Array.from(vista.querySelectorAll("button")).some(
++      (boton) => boton.textContent?.trim() === "Buscar",
++    ),
++  ).toBe(false);
++});
++
++test("distingue resultados filtrados del total", () => {
++  const vista = montar({ totalResultados: 8, totalReportes: 25 });
++
++  expect(vista.textContent).toContain("8 de 25 reportes");
+ });
+diff --git a/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.tsx b/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.tsx
+index 43abbe1..9d9b88e 100644
+--- a/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.tsx
++++ b/apps/web/src/modulos/reportes/componentes/barra-filtros-reportes.tsx
+@@ -19,6 +19,7 @@ interface Props {
+   onAutorChange?: (id: string) => void;
+   mostrarFiltroAutor?: boolean;
+   totalResultados: number;
++  totalReportes?: number;
+   onCrearReporte?: () => void;
+ }
+ 
+@@ -36,26 +37,54 @@ export function BarraFiltrosReportes({
+   onAutorChange,
+   mostrarFiltroAutor = false,
+   totalResultados,
++  totalReportes,
+   onCrearReporte,
+ }: Props) {
++  const textoResultados =
++    totalReportes !== undefined && totalReportes !== totalResultados
++      ? `${totalResultados} de ${totalReportes} ${totalReportes === 1 ? "reporte" : "reportes"}`
++      : `${totalResultados} ${totalResultados === 1 ? "reporte" : "reportes"}`;
++
+   return (
+     <>
+       <PageHeader
++        compacto
+         title="Reportes"
+-        description="Selecciona un reporte para ejecutarlo o consultar su información."
+         actions={<Button onClick={onCrearReporte}>Crear reporte</Button>}
+       />
+ 
+-      <div className="rounded-lg border border-line-200 bg-surface p-3 sm:p-4">
+-        <div
+-          className={`grid grid-cols-1 items-end gap-3 ${
+-            mostrarFiltroAutor
+-              ? "md:grid-cols-[minmax(200px,1fr)_minmax(200px,1fr)_minmax(0,1.2fr)]"
+-              : "md:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)]"
+-          }`}
+-        >
++      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
++        <form onSubmit={buscar} className="relative w-full sm:w-[320px]">
++          <Icon
++            name="search"
++            size="sm"
++            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"
++          />
++          <Input
++            id="buscar-automatizaciones"
++            type="search"
++            value={busquedaTemp}
++            onChange={(evento) => setBusquedaTemp(evento.target.value)}
++            placeholder="Buscar por nombre"
++            aria-label="Buscar reportes por nombre"
++            className="pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
++          />
++          {busquedaTemp && (
++            <button
++              type="button"
++              onClick={limpiar}
++              aria-label="Limpiar búsqueda"
++              className="absolute inset-y-0 right-1 grid w-8 place-items-center rounded text-ink-400 transition hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++            >
++              <Icon name="x" size="sm" />
++            </button>
++          )}
++        </form>
++
++        <div className="w-full sm:w-[240px]">
+           <SelectBuscable
+-            etiqueta="Espacio"
++            etiqueta="Filtrar por espacio"
++            mostrarEtiqueta={false}
+             placeholder="Todos los espacios"
+             searchPlaceholder="Escribe el nombre del espacio…"
+             emptyText="No encontramos ese espacio. Intenta con otro nombre."
+@@ -65,10 +94,13 @@ export function BarraFiltrosReportes({
+             valorSeleccionado={espacioFiltrado ?? ""}
+             onSeleccionar={onEspacioChange}
+           />
++        </div>
+ 
+-          {mostrarFiltroAutor && (
++        {mostrarFiltroAutor && (
++          <div className="w-full sm:w-[220px]">
+             <SelectBuscable
+               etiqueta="Filtrar por autor"
++              mostrarEtiqueta={false}
+               placeholder="Todos los autores"
+               searchPlaceholder="Escribe el nombre del autor…"
+               emptyText="No encontramos autor con ese nombre."
+@@ -77,49 +109,15 @@ export function BarraFiltrosReportes({
+               valorSeleccionado={autorFiltrado ?? ""}
+               onSeleccionar={onAutorChange ?? (() => {})}
+             />
+-          )}
+-
+-          <form onSubmit={buscar} className="space-y-1.5">
+-            <div className="flex items-center justify-between gap-3">
+-              <label
+-                htmlFor="buscar-automatizaciones"
+-                className="text-sm font-semibold text-ink-700"
+-              >
+-                Buscar
+-              </label>
+-              <span className="text-xs font-medium text-ink-400">
+-                {totalResultados}{" "}
+-                {totalResultados === 1 ? "reporte" : "reportes"}
+-              </span>
+-            </div>
++          </div>
++        )}
+ 
+-            <div className="relative">
+-              <Icon
+-                name="search"
+-                size="sm"
+-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"
+-              />
+-              <Input
+-                id="buscar-automatizaciones"
+-                type="search"
+-                value={busquedaTemp}
+-                onChange={(evento) => setBusquedaTemp(evento.target.value)}
+-                placeholder="Buscar por nombre…"
+-                className="pl-10 pr-10 shadow-card"
+-              />
+-              {busquedaTemp && (
+-                <button
+-                  type="button"
+-                  onClick={limpiar}
+-                  aria-label="Limpiar búsqueda"
+-                  className="absolute inset-y-0 right-0 grid w-10 place-items-center text-ink-400 transition hover:text-ink-700"
+-                >
+-                  <Icon name="x" size="sm" />
+-                </button>
+-              )}
+-            </div>
+-          </form>
+-        </div>
++        <p
++          aria-live="polite"
++          className="text-sm text-ink-500 sm:ml-auto sm:whitespace-nowrap"
++        >
++          {textoResultados}
++        </p>
+       </div>
+     </>
+   );
+diff --git a/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx b/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx
+index b2ead74..417f5ac 100644
+--- a/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx
++++ b/apps/web/src/modulos/reportes/componentes/lista-reportes.test.tsx
+@@ -1,7 +1,21 @@
++import { act } from "react";
++import { type Root, createRoot } from "react-dom/client";
+ import { renderToStaticMarkup } from "react-dom/server";
+-import { expect, test } from "vitest";
++import { afterEach, expect, test } from "vitest";
+ import { ListaReportes } from "./lista-reportes";
+ 
++(
++  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
++).IS_REACT_ACT_ENVIRONMENT = true;
++let root: Root | undefined;
++let container: HTMLDivElement | undefined;
++afterEach(() => {
++  if (root) act(() => root?.unmount());
++  container?.remove();
++  root = undefined;
++  container = undefined;
++});
++
+ test("muestra nombre y enlace del Dataflow como reporte", () => {
+   const reporte = {
+     id: "11111111-1111-4111-8111-111111111111",
+@@ -51,7 +65,7 @@ test("muestra la última ejecución como la actividad que explica el orden", ()
+     }),
+   );
+   expect(html).toContain("Última actividad");
+-  expect(html).toContain("Ejecutado");
++  expect(html).toContain("Ejecución iniciada");
+   expect(html).toContain("20 ago 2026");
+   expect(html).not.toContain("18 ago 2026");
+   expect(html).toContain("Ejecutar");
+@@ -103,7 +117,7 @@ test("identifica visualmente un Dataflow compartido", () => {
+   expect(html).toContain("Compartido contigo");
+ });
+ 
+-test("mantiene las acciones en una sola fila en escritorio", () => {
++test("organiza las acciones secundarias en un menú accesible", () => {
+   const html = renderToStaticMarkup(
+     ListaReportes({
+       reportes: [
+@@ -122,6 +136,49 @@ test("mantiene las acciones en una sola fila en escritorio", () => {
+     }),
+   );
+ 
+-  expect(html).toContain("lg:flex-nowrap");
+-  expect(html).toContain("_320px]");
++  expect(html).toContain("lg:grid-cols-[");
++  expect(html).toContain("Acciones de Ventas");
++  expect(html).toContain("Ejecutar");
++  expect(html).not.toContain("Ver detalles</a>");
++});
++
++test("abre el menú de acciones, cierra con Escape y devuelve el foco", () => {
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  act(() =>
++    root?.render(
++      <ListaReportes
++        reportes={[
++          {
++            id: "66666666-6666-4666-8666-666666666666",
++            nombre: "Ventas",
++            espacioId: "sp-1",
++            espacioNombre: "Comercial",
++            modificadoEn: "2026-09-09T13:49:00Z",
++          },
++        ]}
++        idEjecutando={null}
++        onEjecutar={() => {}}
++        onCompartir={() => {}}
++        hayFiltros={false}
++      />,
++    ),
++  );
++
++  const disparador = container.querySelector<HTMLButtonElement>(
++    '[aria-haspopup="menu"]',
++  );
++  expect(disparador?.getAttribute("aria-label")).toBe("Acciones de Ventas");
++
++  act(() => disparador?.click());
++  expect(container.querySelector('[role="menu"]')).not.toBeNull();
++  expect(container.textContent).toContain("Compartir");
++  expect(container.textContent).toContain("Ver detalles");
++
++  act(() => {
++    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
++  });
++  expect(container.querySelector('[role="menu"]')).toBeNull();
++  expect(document.activeElement).toBe(disparador);
+ });
+diff --git a/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx b/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
+index 29e6a16..93b83d9 100644
+--- a/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
++++ b/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
+@@ -1,7 +1,10 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Icon } from "@/compartido/componentes/ui/icon";
+-import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+ import type { ResumenReporte } from "@qlik/contratos";
++import { useEffect, useId, useRef, useState } from "react";
++
++const COLUMNAS =
++  "lg:grid-cols-[minmax(0,2.6fr)_minmax(110px,1.2fr)_minmax(130px,1.5fr)_minmax(150px,1.7fr)_150px]";
+ 
+ interface Props {
+   reportes: ResumenReporte[];
+@@ -26,16 +29,11 @@ export function ListaReportes({
+ }: Props) {
+   if (reportes.length === 0) {
+     return (
+-      <div className="rounded-xl border border-dashed border-line-300 bg-surface p-10 text-center">
+-        <p className="font-semibold text-ink-700">
+-          {hayFiltros
+-            ? "No hay reportes con esos filtros"
+-            : "Aún no hay reportes"}
+-        </p>
+-        <p className="mt-1 text-sm text-ink-400">
++      <div className="rounded-lg border border-line-200 bg-surface px-6 py-10 text-center">
++        <p className="font-semibold text-ink-900">
+           {hayFiltros
+-            ? "Ajusta la búsqueda o el espacio seleccionado para ver más resultados."
+-            : "Crea un reporte para verlo aquí."}
++            ? "No hay reportes que coincidan con la búsqueda"
++            : "No hay reportes"}
+         </p>
+         {hayFiltros ? (
+           <Button
+@@ -56,7 +54,9 @@ export function ListaReportes({
+   }
+   return (
+     <div className="overflow-visible rounded-lg border border-line-200 bg-surface">
+-      <div className="hidden grid-cols-[minmax(0,1.2fr)_minmax(150px,0.6fr)_minmax(160px,0.7fr)_210px_320px] gap-5 border-b border-line-200 bg-app/50 px-5 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-400 lg:grid">
++      <div
++        className={`hidden ${COLUMNAS} gap-4 border-b border-line-200 px-4 py-2.5 text-xs font-medium text-ink-500 lg:grid`}
++      >
+         <span>Reporte</span>
+         <span>Espacio</span>
+         <span>Creado por</span>
+@@ -71,92 +71,72 @@ export function ListaReportes({
+           const detalleUrl = `/reportes/${reporte.id}`;
+           const actividad = obtenerActividadReporte(reporte);
+           return (
+-            <article
++            <div
+               key={reporte.id}
+-              className="grid gap-4 px-4 py-4 transition-colors hover:bg-hover/60 sm:px-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(150px,0.6fr)_minmax(160px,0.7fr)_210px_320px] lg:items-center lg:gap-5"
++              className={`grid gap-3 px-4 py-2 transition-colors hover:bg-hover/60 ${COLUMNAS} lg:items-center lg:gap-4`}
+             >
+-              <div className="min-w-0">
+-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+-                  <a
+-                    href={detalleUrl}
+-                    title={reporte.nombre}
+-                    className="min-w-0 truncate font-display text-base font-semibold text-ink-900 hover:text-brand-700"
+-                  >
+-                    {reporte.nombre}
+-                  </a>
+-                  {reporte.compartidoConmigo && (
++              <div className="flex min-w-0 flex-wrap items-center gap-2">
++                <a
++                  href={detalleUrl}
++                  title={reporte.nombre}
++                  className="min-w-0 truncate rounded-sm text-base font-semibold text-ink-900 underline-offset-2 hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++                >
++                  {reporte.nombre}
++                </a>
++                {reporte.compartidoConmigo && (
++                  <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
++                    Compartido contigo
++                  </span>
++                )}
++                {!reporte.compartidoConmigo &&
++                  reporte.compartidoTodaOrganizacion && (
+                     <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+-                      Compartido contigo
++                      Compartido con la organización
+                     </span>
+                   )}
+-                  {!reporte.compartidoConmigo &&
+-                    reporte.compartidoTodaOrganizacion && (
+-                      <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+-                        Compartido con la organización
+-                      </span>
+-                    )}
+-                </div>
+               </div>
+-              <p className="truncate text-sm font-medium text-ink-700">
++              <p
++                className="truncate text-base text-ink-700"
++                title={reporte.espacioNombre ?? "Personal"}
++              >
+                 {reporte.espacioNombre ?? "Personal"}
+               </p>
+               <p
+-                className="truncate text-sm font-medium text-ink-700"
++                className="truncate text-base text-ink-700"
+                 title={reporte.creadoPorNombre ?? "No disponible"}
+               >
+                 {reporte.creadoPorNombre ?? "No disponible"}
+               </p>
+               <div className="min-w-0">
+-                <span className="block whitespace-nowrap text-sm font-medium text-ink-700">
++                <span className="block whitespace-nowrap text-base text-ink-700">
+                   {actividad.fecha
+                     ? formatearFechaReporte(actividad.fecha)
+-                    : "Sin actividad"}
++                    : "Sin ejecuciones"}
+                 </span>
+-                <span className="mt-0.5 block text-xs text-ink-400">
++                <span className="block text-xs text-ink-500">
+                   {actividad.etiqueta}
+                 </span>
+               </div>
+-              <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:justify-end">
+-                {(puedeCompartir?.(reporte) ?? true) && (
+-                  <Tooltip contenido="Gestiona quién puede ver y ejecutar este reporte.">
+-                    <Button
+-                      variant="outline"
+-                      size="sm"
+-                      onClick={() => onCompartir?.(reporte)}
+-                      className="gap-1.5 text-xs"
+-                    >
+-                      Compartir
+-                    </Button>
+-                  </Tooltip>
+-                )}
+-                <Tooltip contenido="Revisa el alcance y el costo antes de ejecutar.">
+-                  <Button
+-                    variant="outline"
+-                    size="sm"
+-                    data-accion="ejecutar"
+-                    disabled={ejecutando}
+-                    onClick={() => onEjecutar(reporte)}
+-                    className="gap-1.5 text-xs text-brand-700"
+-                  >
+-                    <Icon name="play" size="sm" />
+-                    {ejecutando ? "Iniciando…" : "Ejecutar"}
+-                  </Button>
+-                </Tooltip>
+-                <Tooltip contenido="Abre el resumen, la auditoría y la evidencia técnica.">
+-                  <Button
+-                    variant="outline"
+-                    size="sm"
+-                    asChild
+-                    className="gap-1.5 text-xs"
+-                  >
+-                    <a href={detalleUrl}>
+-                      <Icon name="file-text" size="sm" />
+-                      Ver detalles
+-                    </a>
+-                  </Button>
+-                </Tooltip>
++              <div className="flex items-center justify-end gap-2">
++                <Button
++                  variant="outline"
++                  size="sm"
++                  data-accion="ejecutar"
++                  disabled={ejecutando}
++                  onClick={() => onEjecutar(reporte)}
++                  className="gap-1.5 border-brand-200 text-brand-700 hover:border-brand-300 hover:bg-brand-50"
++                >
++                  <Icon name="play" size="sm" />
++                  {ejecutando ? "Iniciando…" : "Ejecutar"}
++                </Button>
++                <MenuAccionesReporte
++                  nombre={reporte.nombre}
++                  detalleUrl={detalleUrl}
++                  mostrarCompartir={puedeCompartir?.(reporte) ?? true}
++                  onCompartir={() => onCompartir?.(reporte)}
++                />
+               </div>
+-            </article>
++            </div>
+           );
+         })}
+       </div>
+@@ -164,9 +144,104 @@ export function ListaReportes({
+   );
+ }
+ 
++function MenuAccionesReporte({
++  nombre,
++  detalleUrl,
++  mostrarCompartir,
++  onCompartir,
++}: {
++  nombre: string;
++  detalleUrl: string;
++  mostrarCompartir: boolean;
++  onCompartir: () => void;
++}) {
++  const [abierto, setAbierto] = useState(false);
++  const contenedorRef = useRef<HTMLDivElement>(null);
++  const disparadorRef = useRef<HTMLButtonElement>(null);
++  const menuId = useId();
++  const etiqueta = `Acciones de ${nombre}`;
++
++  useEffect(() => {
++    if (!abierto) return;
++    const fuera = (evento: MouseEvent) => {
++      if (
++        contenedorRef.current &&
++        !contenedorRef.current.contains(evento.target as Node)
++      )
++        setAbierto(false);
++    };
++    const alEscape = (evento: KeyboardEvent) => {
++      if (evento.key !== "Escape") return;
++      setAbierto(false);
++      disparadorRef.current?.focus();
++    };
++    document.addEventListener("mousedown", fuera);
++    document.addEventListener("keydown", alEscape);
++    return () => {
++      document.removeEventListener("mousedown", fuera);
++      document.removeEventListener("keydown", alEscape);
++    };
++  }, [abierto]);
++
++  const cerrar = () => {
++    setAbierto(false);
++    disparadorRef.current?.focus();
++  };
++
++  return (
++    <div ref={contenedorRef} className="relative">
++      <Button
++        ref={disparadorRef}
++        variant="ghost"
++        size="icon"
++        className="h-8 w-8 text-ink-500"
++        aria-label={etiqueta}
++        aria-haspopup="menu"
++        aria-expanded={abierto}
++        aria-controls={menuId}
++        onClick={() => setAbierto((valor) => !valor)}
++      >
++        <Icon name="more" size="sm" />
++      </Button>
++      {abierto && (
++        <div
++          id={menuId}
++          role="menu"
++          aria-label={etiqueta}
++          className="absolute right-0 z-30 mt-1 w-48 rounded-lg border border-line-200 bg-surface p-1 shadow-panel"
++        >
++          {mostrarCompartir && (
++            <button
++              type="button"
++              role="menuitem"
++              onClick={() => {
++                cerrar();
++                onCompartir();
++              }}
++              className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++            >
++              <Icon name="users" size="sm" className="text-ink-500" />
++              Compartir
++            </button>
++          )}
++          <a
++            role="menuitem"
++            href={detalleUrl}
++            onClick={() => setAbierto(false)}
++            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++          >
++            <Icon name="file-text" size="sm" className="text-ink-500" />
++            Ver detalles
++          </a>
++        </div>
++      )}
++    </div>
++  );
++}
++
+ function obtenerActividadReporte(reporte: ResumenReporte) {
+   if (reporte.ultimaEjecucionEn) {
+-    return { fecha: reporte.ultimaEjecucionEn, etiqueta: "Ejecutado" };
++    return { fecha: reporte.ultimaEjecucionEn, etiqueta: "Ejecución iniciada" };
+   }
+   if (reporte.creadoEn) {
+     return { fecha: reporte.creadoEn, etiqueta: "Creado" };
+@@ -180,14 +255,15 @@ function obtenerActividadReporte(reporte: ResumenReporte) {
+ function formatearFechaReporte(valor: string) {
+   const fecha = new Date(valor);
+   if (Number.isNaN(fecha.getTime())) return valor;
+-  return new Intl.DateTimeFormat("es-EC", {
++  const dia = new Intl.DateTimeFormat("es-EC", {
+     day: "numeric",
+     month: "short",
+     year: "numeric",
++  }).format(fecha);
++  const hora = new Intl.DateTimeFormat("es-EC", {
+     hour: "2-digit",
+     minute: "2-digit",
+     hour12: false,
+-  })
+-    .format(fecha)
+-    .replace(",", " ·");
++  }).format(fecha);
++  return `${dia} · ${hora}`;
+ }
+diff --git a/apps/web/src/modulos/reportes/pagina-reportes.tsx b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+index 0d40bc1..3291aeb 100644
+--- a/apps/web/src/modulos/reportes/pagina-reportes.tsx
++++ b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+@@ -87,6 +87,8 @@ export function PaginaReportes() {
+   if (consulta.isError)
+     return (
+       <EstadoError
++        titulo="No se pudieron cargar los reportes"
++        descripcion="Verifica tu conexión e intenta nuevamente."
+         mensaje={consulta.error.message}
+         onReintentar={() => void consulta.refetch()}
+       />
+@@ -104,6 +106,7 @@ export function PaginaReportes() {
+           espacioFiltrado={espacioId}
+           onEspacioChange={establecerEspacioId}
+           totalResultados={filtrados.length}
++          totalReportes={consulta.data?.length ?? 0}
+           onCrearReporte={() => setModalAbierto(true)}
+         />
+         <ListaReportes

@@ -7,6 +7,7 @@ export const esquemaErrorApi = z.object({
   trazaId: z.string().optional(),
   referencia: z.string().optional(),
   reintentable: z.boolean().optional(),
+  mensajePublico: z.boolean().optional(),
   retryAfterSeconds: z.number().int().positive().optional(),
   accionRecomendada: z.string().optional(),
 });

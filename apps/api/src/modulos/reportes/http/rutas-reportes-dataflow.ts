@@ -104,6 +104,79 @@ export interface DependenciasRutasReportesDataflow {
   dependenciasClonado: DependenciasClonadoDataflow;
 }
 
+function modoUsuarioFinalActivo(c: Context): boolean {
+  return /(?:^|;\s*)qlik_vista_usuario_final=1(?:;|$)/.test(
+    c.req.header("cookie") ?? "",
+  );
+}
+
+/**
+ * Política provisional: el perfil técnico es administrador fuera del modo
+ * usuario final. No existe todavía un permiso específico de diagnóstico.
+ */
+function puedeVerInformacionTecnica(
+  c: Context,
+  sesion: SesionReportes,
+): boolean {
+  if (modoUsuarioFinalActivo(c)) return false;
+  return Boolean(
+    sesion.esSuperadmin || sesion.roles?.some((rol) => rol === "admin"),
+  );
+}
+
+function sinDetalleTecnicoPreflight<T extends Record<string, unknown>>(
+  preflight: T,
+): T {
+  return {
+    ...preflight,
+    sqlBigQuery: "",
+    hashDataflowSha256: "",
+    operacionesNoSoportadas: [],
+    validacionBigQuery: {
+      exitosa: Boolean(preflight.validacionBigQuery?.exitosa),
+      mensajeError: null,
+    },
+  };
+}
+
+function sinDetalleTecnicoEjecucion<T extends Record<string, unknown>>(
+  ejecucion: T,
+): T {
+  const metricas = ejecucion.metricas as
+    | { duracionTotalMs?: number | null }
+    | null
+    | undefined;
+  return {
+    ...ejecucion,
+    organizacionId: "",
+    tenantQlikId: "",
+    flujoEspacioIdQlik: null,
+    ejecutadoPorUsuarioId: null,
+    ejecutadoPorCorreo: null,
+    automatizacionPersonalId: null,
+    automatizacionIdQlik: "",
+    runIdQlik: null,
+    hashDataflowSha256: "",
+    scriptDataflow: "",
+    sqlBigQueryCompilado: "",
+    scriptExportacion: "",
+    uriBaseGcs: "",
+    versionCompilador: 0,
+    jobIdBigQuery: null,
+    bigQueryProjectId: null,
+    bigQueryLocation: null,
+    metricas: metricas
+      ? {
+          duracionTotalMs: metricas.duracionTotalMs ?? null,
+          duracionBigQueryMs: null,
+          totalBytesProcessed: null,
+          totalBytesBilled: null,
+          totalSlotMs: null,
+        }
+      : null,
+  };
+}
+
 export function crearRutasReportesDataflow(
   dependencias: DependenciasRutasReportesDataflow,
 ) {
@@ -120,7 +193,9 @@ export function crearRutasReportesDataflow(
   rutas.get("/usuarios-compartibles", async (c) => {
     const sesion = await dependencias.resolverSesion(c);
     if (!dependencias.resolverUsuariosOrganizacion)
-      return responderError(c, "No se pudo consultar los usuarios", 501);
+      return responderError(c, "No se pudo consultar los usuarios", 501, {
+        mensajeSeguro: true,
+      });
     const usuarios = await dependencias.resolverUsuariosOrganizacion(
       sesion.organizacionId,
     );
@@ -274,6 +349,8 @@ export function crearRutasReportesDataflow(
   rutas.get("/:flujoId/resumen", async (c) => {
     const flujo = await obtenerFlujo(c);
     if (!flujo) return noEncontradoDataflow(c);
+    const sesion = await dependencias.resolverSesion(c);
+    const muestraInformacionTecnica = puedeVerInformacionTecnica(c, sesion);
     const qlik = await dependencias.resolverQlik(c);
     try {
       const { script } = await qlik.obtenerScriptApp(
@@ -281,16 +358,28 @@ export function crearRutasReportesDataflow(
         "current",
       );
       const validacion = await qlik.validarScriptApp(script);
-      return responderExito(
-        c,
-        resumirDataflowParaUsuario({
-          flujoId: flujo.id,
-          nombre: flujo.nombre,
-          script,
-          erroresQlik: validacion.errores.map(formatearValidacion),
-          advertenciasQlik: validacion.advertencias.map(formatearValidacion),
-        }),
-      );
+      const resumenDataflow = resumirDataflowParaUsuario({
+        flujoId: flujo.id,
+        nombre: flujo.nombre,
+        script,
+        erroresQlik: validacion.errores.map(formatearValidacion),
+        advertenciasQlik: validacion.advertencias.map(formatearValidacion),
+      });
+      if (muestraInformacionTecnica) return responderExito(c, resumenDataflow);
+      return responderExito(c, {
+        ...resumenDataflow,
+        tablaDestino: undefined,
+        fuentes: resumenDataflow.fuentes?.map((fuente) => ({
+          nombre: fuente.nombre,
+          principal: fuente.principal,
+        })),
+        fuentePrincipal: resumenDataflow.fuentePrincipal
+          ? {
+              nombre: resumenDataflow.fuentePrincipal.nombre,
+              principal: true,
+            }
+          : undefined,
+      });
     } catch (error) {
       return responderExito(
         c,
@@ -312,12 +401,20 @@ export function crearRutasReportesDataflow(
       dependencias.resolverQlik(c),
       dependencias.resolverBigQuery(c),
     ]);
-    return responderExito(
-      c,
-      await new PreflightDataflow(qlik, bigQuery.estimador, {
+    const sesion = await dependencias.resolverSesion(c);
+    const preflightDataflow = await new PreflightDataflow(
+      qlik,
+      bigQuery.estimador,
+      {
         projectId: bigQuery.projectId,
         dataset: bigQuery.dataset,
-      }).ejecutar(flujo.id, flujo.appId ?? flujo.id),
+      },
+    ).ejecutar(flujo.id, flujo.appId ?? flujo.id);
+    return responderExito(
+      c,
+      puedeVerInformacionTecnica(c, sesion)
+        ? preflightDataflow
+        : sinDetalleTecnicoPreflight(preflightDataflow as never),
     );
   });
 
@@ -367,12 +464,19 @@ export function crearRutasReportesDataflow(
       await dependencias.repositorioReportes.listarJobsBigQueryPorEjecucion(
         ejecucion.id,
       );
-    return responderExito(c, serializarEjecucion(ejecucion, jobs));
+    const serializada = serializarEjecucion(ejecucion, jobs);
+    return responderExito(
+      c,
+      puedeVerInformacionTecnica(c, sesion)
+        ? serializada
+        : sinDetalleTecnicoEjecucion(serializada as never),
+    );
   });
 
   rutas.post("/:flujoId/ejecuciones/:ejecucionId/reconciliar", async (c) => {
     if (!dependencias.motorEjecuciones) {
       return responderError(c, "El motor persistente no está habilitado", 501, {
+        mensajeSeguro: true,
         codigo: "MOTOR_NO_HABILITADO",
       });
     }
@@ -556,11 +660,18 @@ export function crearRutasReportesDataflow(
       dependencias.repositorioReportes,
     );
 
+    const muestraInformacionTecnica = puedeVerInformacionTecnica(c, sesion);
     return responderExito(
       c,
-      ejecuciones.map((e) =>
-        serializarEjecucion(e, jobsPorEjecucion.get(e.id) ?? []),
-      ),
+      ejecuciones.map((e) => {
+        const serializada = serializarEjecucion(
+          e,
+          jobsPorEjecucion.get(e.id) ?? [],
+        );
+        return muestraInformacionTecnica
+          ? serializada
+          : sinDetalleTecnicoEjecucion(serializada as never);
+      }),
     );
   });
 
@@ -572,7 +683,7 @@ export function crearRutasReportesDataflow(
           ? "El motor está drenando; no se aceptan nuevas ejecuciones"
           : "El motor de ejecuciones está desactivado",
         503,
-        { codigo: "MOTOR_NO_ACEPTA_EJECUCIONES" },
+        { mensajeSeguro: true, codigo: "MOTOR_NO_ACEPTA_EJECUCIONES" },
       );
     }
     if (
@@ -1075,16 +1186,15 @@ async function cargarJobsPorEjecucion(
 }
 function respuestaErrorAplicacion(c: Context, error: unknown) {
   if (!(error instanceof ErrorAplicacion)) throw error;
-  return c.json(
-    {
-      exito: false,
-      error: {
-        codigo: error.codigo,
-        mensaje: error.message,
-        detalles: error.detalles,
-      },
-    },
+  return responderError(
+    c,
+    error.message,
     error.estadoHttp as 400 | 401 | 404 | 409 | 422,
+    {
+      codigo: error.codigo,
+      detalles: error.detalles,
+      mensajeSeguro: true,
+    },
   );
 }
 function formatearValidacion(m: {

@@ -169,17 +169,24 @@ export class ClienteApi {
             mensaje: undefined,
             codigo: undefined,
             detalles: undefined,
+            trazaId: undefined,
             referencia: undefined,
+            mensajePublico: undefined,
             reintentable: undefined,
             retryAfterSeconds: undefined,
           }
         : contenido.error;
-      const mensajeFinal = mensajeAmigable(
-        respuesta.status,
-        error.mensaje,
-        error.codigo,
-        error.detalles,
-      );
+      const esErrorInterno = respuesta.status >= 500;
+      const mensajeFinal = esErrorInterno
+        ? error.mensajePublico === true && error.mensaje
+          ? error.mensaje
+          : MENSAJES_ERROR_HTTP[500]
+        : mensajeAmigable(
+            respuesta.status,
+            error.mensaje,
+            error.codigo,
+            error.detalles,
+          );
       if (respuesta.status === 401) {
         this._onUnauthorized?.();
       }
@@ -187,8 +194,8 @@ export class ClienteApi {
         mensajeFinal,
         respuesta.status,
         error.codigo,
-        error.detalles,
-        error.referencia,
+        esErrorInterno ? undefined : error.detalles,
+        esErrorInterno ? (error.referencia ?? error.trazaId) : error.referencia,
         error.reintentable,
         error.retryAfterSeconds,
       );

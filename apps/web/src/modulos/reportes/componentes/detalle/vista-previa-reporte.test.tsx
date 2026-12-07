@@ -41,9 +41,11 @@ function montar(props: {
 }
 
 describe("VistaPreviaReporte", () => {
-  test("muestra badge de vista previa", () => {
+  test("muestra el título y los conteos de la vista previa", () => {
     const vista = montar({ datos: datosEjemplo, cargando: false, error: null });
-    expect(vista.textContent).toMatch(/muestra orientativa/i);
+    expect(vista.textContent).toContain("Vista previa");
+    expect(vista.textContent).toContain("3 columnas");
+    expect(vista.textContent).toContain("2 filas mostradas");
   });
 
   test("renderiza tabla con scroll horizontal", () => {
@@ -51,17 +53,12 @@ describe("VistaPreviaReporte", () => {
     expect(vista.querySelector(".overflow-auto")).toBeTruthy();
   });
 
-  test("explica que la vista previa es aproximada y mezcla valores de referencia", () => {
+  test("unifica la advertencia de valores orientativos", () => {
     const vista = montar({ datos: datosEjemplo, cargando: false, error: null });
-    expect(vista.textContent).toMatch(
-      /datos de referencia|representación aproximada/i,
+    expect(vista.textContent).toContain(
+      "Los valores son orientativos y pueden incluir cálculos simulados. No los utilices para validar cifras del reporte final.",
     );
-    expect(vista.textContent).toMatch(/representación aproximada/i);
-    expect(vista.textContent).toMatch(
-      /valores de referencia.*transformaciones/i,
-    );
-    expect(vista.textContent).not.toMatch(/filas leídas del resultado/i);
-    expect(vista.textContent).not.toMatch(/vista previa · datos simulados/i);
+    expect(vista.textContent).not.toContain("Aproximación");
   });
 
   test("explica que las agregaciones son simuladas", () => {
@@ -71,8 +68,7 @@ describe("VistaPreviaReporte", () => {
       cargando: false,
       error: null,
     });
-    expect(vista.textContent).toMatch(/cálculos.*simulados/i);
-    expect(vista.textContent).not.toMatch(/se realizan sobre la muestra/i);
+    expect(vista.textContent).toMatch(/cálculos simulados/i);
   });
 
   test("muestra estado de carga", () => {
@@ -86,7 +82,8 @@ describe("VistaPreviaReporte", () => {
       cargando: false,
       error: new Error("BigQuery no disponible"),
     });
-    expect(vista.textContent).toMatch(/bigquery no disponible/i);
+    expect(vista.textContent).toContain("No se pudo generar la vista previa");
+    expect(vista.textContent).not.toMatch(/bigquery no disponible/i);
   });
 
   test("trunca celdas largas y muestra tooltip", () => {

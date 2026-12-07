@@ -5,8 +5,9 @@ const ELEMENTOS_POR_PAGINA = 10;
 export function usePaginacion<T>(
   lista: T[],
   tamanoPagina = ELEMENTOS_POR_PAGINA,
+  paginaInicial = 1,
 ) {
-  const [pagina, setPagina] = useState(1);
+  const [pagina, setPagina] = useState(() => Math.max(1, paginaInicial));
   const [tamanoPrevio, setTamanoPrevio] = useState(tamanoPagina);
 
   if (tamanoPagina !== tamanoPrevio) {

@@ -4,7 +4,10 @@ import { ZodError } from "zod";
 import type { ServicioDiagnostico } from "../../modulos/diagnostico/aplicacion/servicio-diagnostico.js";
 import { ErrorApiQlik } from "../../modulos/qlik/infraestructura/error-api-qlik.js";
 import { ErrorAplicacion } from "../../nucleo/errores/error-aplicacion.js";
-import { responderError } from "../../nucleo/http/respuestas.js";
+import {
+  MENSAJE_ERROR_INTERNO,
+  responderError,
+} from "../../nucleo/http/respuestas.js";
 import { obtenerContextoSolicitud } from "../contexto/contexto-solicitud.js";
 import type { Registrador } from "../observabilidad/registrador.js";
 
@@ -62,7 +65,10 @@ export function crearManejadorErrores(
           codigo: error.codigo,
           detalles: error.detalles,
           trazaId,
-          ...(referencia ? { referencia } : {}),
+          ...(referencia || error.estadoHttp >= 500
+            ? { referencia: referencia ?? trazaId }
+            : {}),
+          mensajeSeguro: true,
           ...(error.reintentable !== undefined
             ? { reintentable: error.reintentable }
             : {}),
@@ -108,7 +114,9 @@ export function crearManejadorErrores(
         {
           codigo: error.codigoError ? `QLIK_${error.codigoError}` : "QLIK_API",
           trazaId,
-          ...(incidente ? { referencia: incidente.referencia } : {}),
+          mensajeSeguro: true,
+          referencia:
+            incidente?.referencia ?? (estado >= 500 ? trazaId : undefined),
           ...(error.retryAfter
             ? { retryAfterSeconds: error.retryAfter, reintentable: true }
             : {}),
@@ -136,16 +144,12 @@ export function crearManejadorErrores(
     });
     const referencia = incidente?.referencia ?? trazaId;
 
-    return responderError(
-      c,
-      `Error interno del servidor. Referencia: ${referencia}`,
-      500,
-      {
-        codigo: "INTERNO",
-        trazaId,
-        referencia,
-        reintentable: true,
-      },
-    );
+    return responderError(c, MENSAJE_ERROR_INTERNO, 500, {
+      codigo: "INTERNO",
+      trazaId,
+      referencia,
+      reintentable: true,
+      mensajeSeguro: false,
+    });
   };
 }

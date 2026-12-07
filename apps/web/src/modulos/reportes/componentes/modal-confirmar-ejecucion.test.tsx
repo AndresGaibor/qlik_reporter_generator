@@ -167,6 +167,27 @@ test("no muestra el período cuando la fecha de calendario es inválida", async 
   expect(vista.textContent).toContain("No disponible");
 });
 
+test("no muestra una estimación parcial como si fuera válida", async () => {
+  api.preflightDataflowReporte.mockResolvedValueOnce({
+    flujoIdQlik: "df-1",
+    hashDataflowSha256: "a".repeat(64),
+    compatible: true,
+    operacionesNoSoportadas: [],
+    sqlBigQuery: "SELECT 1",
+    bytesProcesados: 2_147_483_648,
+    costoEstimadoUsd: 0.25,
+    validacionBigQuery: { exitosa: false, mensajeError: "Parcial" },
+    resumen: { fuentes: 1, filtros: 0, joins: 0, camposSalida: 2 },
+  });
+  const vista = montar();
+  await vi.waitFor(() =>
+    expect(vista.textContent).toContain("No se pudo estimar el costo"),
+  );
+  expect(vista.textContent).toContain("No disponible");
+  expect(vista.textContent).not.toContain("2 GiB");
+  expect(vista.textContent).not.toContain("$0,25 USD");
+});
+
 test("informa y permite reintentar cuando fallan las estimaciones", async () => {
   api.obtenerResumenReporte.mockRejectedValueOnce(new Error("sin conexión"));
   const vista = montar();

@@ -1,0 +1,251 @@
+- table "Listado de reportes" [ref=e1]:
+  - caption [ref=e2]: Listado de reportes
+  - rowgroup [ref=e3]:
+    - row "Reporte Empleados por centro de costo Espacio Comercial Creado por Carlos Zambrano Última actividad 22 dic 2026 · 11:40 Modificación Acciones Ejecutar Acciones de Empleados por centro de costo" [ref=e4] [cursor=pointer]:
+      - cell "Reporte Empleados por centro de costo" [ref=e5]:
+        - text: Reporte
+        - link "Empleados por centro de costo" [ref=e8]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000020
+      - cell "Espacio Comercial" [ref=e9]:
+        - text: Espacio
+        - generic [ref=e10]: Comercial
+      - cell "Creado por Carlos Zambrano" [ref=e11]:
+        - text: Creado por
+        - generic [ref=e12]: Carlos Zambrano
+      - cell "Última actividad 22 dic 2026 · 11:40 Modificación" [ref=e13]:
+        - text: Última actividad
+        - generic [ref=e14]:
+          - generic [ref=e15]: 22 dic 2026 · 11:40
+          - generic [ref=e16]: Modificación
+      - cell "Acciones Ejecutar Acciones de Empleados por centro de costo" [ref=e17]:
+        - text: Acciones
+        - generic [ref=e18]:
+          - button "Ejecutar" [ref=e19]:
+            - img [ref=e20]
+            - text: Ejecutar
+          - button "Acciones de Empleados por centro de costo" [ref=e23]:
+            - img [ref=e24]
+    - row "Reporte Transferencias pendientes entre sucursales Espacio Comercial Creado por Carlos Zambrano Última actividad 10 dic 2026 · 11:40 Modificación Acciones Ejecutar Acciones de Transferencias pendientes entre sucursales" [ref=e26] [cursor=pointer]:
+      - cell "Reporte Transferencias pendientes entre sucursales" [ref=e27]:
+        - text: Reporte
+        - link "Transferencias pendientes entre sucursales" [ref=e30]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000008
+      - cell "Espacio Comercial" [ref=e31]:
+        - text: Espacio
+        - generic [ref=e32]: Comercial
+      - cell "Creado por Carlos Zambrano" [ref=e33]:
+        - text: Creado por
+        - generic [ref=e34]: Carlos Zambrano
+      - cell "Última actividad 10 dic 2026 · 11:40 Modificación" [ref=e35]:
+        - text: Última actividad
+        - generic [ref=e36]:
+          - generic [ref=e37]: 10 dic 2026 · 11:40
+          - generic [ref=e38]: Modificación
+      - cell "Acciones Ejecutar Acciones de Transferencias pendientes entre sucursales" [ref=e39]:
+        - text: Acciones
+        - generic [ref=e40]:
+          - button "Ejecutar" [ref=e41]:
+            - img [ref=e42]
+            - text: Ejecutar
+          - button "Acciones de Transferencias pendientes entre sucursales" [ref=e45]:
+            - img [ref=e46]
+    - row "Reporte Análisis de margen bruto por línea de negocio y canal de venta mayorista Espacio Logística y distribución nacional Creado por María Fernanda Jaramillo Última actividad 6 dic 2026 · 16:20 Modificación Acciones Ejecutar Acciones de Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e48] [cursor=pointer]:
+      - cell "Reporte Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e49]:
+        - text: Reporte
+        - link "Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e52]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000000
+      - cell "Espacio Logística y distribución nacional" [ref=e53]:
+        - text: Espacio
+        - generic [ref=e54]: Logística y distribución nacional
+      - cell "Creado por María Fernanda Jaramillo" [ref=e55]:
+        - text: Creado por
+        - generic [ref=e56]: María Fernanda Jaramillo
+      - cell "Última actividad 6 dic 2026 · 16:20 Modificación" [ref=e57]:
+        - text: Última actividad
+        - generic [ref=e58]:
+          - generic [ref=e59]: 6 dic 2026 · 16:20
+          - generic [ref=e60]: Modificación
+      - cell "Acciones Ejecutar Acciones de Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e61]:
+        - text: Acciones
+        - generic [ref=e62]:
+          - button "Ejecutar" [ref=e63]:
+            - img [ref=e64]
+            - text: Ejecutar
+          - button "Acciones de Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e67]:
+            - img [ref=e68]
+    - row "Reporte Ventas por tienda y categoría Compartido contigo Espacio Corp. Favorita — Operaciones Creado por Andrés Gaibor Última actividad 5 dic 2026 · 09:00 Inicio de ejecución Acciones Ejecutar Acciones de Ventas por tienda y categoría" [ref=e70] [cursor=pointer]:
+      - cell "Reporte Ventas por tienda y categoría Compartido contigo" [ref=e71]:
+        - text: Reporte
+        - generic [ref=e72]:
+          - link "Ventas por tienda y categoría" [ref=e74]:
+            - /url: /reportes/22222222-2222-4222-8222-000000000001
+          - generic [ref=e75]:
+            - img [ref=e76]
+            - text: Compartido contigo
+      - cell "Espacio Corp. Favorita — Operaciones" [ref=e78]:
+        - text: Espacio
+        - generic [ref=e79]: Corp. Favorita — Operaciones
+      - cell "Creado por Andrés Gaibor" [ref=e80]:
+        - text: Creado por
+        - generic [ref=e81]: Andrés Gaibor
+      - cell "Última actividad 5 dic 2026 · 09:00 Inicio de ejecución" [ref=e82]:
+        - text: Última actividad
+        - generic [ref=e83]:
+          - generic [ref=e84]: 5 dic 2026 · 09:00
+          - generic [ref=e85]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Ventas por tienda y categoría" [ref=e86]:
+        - text: Acciones
+        - generic [ref=e87]:
+          - button "Ejecutar" [ref=e88]:
+            - img [ref=e89]
+            - text: Ejecutar
+          - button "Acciones de Ventas por tienda y categoría" [ref=e92]:
+            - img [ref=e93]
+    - row "Reporte Cierre diario de caja Compartido con la organización Espacio Personal Creado por No disponible Última actividad 3 dic 2026 · 14:39 Inicio de ejecución Acciones Ejecutar Acciones de Cierre diario de caja" [ref=e95] [cursor=pointer]:
+      - cell "Reporte Cierre diario de caja Compartido con la organización" [ref=e96]:
+        - text: Reporte
+        - generic [ref=e97]:
+          - link "Cierre diario de caja" [ref=e99]:
+            - /url: /reportes/22222222-2222-4222-8222-000000000005
+          - generic [ref=e100]:
+            - img [ref=e101]
+            - text: Compartido con la organización
+      - cell "Espacio Personal" [ref=e103]:
+        - text: Espacio
+        - generic [ref=e104]: Personal
+      - cell "Creado por No disponible" [ref=e105]:
+        - text: Creado por
+        - generic [ref=e106]: No disponible
+      - cell "Última actividad 3 dic 2026 · 14:39 Inicio de ejecución" [ref=e107]:
+        - text: Última actividad
+        - generic [ref=e108]:
+          - generic [ref=e109]: 3 dic 2026 · 14:39
+          - generic [ref=e110]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Cierre diario de caja" [ref=e111]:
+        - text: Acciones
+        - generic [ref=e112]:
+          - button "Ejecutar" [ref=e113]:
+            - img [ref=e114]
+            - text: Ejecutar
+          - button "Acciones de Cierre diario de caja" [ref=e117]:
+            - img [ref=e118]
+    - row "Reporte Compras por proveedor y periodo Espacio Finanzas Creado por Lucía Andrade Paredes Última actividad 3 dic 2026 · 14:35 Inicio de ejecución Acciones Ejecutar Acciones de Compras por proveedor y periodo" [ref=e120] [cursor=pointer]:
+      - cell "Reporte Compras por proveedor y periodo" [ref=e121]:
+        - text: Reporte
+        - link "Compras por proveedor y periodo" [ref=e124]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000009
+      - cell "Espacio Finanzas" [ref=e125]:
+        - text: Espacio
+        - generic [ref=e126]: Finanzas
+      - cell "Creado por Lucía Andrade Paredes" [ref=e127]:
+        - text: Creado por
+        - generic [ref=e128]: Lucía Andrade Paredes
+      - cell "Última actividad 3 dic 2026 · 14:35 Inicio de ejecución" [ref=e129]:
+        - text: Última actividad
+        - generic [ref=e130]:
+          - generic [ref=e131]: 3 dic 2026 · 14:35
+          - generic [ref=e132]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Compras por proveedor y periodo" [ref=e133]:
+        - text: Acciones
+        - generic [ref=e134]:
+          - button "Ejecutar" [ref=e135]:
+            - img [ref=e136]
+            - text: Ejecutar
+          - button "Acciones de Compras por proveedor y periodo" [ref=e139]:
+            - img [ref=e140]
+    - row "Reporte Ventas netas vs presupuesto Espacio Corp. Favorita — Operaciones Creado por Andrés Gaibor Última actividad 3 dic 2026 · 14:31 Inicio de ejecución Acciones Ejecutar Acciones de Ventas netas vs presupuesto" [ref=e142] [cursor=pointer]:
+      - cell "Reporte Ventas netas vs presupuesto" [ref=e143]:
+        - text: Reporte
+        - link "Ventas netas vs presupuesto" [ref=e146]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000013
+      - cell "Espacio Corp. Favorita — Operaciones" [ref=e147]:
+        - text: Espacio
+        - generic [ref=e148]: Corp. Favorita — Operaciones
+      - cell "Creado por Andrés Gaibor" [ref=e149]:
+        - text: Creado por
+        - generic [ref=e150]: Andrés Gaibor
+      - cell "Última actividad 3 dic 2026 · 14:31 Inicio de ejecución" [ref=e151]:
+        - text: Última actividad
+        - generic [ref=e152]:
+          - generic [ref=e153]: 3 dic 2026 · 14:31
+          - generic [ref=e154]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Ventas netas vs presupuesto" [ref=e155]:
+        - text: Acciones
+        - generic [ref=e156]:
+          - button "Ejecutar" [ref=e157]:
+            - img [ref=e158]
+            - text: Ejecutar
+          - button "Acciones de Ventas netas vs presupuesto" [ref=e161]:
+            - img [ref=e162]
+    - row "Reporte Reposición sugerida por punto de venta Espacio Personal Creado por No disponible Última actividad 3 dic 2026 · 14:27 Inicio de ejecución Acciones Ejecutar Acciones de Reposición sugerida por punto de venta" [ref=e164] [cursor=pointer]:
+      - cell "Reporte Reposición sugerida por punto de venta" [ref=e165]:
+        - text: Reporte
+        - link "Reposición sugerida por punto de venta" [ref=e168]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000017
+      - cell "Espacio Personal" [ref=e169]:
+        - text: Espacio
+        - generic [ref=e170]: Personal
+      - cell "Creado por No disponible" [ref=e171]:
+        - text: Creado por
+        - generic [ref=e172]: No disponible
+      - cell "Última actividad 3 dic 2026 · 14:27 Inicio de ejecución" [ref=e173]:
+        - text: Última actividad
+        - generic [ref=e174]:
+          - generic [ref=e175]: 3 dic 2026 · 14:27
+          - generic [ref=e176]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Reposición sugerida por punto de venta" [ref=e177]:
+        - text: Acciones
+        - generic [ref=e178]:
+          - button "Ejecutar" [ref=e179]:
+            - img [ref=e180]
+            - text: Ejecutar
+          - button "Acciones de Reposición sugerida por punto de venta" [ref=e183]:
+            - img [ref=e184]
+    - row "Reporte Consolidado de ventas semanal Espacio Finanzas Creado por Lucía Andrade Paredes Última actividad 3 dic 2026 · 14:23 Inicio de ejecución Acciones Ejecutar Acciones de Consolidado de ventas semanal" [ref=e186] [cursor=pointer]:
+      - cell "Reporte Consolidado de ventas semanal" [ref=e187]:
+        - text: Reporte
+        - link "Consolidado de ventas semanal" [ref=e190]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000021
+      - cell "Espacio Finanzas" [ref=e191]:
+        - text: Espacio
+        - generic [ref=e192]: Finanzas
+      - cell "Creado por Lucía Andrade Paredes" [ref=e193]:
+        - text: Creado por
+        - generic [ref=e194]: Lucía Andrade Paredes
+      - cell "Última actividad 3 dic 2026 · 14:23 Inicio de ejecución" [ref=e195]:
+        - text: Última actividad
+        - generic [ref=e196]:
+          - generic [ref=e197]: 3 dic 2026 · 14:23
+          - generic [ref=e198]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Consolidado de ventas semanal" [ref=e199]:
+        - text: Acciones
+        - generic [ref=e200]:
+          - button "Ejecutar" [ref=e201]:
+            - img [ref=e202]
+            - text: Ejecutar
+          - button "Acciones de Consolidado de ventas semanal" [ref=e205]:
+            - img [ref=e206]
+    - row "Reporte Devoluciones por motivo Espacio Logística y distribución nacional Creado por María Fernanda Jaramillo Última actividad 2 dic 2026 · 14:38 Inicio de ejecución Acciones Ejecutar Acciones de Devoluciones por motivo" [ref=e208] [cursor=pointer]:
+      - cell "Reporte Devoluciones por motivo" [ref=e209]:
+        - text: Reporte
+        - link "Devoluciones por motivo" [ref=e212]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000006
+      - cell "Espacio Logística y distribución nacional" [ref=e213]:
+        - text: Espacio
+        - generic [ref=e214]: Logística y distribución nacional
+      - cell "Creado por María Fernanda Jaramillo" [ref=e215]:
+        - text: Creado por
+        - generic [ref=e216]: María Fernanda Jaramillo
+      - cell "Última actividad 2 dic 2026 · 14:38 Inicio de ejecución" [ref=e217]:
+        - text: Última actividad
+        - generic [ref=e218]:
+          - generic [ref=e219]: 2 dic 2026 · 14:38
+          - generic [ref=e220]: Inicio de ejecución
+      - cell "Acciones Ejecutar Acciones de Devoluciones por motivo" [ref=e221]:
+        - text: Acciones
+        - generic [ref=e222]:
+          - button "Ejecutar" [ref=e223]:
+            - img [ref=e224]
+            - text: Ejecutar
+          - button "Acciones de Devoluciones por motivo" [ref=e227]:
+            - img [ref=e228]

@@ -83,7 +83,7 @@ export function crearRutasSetup(
         c,
         "No se pudo completar la configuración inicial",
         500,
-        { codigo: "SETUP_ERROR" },
+        { mensajeSeguro: true, codigo: "SETUP_ERROR" },
       );
     }
   });

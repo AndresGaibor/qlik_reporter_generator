@@ -149,10 +149,11 @@ export function responderErrorGcs(c: Context, error: unknown) {
       c,
       "La cuenta de servicio no tiene permisos para acceder al bucket",
       502,
-      { codigo: "GCS_SIN_PERMISOS" },
+      { mensajeSeguro: true, codigo: "GCS_SIN_PERMISOS" },
     );
   }
   return responderError(c, "No se pudo consultar Google Cloud Storage", 502, {
+    mensajeSeguro: true,
     codigo: "GCS_NO_DISPONIBLE",
   });
 }

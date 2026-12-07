@@ -363,6 +363,7 @@ export async function crearAplicacion(
       });
     } catch (error) {
       return responderError(c, "Base de datos no disponible", 503, {
+        mensajeSeguro: true,
         codigo: "DB_NOT_READY",
       });
     }

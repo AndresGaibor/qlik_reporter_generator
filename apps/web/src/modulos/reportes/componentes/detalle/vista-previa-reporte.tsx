@@ -78,12 +78,8 @@ export function VistaPreviaReporte({
         role="alert"
         className="rounded-lg border border-danger-200 bg-danger-50 p-5 text-sm text-danger-800"
       >
-        <p className="font-semibold">No se pudo obtener la vista previa</p>
-        <p className="mt-0.5">
-          {error instanceof Error
-            ? error.message
-            : "No se pudo generar la simulación"}
-        </p>
+        <p className="font-semibold">No se pudo generar la vista previa</p>
+        <p className="mt-0.5">Inténtalo nuevamente.</p>
         {onReintentar && (
           <button
             type="button"
@@ -134,7 +130,7 @@ export function VistaPreviaReporte({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-ink-900">
-            Vista previa: muestra orientativa del formato
+            Vista previa
           </h3>
           <p className="mt-0.5 text-[13px] text-ink-500">
             {datos.columnas.length} columnas · {filas.length} filas mostradas
@@ -153,37 +149,13 @@ export function VistaPreviaReporte({
         </div>
       )}
 
-      <p className="text-[13px] text-ink-600">
-        Esta vista previa es aproximada y permite revisar la estructura esperada
-        del archivo. Puede contener valores de referencia y transformaciones
-        simuladas. No debe utilizarse para validar cifras, totales ni registros
-        individuales.
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-        <span className="rounded bg-app px-2 py-0.5 font-medium text-ink-600">
-          {etiquetaOrigen(datos.origenMuestra)}
-        </span>
-        <span>
-          {datos.filasReferencia}{" "}
-          {datos.filasReferencia === 1
-            ? "fila de referencia"
-            : "filas de referencia"}
-        </span>
-        {datos.fuentesReferencia.length > 0 && (
-          <span>
-            {datos.fuentesReferencia.length}{" "}
-            {datos.fuentesReferencia.length === 1 ? "fuente" : "fuentes"}
-          </span>
-        )}
-        {datos.esAproximacion && <span>Aproximación</span>}
-      </div>
-
-      {datos.contieneAgregaciones && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-          Los cálculos mostrados son simulados localmente sobre los datos
-          disponibles y solo ilustran la forma del resultado final.
-        </div>
+      {(datos.esAproximacion ||
+        datos.contieneAgregaciones ||
+        datos.filasReferencia > 0) && (
+        <p className="text-[13px] text-ink-600">
+          Los valores son orientativos y pueden incluir cálculos simulados. No
+          los utilices para validar cifras del reporte final.
+        </p>
       )}
 
       {datos.advertencias.map((advertencia) => (
@@ -244,19 +216,6 @@ export function VistaPreviaReporte({
         </table>
       </div>
 
-      <p className="text-xs text-ink-400">
-        Representación aproximada generada localmente. No es una consulta real
-        ejecutada en BigQuery.
-      </p>
     </section>
   );
-}
-
-function etiquetaOrigen(
-  origen?: "referencia" | "hibrida" | "sintetica",
-): string {
-  if (origen === "referencia") return "Datos de referencia";
-  if (origen === "hibrida") return "Referencia + valores generados";
-  if (origen === "sintetica") return "Ejemplo generado";
-  return "Origen no disponible";
 }

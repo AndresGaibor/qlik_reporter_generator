@@ -1,0 +1,915 @@
+--- a/apps/api/src/app.test.ts
++++ b/apps/api/src/app.test.ts
+@@ -120,7 +120,9 @@
+     expect(respuesta.status).toBe(500);
+     expect(cuerpo.exito).toBe(false);
+     expect(cuerpo.error.codigo).toBe("INTERNO");
+-    expect(cuerpo.error.mensaje).toMatch(/^Error interno del servidor/);
++    expect(cuerpo.error.mensaje).toBe(
++      "Ocurrió un error interno. Inténtalo nuevamente.",
++    );
+     expect(JSON.stringify(cuerpo)).not.toContain("secreto interno");
+   });
+ 
+--- a/apps/api/src/modulos/admin/http/rutas-comunes.ts
++++ b/apps/api/src/modulos/admin/http/rutas-comunes.ts
+@@ -1,6 +1,9 @@
+ import type { Context } from "hono";
+ import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
+-import { responderError } from "../../../nucleo/http/respuestas.js";
++import {
++  MENSAJE_ERROR_INTERNO,
++  responderError,
++} from "../../../nucleo/http/respuestas.js";
+ import {
+   type ContextoSesion,
+   ServicioAdmin,
+@@ -68,7 +71,10 @@
+     );
+   }
+   if (error instanceof Error && error.message.trim()) {
+-    return responderError(c, error.message, 500, { codigo: "ERROR_INTERNO" });
++    return responderError(c, MENSAJE_ERROR_INTERNO, 500, {
++      codigo: "ERROR_INTERNO",
++      mensajeSeguro: false,
++    });
+   }
+   return responderError(c, "Error interno sin detalle", 500, {
+     codigo: "ERROR_INTERNO",
+--- a/apps/api/src/modulos/qlik/infraestructura/error-api-qlik.ts
++++ b/apps/api/src/modulos/qlik/infraestructura/error-api-qlik.ts
+@@ -22,7 +22,7 @@
+   }
+ 
+   get mensajeParaUsuario(): string {
+-    return traducirErrorQlik(this.estadoHttp, this.codigoError, this.message);
++    return traducirErrorQlik(this.estadoHttp, this.codigoError);
+   }
+ }
+ 
+@@ -137,23 +137,11 @@
+   );
+ }
+ 
+-function traducirErrorQlik(
+-  estado: number,
+-  codigo: string | undefined,
+-  mensajeOriginal: string,
+-): string {
++function traducirErrorQlik(estado: number, codigo: string | undefined): string {
+   if (codigo && MENSAJES_POR_CODIGO_ERROR[codigo]) {
+     return MENSAJES_POR_CODIGO_ERROR[codigo];
+   }
+-  if (
+-    (estado === 400 || estado === 404 || estado === 422) &&
+-    mensajeOriginal &&
+-    mensajeOriginal !== MENSAJES_QLIK_POR_CODIGO[estado]
+-  ) {
+-    return mensajeOriginal;
+-  }
+-  if (MENSAJES_QLIK_POR_CODIGO[estado]) {
+-    return MENSAJES_QLIK_POR_CODIGO[estado];
+-  }
+-  return mensajeOriginal;
++  return (
++    MENSAJES_QLIK_POR_CODIGO[estado] ?? `Qlik respondió con error ${estado}.`
++  );
+ }
+--- a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
++++ b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
+@@ -1075,16 +1075,14 @@
+ }
+ function respuestaErrorAplicacion(c: Context, error: unknown) {
+   if (!(error instanceof ErrorAplicacion)) throw error;
+-  return c.json(
++  return responderError(
++    c,
++    error.message,
++    error.estadoHttp as 400 | 401 | 404 | 409 | 422,
+     {
+-      exito: false,
+-      error: {
+-        codigo: error.codigo,
+-        mensaje: error.message,
+-        detalles: error.detalles,
+-      },
++      codigo: error.codigo,
++      detalles: error.detalles,
+     },
+-    error.estadoHttp as 400 | 401 | 404 | 409 | 422,
+   );
+ }
+ function formatearValidacion(m: {
+--- a/apps/api/src/nucleo/http/respuestas.ts
++++ b/apps/api/src/nucleo/http/respuestas.ts
+@@ -2,6 +2,19 @@
+ import type { Context } from "hono";
+ import type { ContentfulStatusCode } from "hono/utils/http-status";
+ 
++export const MENSAJE_ERROR_INTERNO =
++  "Ocurrió un error interno. Inténtalo nuevamente.";
++
++/** Códigos cuyos `detalles` son datos funcionales y no información interna. */
++const CODIGOS_CON_DETALLES: Record<string, true> = {
++  VALIDACION: true,
++  DATOS_INVALIDOS: true,
++  EXECUTION_RISK_CONFIRMATION_REQUIRED: true,
++  PLANTILLA_INCOMPATIBLE: true,
++};
++
++const REFERENCIA_VALIDA = /^[A-Za-z0-9._-]{4,64}$/;
++
+ export function responderExito<T>(
+   c: Context,
+   datos: T,
+@@ -23,7 +36,29 @@
+     reintentable?: boolean;
+     retryAfterSeconds?: number;
+     accionRecomendada?: string;
++    /** Indica que el mensaje es público y controlado (por defecto en 5xx). */
++    mensajeSeguro?: boolean;
+   } = {},
+ ) {
+-  return c.json(respuestaFallida(mensaje, opciones), estado);
++  const esInterno = estado >= 500;
++  const detalles =
++    !esInterno &&
++    opciones.codigo !== undefined &&
++    CODIGOS_CON_DETALLES[opciones.codigo] === true
++      ? opciones.detalles
++      : undefined;
++  const referencia =
++    opciones.referencia && REFERENCIA_VALIDA.test(opciones.referencia)
++      ? opciones.referencia
++      : undefined;
++  const mensajePublico = esInterno && opciones.mensajeSeguro !== false;
++  return c.json(
++    respuestaFallida(mensaje, {
++      ...opciones,
++      detalles,
++      referencia,
++      ...(mensajePublico ? { mensajePublico: true } : {}),
++    }),
++    estado,
++  );
+ }
+--- a/apps/api/src/plataforma/errores/manejador-http.test.ts
++++ b/apps/api/src/plataforma/errores/manejador-http.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, it, vi } from "bun:test";
+ import { Hono } from "hono";
+ import { ErrorApiQlik } from "../../modulos/qlik/infraestructura/error-api-qlik.js";
++import { ErrorAplicacion } from "../../nucleo/errores/error-aplicacion.js";
+ import { crearManejadorErrores } from "./manejador-http.js";
+ 
+ const registrador = {
+@@ -59,3 +60,141 @@
+     expect(JSON.stringify(cuerpo)).not.toContain("no-debe-salir");
+   });
+ });
++
++describe("divulgación mínima de errores", () => {
++  const sensible =
++    'Cookie: a=1; b=2 {"password":"hunter2","token":"abc"}\nSELECT *\nFROM usuarios\nWHERE id = 1\nAuthorization: Bearer token-secreto';
++
++  function appCon(error: Error, referencia = "INC-SEGURA1") {
++    const app = new Hono();
++    app.onError(
++      crearManejadorErrores(registrador, {
++        registrarError: vi.fn(async () => ({
++          id: "i-1",
++          referencia,
++          ocurrencias: 1,
++        })),
++      } as never),
++    );
++    app.get("/falla", () => {
++      throw error;
++    });
++    return app;
++  }
++
++  it("no envía al navegador datos de un error no controlado", async () => {
++    const app = appCon(new Error(sensible));
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++    const texto = JSON.stringify(cuerpo);
++
++    expect(respuesta.status).toBe(500);
++    expect(cuerpo.error.mensaje).toBe(
++      "Ocurrió un error interno. Inténtalo nuevamente.",
++    );
++    expect(cuerpo.error.mensajePublico).toBeUndefined();
++    expect(cuerpo.error.detalles).toBeUndefined();
++    expect(cuerpo.error.referencia).toBe("INC-SEGURA1");
++    for (const prohibido of ["Cookie", "hunter2", "SELECT", "Bearer", "FROM"]) {
++      expect(texto).not.toContain(prohibido);
++    }
++  });
++
++  it("conserva un mensaje público controlado y descarta sus detalles", async () => {
++    const app = appCon(
++      new ErrorAplicacion(
++        "SETUP_ERROR",
++        "No se pudo completar la configuración inicial",
++        500,
++        { interno: "no-debe-salir" },
++      ),
++    );
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++
++    expect(respuesta.status).toBe(500);
++    expect(cuerpo.error.mensaje).toBe(
++      "No se pudo completar la configuración inicial",
++    );
++    expect(cuerpo.error.mensajePublico).toBe(true);
++    expect(cuerpo.error.detalles).toBeUndefined();
++    expect(JSON.stringify(cuerpo)).not.toContain("no-debe-salir");
++  });
++
++  it("conserva mensajes y detalles funcionales de validación", async () => {
++    const app = appCon(
++      new ErrorAplicacion("VALIDACION", "El nombre es obligatorio", 400, {
++        nombre: "requerido",
++      }),
++    );
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++
++    expect(respuesta.status).toBe(400);
++    expect(cuerpo.error.mensaje).toBe("El nombre es obligatorio");
++    expect(cuerpo.error.detalles).toEqual({ nombre: "requerido" });
++  });
++
++  it("conserva la razón funcional de una plantilla incompatible", async () => {
++    const app = appCon(
++      new ErrorAplicacion("PLANTILLA_INCOMPATIBLE", "Contrato inválido", 422, {
++        razon: "falta columna",
++      }),
++    );
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++
++    expect(cuerpo.error.mensaje).toBe("Contrato inválido");
++    expect(cuerpo.error.detalles).toEqual({ razon: "falta columna" });
++  });
++
++  it("descarta detalles de códigos no funcionales", async () => {
++    const app = appCon(
++      new ErrorAplicacion("CONFLICTO", "Conflicto", 409, {
++        interno: "no-debe-salir",
++      }),
++    );
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++
++    expect(cuerpo.error.detalles).toBeUndefined();
++    expect(JSON.stringify(cuerpo)).not.toContain("no-debe-salir");
++  });
++
++  it("omite referencias con formato inválido", async () => {
++    const app = appCon(
++      new ErrorAplicacion("ERROR", "Falla", 400, undefined, {
++        referencia: "<script>alert(1)</script>",
++      }),
++    );
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++
++    expect(cuerpo.error.referencia).toBeUndefined();
++    expect(JSON.stringify(cuerpo)).not.toContain("<script>");
++  });
++
++  it("no reenvía el mensaje original de Qlik en un 502", async () => {
++    const app = appCon(
++      new ErrorApiQlik(
++        500,
++        "QLIK_500",
++        "El proveedor falló",
++        { apiToken: "no-debe-salir", sql: "SELECT * FROM t" },
++        undefined,
++      ),
++    );
++    const respuesta = await app.request("/falla");
++    const cuerpo = await respuesta.json();
++    const texto = JSON.stringify(cuerpo);
++
++    expect(respuesta.status).toBe(502);
++    expect(cuerpo.error.mensaje).toBe(
++      "Qlik tuvo un error interno. Espera e intenta nuevamente.",
++    );
++    expect(cuerpo.error.mensajePublico).toBe(true);
++    expect(texto).not.toContain("no-debe-salir");
++    expect(texto).not.toContain("SELECT");
++    expect(cuerpo.error.referencia).toBe("INC-SEGURA1");
++  });
++});
+--- a/apps/api/src/plataforma/errores/manejador-http.ts
++++ b/apps/api/src/plataforma/errores/manejador-http.ts
+@@ -4,7 +4,10 @@
+ import type { ServicioDiagnostico } from "../../modulos/diagnostico/aplicacion/servicio-diagnostico.js";
+ import { ErrorApiQlik } from "../../modulos/qlik/infraestructura/error-api-qlik.js";
+ import { ErrorAplicacion } from "../../nucleo/errores/error-aplicacion.js";
+-import { responderError } from "../../nucleo/http/respuestas.js";
++import {
++  MENSAJE_ERROR_INTERNO,
++  responderError,
++} from "../../nucleo/http/respuestas.js";
+ import { obtenerContextoSolicitud } from "../contexto/contexto-solicitud.js";
+ import type { Registrador } from "../observabilidad/registrador.js";
+ 
+@@ -62,7 +65,9 @@
+           codigo: error.codigo,
+           detalles: error.detalles,
+           trazaId,
+-          ...(referencia ? { referencia } : {}),
++          ...(referencia || error.estadoHttp >= 500
++            ? { referencia: referencia ?? trazaId }
++            : {}),
+           ...(error.reintentable !== undefined
+             ? { reintentable: error.reintentable }
+             : {}),
+@@ -108,7 +113,8 @@
+         {
+           codigo: error.codigoError ? `QLIK_${error.codigoError}` : "QLIK_API",
+           trazaId,
+-          ...(incidente ? { referencia: incidente.referencia } : {}),
++          referencia:
++            incidente?.referencia ?? (estado >= 500 ? trazaId : undefined),
+           ...(error.retryAfter
+             ? { retryAfterSeconds: error.retryAfter, reintentable: true }
+             : {}),
+@@ -136,16 +142,12 @@
+     });
+     const referencia = incidente?.referencia ?? trazaId;
+ 
+-    return responderError(
+-      c,
+-      `Error interno del servidor. Referencia: ${referencia}`,
+-      500,
+-      {
+-        codigo: "INTERNO",
+-        trazaId,
+-        referencia,
+-        reintentable: true,
+-      },
+-    );
++    return responderError(c, MENSAJE_ERROR_INTERNO, 500, {
++      codigo: "INTERNO",
++      trazaId,
++      referencia,
++      reintentable: true,
++      mensajeSeguro: false,
++    });
+   };
+ }
+--- a/apps/web/src/compartido/api/cliente.test.ts
++++ b/apps/web/src/compartido/api/cliente.test.ts
+@@ -104,3 +104,61 @@
+     expect(JSON.parse(String(opciones.body))).toEqual({ nombre: "Nueva" });
+   });
+ });
++
++it("usa el mensaje público marcado por el servidor en una respuesta 5xx", async () => {
++  globalThis.fetch = vi.fn(
++    async () =>
++      new Response(
++        JSON.stringify({
++          exito: false,
++          error: {
++            codigo: "SETUP_ERROR",
++            mensaje: "No se pudo completar la configuración inicial",
++            mensajePublico: true,
++            referencia: "INC-1234",
++          },
++        }),
++        { status: 500, headers: { "content-type": "application/json" } },
++      ),
++  ) as unknown as typeof fetch;
++
++  const cliente = new ClienteApi("/api");
++  const error = await cliente.get("/prueba").catch((causa) => causa);
++
++  expect((error as Error).message).toBe(
++    "No se pudo completar la configuración inicial",
++  );
++  expect((error as ErrorClienteApi).referencia).toBe("INC-1234");
++});
++
++it("descarta mensaje y detalles internos de una respuesta 5xx", async () => {
++  globalThis.fetch = vi.fn(
++    async () =>
++      new Response(
++        JSON.stringify({
++          exito: false,
++          error: {
++            codigo: "INTERNO",
++            mensaje: "Cookie: a=1 password=hunter2 SELECT * FROM t",
++            detalles: { sql: "SELECT * FROM t" },
++            trazaId: "trace-2026-0042",
++          },
++        }),
++        { status: 500, headers: { "content-type": "application/json" } },
++      ),
++  ) as unknown as typeof fetch;
++
++  const cliente = new ClienteApi("/api");
++  const error = await cliente.get("/prueba").catch((causa) => causa);
++
++  expect(error).toBeInstanceOf(ErrorClienteApi);
++  if (!(error instanceof ErrorClienteApi)) {
++    throw new Error("Se esperaba ErrorClienteApi");
++  }
++  expect(error.message).toBe(
++    "El servidor tuvo un problema. Por favor intenta más tarde.",
++  );
++  expect(error.detalles).toBeUndefined();
++  expect(error.referencia).toBe("trace-2026-0042");
++  expect(JSON.stringify(error)).not.toContain("hunter2");
++});
+--- a/apps/web/src/compartido/api/cliente.ts
++++ b/apps/web/src/compartido/api/cliente.ts
+@@ -169,17 +169,24 @@
+             mensaje: undefined,
+             codigo: undefined,
+             detalles: undefined,
++            trazaId: undefined,
+             referencia: undefined,
++            mensajePublico: undefined,
+             reintentable: undefined,
+             retryAfterSeconds: undefined,
+           }
+         : contenido.error;
+-      const mensajeFinal = mensajeAmigable(
+-        respuesta.status,
+-        error.mensaje,
+-        error.codigo,
+-        error.detalles,
+-      );
++      const esErrorInterno = respuesta.status >= 500;
++      const mensajeFinal = esErrorInterno
++        ? error.mensajePublico === true && error.mensaje
++          ? error.mensaje
++          : MENSAJES_ERROR_HTTP[500]
++        : mensajeAmigable(
++            respuesta.status,
++            error.mensaje,
++            error.codigo,
++            error.detalles,
++          );
+       if (respuesta.status === 401) {
+         this._onUnauthorized?.();
+       }
+@@ -187,8 +194,8 @@
+         mensajeFinal,
+         respuesta.status,
+         error.codigo,
+-        error.detalles,
+-        error.referencia,
++        esErrorInterno ? undefined : error.detalles,
++        esErrorInterno ? (error.referencia ?? error.trazaId) : error.referencia,
+         error.reintentable,
+         error.retryAfterSeconds,
+       );
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
+@@ -1,26 +1,41 @@
++import { act } from "react";
++import { type Root, createRoot } from "react-dom/client";
+ import { renderToStaticMarkup } from "react-dom/server";
+-import { expect, test } from "vitest";
++import { afterEach, expect, test, vi } from "vitest";
+ import { EstadoError } from "./estado-error";
+ 
+-test("muestra un detalle sanitizado y una referencia para soporte", () => {
++let root: Root | undefined;
++let container: HTMLDivElement | undefined;
++
++afterEach(() => {
++  if (root) act(() => root?.unmount());
++  container?.remove();
++  root = undefined;
++  container = undefined;
++  vi.restoreAllMocks();
++});
++
++const mensajeSensible =
++  "Authorization: Bearer token-secreto.abc Cookie: session=1; otra=2 password=hunter2 SELECT *\nFROM usuarios WHERE id = 1 persona@empresa.com";
++
++test("no muestra detalles técnicos ni el mensaje interno", () => {
+   const html = renderToStaticMarkup(
+     <EstadoError
+       titulo="No se pudieron cargar los reportes"
+       descripcion="Inténtalo nuevamente."
+       referencia="inc-2026-0042"
+-      mensaje={
+-        "Authorization: Bearer token-secreto password=hunter2 SELECT * FROM usuarios WHERE id = 1 at handler (/srv/app/src/x.ts:10:5) persona@empresa.com"
+-      }
++      mensaje={mensajeSensible}
+     />,
+   );
+ 
+-  expect(html).toContain("Información para soporte");
+   expect(html).toContain("Referencia: inc-2026-0042");
++  expect(html).toContain("Copiar");
+   expect(html).not.toContain("Bearer");
+   expect(html).not.toContain("hunter2");
+   expect(html).not.toContain("SELECT");
+-  expect(html).not.toContain("/srv/");
+   expect(html).not.toContain("persona@empresa.com");
++  expect(html).not.toContain("data-detalle-error");
++  expect(html).not.toContain("<details");
+ });
+ 
+ test("omite referencias con formato inesperado", () => {
+@@ -30,3 +45,27 @@
+   expect(html).not.toContain("Referencia:");
+   expect(html).not.toContain("<script>");
+ });
++
++test("copia la referencia al portapapeles", async () => {
++  const escribir = vi.fn(async () => undefined);
++  Object.defineProperty(navigator, "clipboard", {
++    configurable: true,
++    value: { writeText: escribir },
++  });
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  await act(async () =>
++    root?.render(<EstadoError referencia="inc-2026-0042" mensaje="Fallo" />),
++  );
++
++  const copiar = [...container.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Copiar",
++  );
++  await act(async () => {
++    copiar?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
++  });
++
++  expect(escribir).toHaveBeenCalledWith("inc-2026-0042");
++  expect(container.textContent).toContain("Copiada");
++});
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+@@ -1,6 +1,6 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
+-import { sanitizarDetalleSoporte } from "@/compartido/utiles/sanitizar-detalle";
++import { useState } from "react";
+ 
+ export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
+ 
+@@ -86,10 +86,19 @@
+ }: EstadoErrorProps) {
+   const tipo = tipoForzado ?? clasificarError(mensaje);
+   const copia = COPIAS_POR_TIPO[tipo];
+-  const detalle = sanitizarDetalleSoporte(mensaje);
++  const [copiada, setCopiada] = useState(false);
+   const referenciaSegura = referencia?.match(/^[A-Za-z0-9._-]{4,64}$/)
+     ? referencia
+     : null;
++  const copiarReferencia = async () => {
++    if (!referenciaSegura) return;
++    try {
++      await navigator.clipboard.writeText(referenciaSegura);
++      setCopiada(true);
++    } catch {
++      setCopiada(false);
++    }
++  };
+ 
+   return (
+     <div
+@@ -108,22 +117,16 @@
+           {descripcion ?? copia.descripcion}
+         </p>
+         {referenciaSegura && (
+-          <p className="mt-2 font-mono text-xs text-ink-500">
+-            Referencia: {referenciaSegura}
+-          </p>
+-        )}
+-        {detalle && (
+-          <details className="mt-3">
+-            <summary className="cursor-pointer text-xs text-ink-500 hover:text-ink-700">
+-              Información para soporte
+-            </summary>
+-            <p
+-              className="mt-1 text-left rounded bg-danger-50 px-3 py-2 text-xs break-words text-danger-700"
+-              data-detalle-error
++          <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-500">
++            <span className="font-mono">Referencia: {referenciaSegura}</span>
++            <button
++              type="button"
++              onClick={() => void copiarReferencia()}
++              className="rounded-sm underline underline-offset-2 hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+             >
+-              {detalle}
+-            </p>
+-          </details>
++              {copiada ? "Copiada" : "Copiar"}
++            </button>
++          </p>
+         )}
+         {onReintentar && (
+           <Button type="button" className="mt-5" onClick={onReintentar}>
+--- a/apps/web/src/compartido/hooks/use-paginacion.ts
++++ b/apps/web/src/compartido/hooks/use-paginacion.ts
+@@ -5,8 +5,9 @@
+ export function usePaginacion<T>(
+   lista: T[],
+   tamanoPagina = ELEMENTOS_POR_PAGINA,
++  paginaInicial = 1,
+ ) {
+-  const [pagina, setPagina] = useState(1);
++  const [pagina, setPagina] = useState(() => Math.max(1, paginaInicial));
+   const [tamanoPrevio, setTamanoPrevio] = useState(tamanoPagina);
+ 
+   if (tamanoPagina !== tamanoPrevio) {
+--- a/apps/web/src/compartido/utiles/sanitizar-detalle.test.ts
++++ /dev/null
+@@ -1,58 +0,0 @@
+-import { expect, test } from "vitest";
+-import { sanitizarDetalleSoporte } from "./sanitizar-detalle";
+-
+-test("conserva mensajes seguros", () => {
+-  expect(sanitizarDetalleSoporte("El servidor no responde")).toBe(
+-    "El servidor no responde",
+-  );
+-  expect(sanitizarDetalleSoporte(undefined)).toBe("");
+-});
+-
+-test("oculta cabeceras y credenciales", () => {
+-  const texto = sanitizarDetalleSoporte(
+-    "Authorization: Bearer abc123.def456 password=hunter2 token=abc123",
+-  );
+-  expect(texto).not.toContain("Bearer");
+-  expect(texto).not.toContain("hunter2");
+-  expect(texto).not.toContain("abc123");
+-  expect(texto).toContain("Authorization=[omitido]");
+-});
+-
+-test("oculta tokens JWT y valores largos", () => {
+-  const jwt =
+-    "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.firmaSeguraDeEjemplo";
+-  const texto = sanitizarDetalleSoporte(`Sesión inválida ${jwt}`);
+-  expect(texto).not.toContain(jwt);
+-  expect(texto).toContain("[token omitido]");
+-});
+-
+-test("oculta consultas SQL", () => {
+-  const texto = sanitizarDetalleSoporte(
+-    "Fallo al ejecutar SELECT * FROM usuarios WHERE correo = 'x'",
+-  );
+-  expect(texto).not.toContain("SELECT");
+-  expect(texto).toContain("[consulta SQL omitida]");
+-});
+-
+-test("oculta trazas y rutas internas", () => {
+-  const texto = sanitizarDetalleSoporte(
+-    "Error interno\n    at handler (/srv/app/src/reportes.ts:42:13)",
+-  );
+-  expect(texto).not.toContain("reportes.ts");
+-  expect(texto).not.toContain("/srv/");
+-  expect(texto).not.toContain("at handler");
+-});
+-
+-test("oculta correos de otros usuarios", () => {
+-  const texto = sanitizarDetalleSoporte(
+-    "No se encontró el usuario persona@empresa.com",
+-  );
+-  expect(texto).not.toContain("persona@empresa.com");
+-  expect(texto).toContain("[correo omitido]");
+-});
+-
+-test("limita el tamaño del detalle", () => {
+-  const texto = sanitizarDetalleSoporte("dato ".repeat(400));
+-  expect(texto.length).toBeLessThanOrEqual(401);
+-  expect(texto.endsWith("…")).toBe(true);
+-});
+--- a/apps/web/src/compartido/utiles/sanitizar-detalle.ts
++++ /dev/null
+@@ -1,39 +0,0 @@
+-const REGLAS: Array<[RegExp, string]> = [
+-  [
+-    /\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key)\b\s*[:=]\s*(?:(?:bearer|basic)\s+)?("[^"]*"|'[^']*'|[^\s,;]+)/gi,
+-    "$1=[omitido]",
+-  ],
+-  [
+-    /\b(password|passwd|contraseña|token|access_token|refresh_token|api[_-]?key|secret|client[_-]?secret)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;&]+)/gi,
+-    "$1=[omitido]",
+-  ],
+-  [/\beyJ[\w-]+\.[\w-]+\.[\w-]+\b/g, "[token omitido]"],
+-  [
+-    /\b(?:select|insert|update|delete|merge)\b[^\n]*\b(?:from|into|set|values|where|join)\b[^\n]*/gi,
+-    "[consulta SQL omitida]",
+-  ],
+-  [/\b(?:traceback|stack trace)\b[\s\S]*/gi, ""],
+-  [/\n?\s*at\s+[^\n]+/gi, ""],
+-  [
+-    /\/(?:home|Users|root|app|srv|var|opt|tmp|etc|usr)\/[^\s'",;)]+/g,
+-    "[ruta interna omitida]",
+-  ],
+-  [/[A-Za-z]:\\[^\s'",;)]+/g, "[ruta interna omitida]"],
+-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[correo omitido]"],
+-  [/\b[A-Za-z0-9+/=_-]{32,}\b/g, "[valor omitido]"],
+-];
+-
+-/**
+- * Prepara un mensaje técnico para mostrarlo al usuario final:
+- * elimina credenciales, SQL, trazas, rutas internas y correos.
+- */
+-export function sanitizarDetalleSoporte(valor?: string | null): string {
+-  if (!valor) return "";
+-  let texto = valor;
+-  for (const [patron, reemplazo] of REGLAS) {
+-    texto = texto.replace(patron, reemplazo);
+-  }
+-  texto = texto.replace(/\s+/g, " ").trim();
+-  if (texto.length > 400) texto = `${texto.slice(0, 400)}…`;
+-  return texto;
+-}
+--- a/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
++++ b/apps/web/src/modulos/reportes/componentes/lista-reportes.tsx
+@@ -240,7 +240,7 @@
+       <a
+         ref={enlaceRef}
+         href={href}
+-        className="block min-w-0 truncate rounded-sm font-medium text-ink-700 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++        className="block min-w-0 whitespace-normal break-words rounded-sm font-medium text-ink-700 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:truncate"
+         onBlur={() => setEmergenteOculto(false)}
+         onKeyDown={(evento) => {
+           if (evento.key === "Escape" && truncado) {
+--- a/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.test.tsx
++++ b/apps/web/src/modulos/reportes/componentes/modal-confirmar-ejecucion.test.tsx
+@@ -167,6 +167,27 @@
+   expect(vista.textContent).toContain("No disponible");
+ });
+ 
++test("no muestra una estimación parcial como si fuera válida", async () => {
++  api.preflightDataflowReporte.mockResolvedValueOnce({
++    flujoIdQlik: "df-1",
++    hashDataflowSha256: "a".repeat(64),
++    compatible: true,
++    operacionesNoSoportadas: [],
++    sqlBigQuery: "SELECT 1",
++    bytesProcesados: 2_147_483_648,
++    costoEstimadoUsd: 0.25,
++    validacionBigQuery: { exitosa: false, mensajeError: "Parcial" },
++    resumen: { fuentes: 1, filtros: 0, joins: 0, camposSalida: 2 },
++  });
++  const vista = montar();
++  await vi.waitFor(() =>
++    expect(vista.textContent).toContain("No se pudo estimar el costo"),
++  );
++  expect(vista.textContent).toContain("No disponible");
++  expect(vista.textContent).not.toContain("2 GiB");
++  expect(vista.textContent).not.toContain("$0,25 USD");
++});
++
+ test("informa y permite reintentar cuando fallan las estimaciones", async () => {
+   api.obtenerResumenReporte.mockRejectedValueOnce(new Error("sin conexión"));
+   const vista = montar();
+--- a/apps/web/src/modulos/reportes/pagina-reportes.test.tsx
++++ b/apps/web/src/modulos/reportes/pagina-reportes.test.tsx
+@@ -52,11 +52,13 @@
+     reportes,
+     onEjecutar,
+     onLimpiarFiltros,
++    onAbrirDetalle,
+     hayFiltros,
+   }: {
+     reportes: Array<{ id: string; nombre: string }>;
+     onEjecutar: (reporte: { id: string; nombre: string }) => void;
+     onLimpiarFiltros?: () => void;
++    onAbrirDetalle?: (url: string) => void;
+     hayFiltros: boolean;
+   }) => (
+     <div>
+@@ -74,6 +76,16 @@
+           Limpiar filtros
+         </button>
+       )}
++      {onAbrirDetalle && (
++        <button
++          type="button"
++          onClick={() =>
++            onAbrirDetalle("/reportes/11111111-1111-4111-8111-111111111111")
++          }
++        >
++          Abrir fila
++        </button>
++      )}
+     </div>
+   ),
+ }));
+@@ -215,6 +227,34 @@
+   expect(reportes).toBeDefined();
+ });
+ 
++test("abre el detalle con la navegación cliente del enrutador", async () => {
++  const client = new QueryClient({
++    defaultOptions: { queries: { retry: false } },
++  });
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  await act(async () =>
++    root?.render(
++      <QueryClientProvider client={client}>
++        <PaginaReportes />
++      </QueryClientProvider>,
++    ),
++  );
++  await vi.waitFor(() =>
++    expect(container?.textContent).toContain("Reporte Ventas"),
++  );
++  const abrir = [...(container?.querySelectorAll("button") ?? [])].find(
++    (item) => item.textContent === "Abrir fila",
++  );
++  await act(async () =>
++    abrir?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
++  );
++  expect(navegacion.navegar).toHaveBeenCalledWith({
++    to: "/reportes/11111111-1111-4111-8111-111111111111",
++  });
++});
++
+ test("preserva el orden recibido al filtrar antes de paginar", () => {
+   const filas = [
+     {
+--- a/apps/web/src/modulos/reportes/pagina-reportes.tsx
++++ b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+@@ -15,7 +15,8 @@
+ import { obtenerReportes } from "@/modulos/reportes/api";
+ import type { ResumenReporte } from "@qlik/contratos";
+ import { useQuery, useQueryClient } from "@tanstack/react-query";
+-import { useMemo, useState } from "react";
++import { useNavigate } from "@tanstack/react-router";
++import { useEffect, useMemo, useState } from "react";
+ import { BarraFiltrosReportes } from "./componentes/barra-filtros-reportes";
+ import { ListaReportes } from "./componentes/lista-reportes";
+ import { ModalCompartirReporte } from "./componentes/modal-compartir-reporte";
+@@ -26,6 +27,7 @@
+ import { useEjecutarReporte } from "./hooks/use-ejecutar-reporte";
+ 
+ export function PaginaReportes() {
++  const navegar = useNavigate();
+   const { mostrarError, mostrarExito } = useNotificaciones();
+   const queryClient = useQueryClient();
+   const { tenant: tenantActivo } = useTenantActivo();
+@@ -51,6 +53,12 @@
+   });
+   const [modalAbierto, setModalAbierto] = useState(false);
+   const [porPagina, setPorPagina] = useState(10);
++  const [paginaInicial] = useState(() => {
++    const valor = Number(
++      new URLSearchParams(window.location.search).get("pagina"),
++    );
++    return Number.isInteger(valor) && valor > 0 ? valor : 1;
++  });
+   const filtrados = useMemo(
+     () => filtrarReportes(consulta.data ?? [], busquedaActiva, espacioId),
+     [consulta.data, busquedaActiva, espacioId],
+@@ -80,7 +88,21 @@
+   };
+   const puedeGestionarAcceso = (reporte: ResumenReporte) =>
+     reporte.esPropietario === true || (esAdmin && !modoUsuarioFinal);
+-  const paginacion = usePaginacion(filtrados, porPagina);
++  const paginacion = usePaginacion(filtrados, porPagina, paginaInicial);
++
++  useEffect(() => {
++    const url = new URL(window.location.href);
++    if (paginacion.paginaActual > 1) {
++      url.searchParams.set("pagina", String(paginacion.paginaActual));
++    } else {
++      url.searchParams.delete("pagina");
++    }
++    window.history.replaceState(
++      {},
++      "",
++      `${url.pathname}${url.search}${url.hash}`,
++    );
++  }, [paginacion.paginaActual]);
+   const ejecucion = useEjecutarReporte({
+     reporteId: reporteAConfirmar?.id ?? null,
+     tenantId: tenantActivo?.id,
+@@ -137,6 +159,7 @@
+           puedeCompartir={puedeGestionarAcceso}
+           hayFiltros={Boolean(busquedaActiva || espacioId)}
+           soloBusqueda={Boolean(busquedaActiva) && !espacioId}
++          onAbrirDetalle={(url) => navegar({ to: url })}
+           onLimpiarFiltros={() => {
+             limpiar();
+             establecerEspacioId("");
+--- a/packages/contratos/src/comun/respuesta-api.ts
++++ b/packages/contratos/src/comun/respuesta-api.ts
+@@ -7,6 +7,7 @@
+   trazaId: z.string().optional(),
+   referencia: z.string().optional(),
+   reintentable: z.boolean().optional(),
++  mensajePublico: z.boolean().optional(),
+   retryAfterSeconds: z.number().int().positive().optional(),
+   accionRecomendada: z.string().optional(),
+ });

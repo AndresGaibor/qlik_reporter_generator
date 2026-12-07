@@ -52,9 +52,7 @@ export function crearRutasSuperadmins({
           c,
           "No se pudo crear el superadministrador",
           500,
-          {
-            codigo: "ERROR_CREACION",
-          },
+          { mensajeSeguro: true, codigo: "ERROR_CREACION" },
         );
       }
 

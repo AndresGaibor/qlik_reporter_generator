@@ -52,9 +52,7 @@ export function registrarRutasCarpeta(
         c,
         "El almacenamiento no permite explorar carpetas",
         501,
-        {
-          codigo: "GCS_EXPLORADOR_NO_DISPONIBLE",
-        },
+        { mensajeSeguro: true, codigo: "GCS_EXPLORADOR_NO_DISPONIBLE" },
       );
     }
     const subruta = normalizarSubruta(c.req.query("ruta") ?? "");
@@ -126,9 +124,7 @@ export function registrarRutasCarpeta(
         c,
         "El almacenamiento no permite generar ZIP",
         501,
-        {
-          codigo: "GCS_ZIP_NO_DISPONIBLE",
-        },
+        { mensajeSeguro: true, codigo: "GCS_ZIP_NO_DISPONIBLE" },
       );
     try {
       const subruta = normalizarSubruta(c.req.query("ruta") ?? "");
@@ -214,7 +210,7 @@ export function registrarRutasCarpeta(
         c,
         "El almacenamiento no permite descargar CSV",
         501,
-        { codigo: "GCS_LECTURA_NO_DISPONIBLE" },
+        { mensajeSeguro: true, codigo: "GCS_LECTURA_NO_DISPONIBLE" },
       );
     try {
       const subruta = normalizarSubruta(c.req.query("ruta") ?? "");
@@ -243,6 +239,7 @@ export function registrarRutasCarpeta(
     } catch (error) {
       if (error instanceof ErrorAplicacion)
         return responderError(c, error.message, error.estadoHttp as 422, {
+          mensajeSeguro: true,
           codigo: error.codigo,
         });
       return responderErrorGcs(c, error);
@@ -272,6 +269,7 @@ export function registrarRutasCarpeta(
     } catch (error) {
       if (error instanceof ErrorAplicacion)
         return responderError(c, error.message, error.estadoHttp as 422, {
+          mensajeSeguro: true,
           codigo: error.codigo,
         });
       throw error;
@@ -284,7 +282,7 @@ export function registrarRutasCarpeta(
           c,
           "El almacenamiento no permite eliminar archivos",
           501,
-          { codigo: "GCS_BORRADO_NO_DISPONIBLE" },
+          { mensajeSeguro: true, codigo: "GCS_BORRADO_NO_DISPONIBLE" },
         );
       await almacenamiento.eliminarArchivo(
         `${configuracion.prefijo}${carpetaUsuario}/${rutaRelativa}`,
@@ -318,6 +316,7 @@ export function registrarRutasCarpeta(
     } catch (error) {
       if (error instanceof ErrorAplicacion)
         return responderError(c, error.message, error.estadoHttp as 422, {
+          mensajeSeguro: true,
           codigo: error.codigo,
         });
       throw error;
@@ -337,7 +336,7 @@ export function registrarRutasCarpeta(
           c,
           "El almacenamiento no permite eliminar carpetas",
           501,
-          { codigo: "GCS_BORRADO_NO_DISPONIBLE" },
+          { mensajeSeguro: true, codigo: "GCS_BORRADO_NO_DISPONIBLE" },
         );
       const eliminados = await almacenamiento.eliminarPrefijo(
         `${configuracion.prefijo}${carpetaUsuario}/${subruta}`,

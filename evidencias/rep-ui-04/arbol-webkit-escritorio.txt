@@ -1,0 +1,188 @@
+- table "Listado de reportes" [ref=e1]:
+  - caption [ref=e2]: Listado de reportes
+  - rowgroup [ref=e3]:
+    - row "Reporte Espacio Creado por Última actividad Acciones" [ref=e4]:
+      - columnheader "Reporte" [ref=e5]
+      - columnheader "Espacio" [ref=e6]
+      - columnheader "Creado por" [ref=e7]
+      - columnheader "Última actividad" [ref=e8]: Última actividad ↓
+      - columnheader "Acciones" [ref=e9]
+  - rowgroup [ref=e10]:
+    - row "Empleados por centro de costo Comercial Carlos Zambrano 22 dic 2026 · 11:40 Modificación Ejecutar Acciones de Empleados por centro de costo" [ref=e11] [cursor=pointer]:
+      - cell "Empleados por centro de costo" [ref=e12]:
+        - link "Empleados por centro de costo" [ref=e15]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000020
+      - cell "Comercial" [ref=e16]
+      - cell "Carlos Zambrano" [ref=e17]
+      - cell "22 dic 2026 · 11:40 Modificación" [ref=e18]:
+        - generic [ref=e19]:
+          - generic [ref=e20]: 22 dic 2026 · 11:40
+          - generic [ref=e21]: Modificación
+      - cell "Ejecutar Acciones de Empleados por centro de costo" [ref=e22]:
+        - generic [ref=e23]:
+          - button "Ejecutar" [ref=e24]:
+            - img [ref=e25]
+            - text: Ejecutar
+          - button "Acciones de Empleados por centro de costo" [ref=e28]:
+            - img [ref=e29]
+    - row "Transferencias pendientes entre sucursales Comercial Carlos Zambrano 10 dic 2026 · 11:40 Modificación Ejecutar Acciones de Transferencias pendientes entre sucursales" [ref=e31] [cursor=pointer]:
+      - cell "Transferencias pendientes entre sucursales" [ref=e32]:
+        - link "Transferencias pendientes entre sucursales" [ref=e35]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000008
+      - cell "Comercial" [ref=e36]
+      - cell "Carlos Zambrano" [ref=e37]
+      - cell "10 dic 2026 · 11:40 Modificación" [ref=e38]:
+        - generic [ref=e39]:
+          - generic [ref=e40]: 10 dic 2026 · 11:40
+          - generic [ref=e41]: Modificación
+      - cell "Ejecutar Acciones de Transferencias pendientes entre sucursales" [ref=e42]:
+        - generic [ref=e43]:
+          - button "Ejecutar" [ref=e44]:
+            - img [ref=e45]
+            - text: Ejecutar
+          - button "Acciones de Transferencias pendientes entre sucursales" [ref=e48]:
+            - img [ref=e49]
+    - row "Análisis de margen bruto por línea de negocio y canal de venta mayorista Logística y distribución nacional María Fernanda Jaramillo 6 dic 2026 · 16:20 Modificación Ejecutar Acciones de Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e51] [cursor=pointer]:
+      - cell "Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e52]:
+        - link "Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e55]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000000
+      - cell "Logística y distribución nacional" [ref=e56]
+      - cell "María Fernanda Jaramillo" [ref=e57]
+      - cell "6 dic 2026 · 16:20 Modificación" [ref=e58]:
+        - generic [ref=e59]:
+          - generic [ref=e60]: 6 dic 2026 · 16:20
+          - generic [ref=e61]: Modificación
+      - cell "Ejecutar Acciones de Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e62]:
+        - generic [ref=e63]:
+          - button "Ejecutar" [ref=e64]:
+            - img [ref=e65]
+            - text: Ejecutar
+          - button "Acciones de Análisis de margen bruto por línea de negocio y canal de venta mayorista" [ref=e68]:
+            - img [ref=e69]
+    - row "Ventas por tienda y categoría Compartido contigo Corp. Favorita — Operaciones Andrés Gaibor 5 dic 2026 · 09:00 Inicio de ejecución Ejecutar Acciones de Ventas por tienda y categoría" [ref=e71] [cursor=pointer]:
+      - cell "Ventas por tienda y categoría Compartido contigo" [ref=e72]:
+        - generic [ref=e73]:
+          - link "Ventas por tienda y categoría" [ref=e75]:
+            - /url: /reportes/22222222-2222-4222-8222-000000000001
+          - generic [ref=e76]:
+            - img [ref=e77]
+            - text: Compartido contigo
+      - cell "Corp. Favorita — Operaciones" [ref=e79]
+      - cell "Andrés Gaibor" [ref=e80]
+      - cell "5 dic 2026 · 09:00 Inicio de ejecución" [ref=e81]:
+        - generic [ref=e82]:
+          - generic [ref=e83]: 5 dic 2026 · 09:00
+          - generic [ref=e84]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Ventas por tienda y categoría" [ref=e85]:
+        - generic [ref=e86]:
+          - button "Ejecutar" [ref=e87]:
+            - img [ref=e88]
+            - text: Ejecutar
+          - button "Acciones de Ventas por tienda y categoría" [ref=e91]:
+            - img [ref=e92]
+    - row "Cierre diario de caja Compartido con la organización Personal No disponible 3 dic 2026 · 14:39 Inicio de ejecución Ejecutar Acciones de Cierre diario de caja" [ref=e94] [cursor=pointer]:
+      - cell "Cierre diario de caja Compartido con la organización" [ref=e95]:
+        - generic [ref=e96]:
+          - link "Cierre diario de caja" [ref=e98]:
+            - /url: /reportes/22222222-2222-4222-8222-000000000005
+          - generic [ref=e99]:
+            - img [ref=e100]
+            - text: Compartido con la organización
+      - cell "Personal" [ref=e102]
+      - cell "No disponible" [ref=e103]
+      - cell "3 dic 2026 · 14:39 Inicio de ejecución" [ref=e104]:
+        - generic [ref=e105]:
+          - generic [ref=e106]: 3 dic 2026 · 14:39
+          - generic [ref=e107]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Cierre diario de caja" [ref=e108]:
+        - generic [ref=e109]:
+          - button "Ejecutar" [ref=e110]:
+            - img [ref=e111]
+            - text: Ejecutar
+          - button "Acciones de Cierre diario de caja" [ref=e114]:
+            - img [ref=e115]
+    - row "Compras por proveedor y periodo Finanzas Lucía Andrade Paredes 3 dic 2026 · 14:35 Inicio de ejecución Ejecutar Acciones de Compras por proveedor y periodo" [ref=e117] [cursor=pointer]:
+      - cell "Compras por proveedor y periodo" [ref=e118]:
+        - link "Compras por proveedor y periodo" [ref=e121]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000009
+      - cell "Finanzas" [ref=e122]
+      - cell "Lucía Andrade Paredes" [ref=e123]
+      - cell "3 dic 2026 · 14:35 Inicio de ejecución" [ref=e124]:
+        - generic [ref=e125]:
+          - generic [ref=e126]: 3 dic 2026 · 14:35
+          - generic [ref=e127]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Compras por proveedor y periodo" [ref=e128]:
+        - generic [ref=e129]:
+          - button "Ejecutar" [ref=e130]:
+            - img [ref=e131]
+            - text: Ejecutar
+          - button "Acciones de Compras por proveedor y periodo" [ref=e134]:
+            - img [ref=e135]
+    - row "Ventas netas vs presupuesto Corp. Favorita — Operaciones Andrés Gaibor 3 dic 2026 · 14:31 Inicio de ejecución Ejecutar Acciones de Ventas netas vs presupuesto" [ref=e137] [cursor=pointer]:
+      - cell "Ventas netas vs presupuesto" [ref=e138]:
+        - link "Ventas netas vs presupuesto" [ref=e141]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000013
+      - cell "Corp. Favorita — Operaciones" [ref=e142]
+      - cell "Andrés Gaibor" [ref=e143]
+      - cell "3 dic 2026 · 14:31 Inicio de ejecución" [ref=e144]:
+        - generic [ref=e145]:
+          - generic [ref=e146]: 3 dic 2026 · 14:31
+          - generic [ref=e147]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Ventas netas vs presupuesto" [ref=e148]:
+        - generic [ref=e149]:
+          - button "Ejecutar" [ref=e150]:
+            - img [ref=e151]
+            - text: Ejecutar
+          - button "Acciones de Ventas netas vs presupuesto" [ref=e154]:
+            - img [ref=e155]
+    - row "Reposición sugerida por punto de venta Personal No disponible 3 dic 2026 · 14:27 Inicio de ejecución Ejecutar Acciones de Reposición sugerida por punto de venta" [ref=e157] [cursor=pointer]:
+      - cell "Reposición sugerida por punto de venta" [ref=e158]:
+        - link "Reposición sugerida por punto de venta" [ref=e161]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000017
+      - cell "Personal" [ref=e162]
+      - cell "No disponible" [ref=e163]
+      - cell "3 dic 2026 · 14:27 Inicio de ejecución" [ref=e164]:
+        - generic [ref=e165]:
+          - generic [ref=e166]: 3 dic 2026 · 14:27
+          - generic [ref=e167]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Reposición sugerida por punto de venta" [ref=e168]:
+        - generic [ref=e169]:
+          - button "Ejecutar" [ref=e170]:
+            - img [ref=e171]
+            - text: Ejecutar
+          - button "Acciones de Reposición sugerida por punto de venta" [ref=e174]:
+            - img [ref=e175]
+    - row "Consolidado de ventas semanal Finanzas Lucía Andrade Paredes 3 dic 2026 · 14:23 Inicio de ejecución Ejecutar Acciones de Consolidado de ventas semanal" [ref=e177] [cursor=pointer]:
+      - cell "Consolidado de ventas semanal" [ref=e178]:
+        - link "Consolidado de ventas semanal" [ref=e181]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000021
+      - cell "Finanzas" [ref=e182]
+      - cell "Lucía Andrade Paredes" [ref=e183]
+      - cell "3 dic 2026 · 14:23 Inicio de ejecución" [ref=e184]:
+        - generic [ref=e185]:
+          - generic [ref=e186]: 3 dic 2026 · 14:23
+          - generic [ref=e187]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Consolidado de ventas semanal" [ref=e188]:
+        - generic [ref=e189]:
+          - button "Ejecutar" [ref=e190]:
+            - img [ref=e191]
+            - text: Ejecutar
+          - button "Acciones de Consolidado de ventas semanal" [ref=e194]:
+            - img [ref=e195]
+    - row "Devoluciones por motivo Logística y distribución nacional María Fernanda Jaramillo 2 dic 2026 · 14:38 Inicio de ejecución Ejecutar Acciones de Devoluciones por motivo" [ref=e197] [cursor=pointer]:
+      - cell "Devoluciones por motivo" [ref=e198]:
+        - link "Devoluciones por motivo" [ref=e201]:
+          - /url: /reportes/22222222-2222-4222-8222-000000000006
+      - cell "Logística y distribución nacional" [ref=e202]
+      - cell "María Fernanda Jaramillo" [ref=e203]
+      - cell "2 dic 2026 · 14:38 Inicio de ejecución" [ref=e204]:
+        - generic [ref=e205]:
+          - generic [ref=e206]: 2 dic 2026 · 14:38
+          - generic [ref=e207]: Inicio de ejecución
+      - cell "Ejecutar Acciones de Devoluciones por motivo" [ref=e208]:
+        - generic [ref=e209]:
+          - button "Ejecutar" [ref=e210]:
+            - img [ref=e211]
+            - text: Ejecutar
+          - button "Acciones de Devoluciones por motivo" [ref=e214]:
+            - img [ref=e215]

@@ -1,3 +1,4 @@
+import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
 import type { PreflightDataflowReporte } from "@qlik/contratos";
 import { useState } from "react";
@@ -45,11 +46,17 @@ export function EstadoPreflight({
   error,
   preflight,
   mostrarDetallesTecnicos = false,
+  compacto = false,
+  urlQlik,
+  onActualizar,
 }: {
   validando: boolean;
   error?: unknown;
   preflight?: PreflightDataflowReporte;
   mostrarDetallesTecnicos?: boolean;
+  compacto?: boolean;
+  urlQlik?: string;
+  onActualizar?: () => void;
 }) {
   if (validando) {
     return (
@@ -59,11 +66,10 @@ export function EstadoPreflight({
     );
   }
 
-  if (error) {
+  if (error && !preflight) {
     return (
       <div className="rounded-lg border border-danger-200 bg-danger-50 px-4 py-4 text-sm text-danger-800">
-        No se pudo validar el reporte.{" "}
-        {error instanceof Error ? error.message : "Intenta nuevamente."}
+        No se pudo validar el reporte. Inténtalo nuevamente.
       </div>
     );
   }
@@ -78,20 +84,42 @@ export function EstadoPreflight({
 
   if (!preflight.compatible) {
     return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-4">
+      <div className="min-w-0 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
         <p className="text-sm font-semibold text-amber-900">
-          Este reporte requiere revisión
+          Este reporte requiere cambios
         </p>
         <p className="mt-1 text-sm text-amber-800">
-          Hay pasos del Dataflow que todavía no pueden ejecutarse desde la
-          plataforma.
+          Contiene operaciones que Qlik Report todavía no admite. Contacta con
+          el responsable del reporte si el problema continúa.
         </p>
-        {preflight.operacionesNoSoportadas.length > 0 && (
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-amber-800">
-            {preflight.operacionesNoSoportadas.map((operacion) => (
-              <li key={operacion}>{operacion}</li>
-            ))}
-          </ul>
+        {mostrarDetallesTecnicos &&
+          preflight.operacionesNoSoportadas.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-800">
+              {preflight.operacionesNoSoportadas.map((operacion) => (
+                <li key={operacion} className="break-words">
+                  {operacion}
+                </li>
+              ))}
+            </ul>
+          )}
+        {(urlQlik || onActualizar) && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {urlQlik && (
+              <a
+                href={urlQlik}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center rounded-[var(--radius-control)] border border-line-200 bg-surface px-3 text-sm font-medium text-ink-700 hover:bg-hover"
+              >
+                Ver en Qlik Cloud
+              </a>
+            )}
+            {onActualizar && (
+              <Button variant="outline" size="sm" onClick={onActualizar}>
+                Actualizar estimación
+              </Button>
+            )}
+          </div>
         )}
       </div>
     );
@@ -100,52 +128,74 @@ export function EstadoPreflight({
   const validado = preflight.validacionBigQuery.exitosa;
 
   return (
-    <div className="space-y-4">
-      {!mostrarDetallesTecnicos && validado && (
+    <div className={compacto ? "space-y-3" : "space-y-4"}>
+      {validado && (
         <div className="flex items-center gap-2 text-sm font-medium text-brand-800">
-          <span className="grid h-5 w-5 place-items-center rounded-full bg-brand-50 text-brand-700">
-            ✓
-          </span>
+          <span className="text-brand-700">✓</span>
           Listo para ejecutar
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <MetricaCosto
-          etiqueta="Datos estimados"
-          valor={
-            validado
-              ? formatearBytes(preflight.bytesProcesados)
-              : "No disponible"
-          }
-          detalle={
-            validado
-              ? "Volumen aproximado a procesar"
-              : "No fue posible calcular el volumen"
-          }
-        />
-        <MetricaCosto
-          etiqueta="Costo estimado"
-          valor={
-            validado
-              ? formatearCostoUsd(preflight.costoEstimadoUsd)
-              : "No disponible"
-          }
-          detalle={
-            validado
-              ? "Costo aproximado por ejecución"
-              : "Sin estimación disponible"
-          }
-          destacado={validado && preflight.costoEstimadoUsd >= 1}
-        />
-      </div>
+      {compacto ? (
+        <dl className="min-w-0 divide-y divide-line-200 rounded-md border border-line-200">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+            <dt className="text-sm text-ink-600">Datos estimados a procesar</dt>
+            <dd className="text-sm font-semibold text-ink-900">
+              {validado ? formatearBytes(preflight.bytesProcesados) : "No disponible"}
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+            <dt className="text-sm text-ink-600">Costo estimado</dt>
+            <dd className="text-sm font-semibold text-ink-900">
+              {validado ? formatearCosto(preflight.costoEstimadoUsd) : "No disponible"}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <MetricaCosto
+            etiqueta="Datos estimados"
+            valor={
+              validado
+                ? formatearBytes(preflight.bytesProcesados)
+                : "No disponible"
+            }
+            detalle={
+              validado
+                ? "Volumen aproximado a procesar"
+                : "No fue posible calcular el volumen"
+            }
+          />
+          <MetricaCosto
+            etiqueta="Costo estimado"
+            valor={
+              validado
+                ? formatearCosto(preflight.costoEstimadoUsd)
+                : "No disponible"
+            }
+            detalle={
+              validado
+                ? "Costo aproximado por ejecución"
+                : "Sin estimación disponible"
+            }
+            destacado={validado && preflight.costoEstimadoUsd >= 1}
+          />
+        </div>
+      )}
+
+      {Boolean(error) && preflight && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          No se pudo actualizar la estimación. Se muestra la última estimación
+          disponible.
+        </div>
+      )}
 
       {!validado && (
         <div className="rounded-lg border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800">
-          <p className="font-semibold">No se pudo validar en BigQuery</p>
-          <p className="mt-1 break-words">
-            {preflight.validacionBigQuery.mensajeError ??
-              "BigQuery no devolvió detalles del error"}
+          <p className="font-semibold">No se pudo validar la consulta</p>
+          <p className="mt-1">
+            No fue posible verificar el procesamiento en este momento.
+            Inténtalo nuevamente.
           </p>
         </div>
       )}
@@ -155,7 +205,7 @@ export function EstadoPreflight({
           Esta ejecución podría procesar aproximadamente{" "}
           <strong>{formatearBytes(preflight.bytesProcesados)}</strong> y tener
           un costo de{" "}
-          <strong>{formatearCostoUsd(preflight.costoEstimadoUsd)}</strong>.
+          <strong>{formatearCosto(preflight.costoEstimadoUsd)}</strong>.
         </div>
       )}
 
@@ -327,10 +377,20 @@ function MetricaCosto({
 }
 
 function formatearBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(2)} KiB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(2)} MiB`;
-  return `${(bytes / 1024 ** 3).toFixed(2)} GiB`;
+  const numero = (valor: number) =>
+    new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 }).format(valor);
+  if (bytes < 1024) return `${numero(bytes)} B`;
+  if (bytes < 1024 ** 2) return `${numero(bytes / 1024)} KiB`;
+  if (bytes < 1024 ** 3) return `${numero(bytes / 1024 ** 2)} MiB`;
+  return `${numero(bytes / 1024 ** 3)} GiB`;
+}
+
+function formatearCosto(costo: number): string {
+  if (costo > 0 && costo < 0.01) return "Menos de $0,01 USD";
+  return `$${costo.toLocaleString("es-EC", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} USD`;
 }
 
 function formatearCostoUsd(costo: number): string {

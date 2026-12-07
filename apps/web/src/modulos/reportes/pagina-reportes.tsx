@@ -15,7 +15,8 @@ import { obtenerSesion } from "@/modulos/autenticacion/api";
 import { obtenerReportes } from "@/modulos/reportes/api";
 import type { ResumenReporte } from "@qlik/contratos";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { BarraFiltrosReportes } from "./componentes/barra-filtros-reportes";
 import { ListaReportes } from "./componentes/lista-reportes";
 import { ModalCompartirReporte } from "./componentes/modal-compartir-reporte";
@@ -26,6 +27,7 @@ import { filtrarReportes } from "./filtrar-reportes";
 import { useEjecutarReporte } from "./hooks/use-ejecutar-reporte";
 
 export function PaginaReportes() {
+  const navegar = useNavigate();
   const { mostrarError, mostrarExito } = useNotificaciones();
   const queryClient = useQueryClient();
   const { tenant: tenantActivo } = useTenantActivo();
@@ -51,6 +53,12 @@ export function PaginaReportes() {
   });
   const [modalAbierto, setModalAbierto] = useState(false);
   const [porPagina, setPorPagina] = useState(10);
+  const [paginaInicial] = useState(() => {
+    const valor = Number(
+      new URLSearchParams(window.location.search).get("pagina"),
+    );
+    return Number.isInteger(valor) && valor > 0 ? valor : 1;
+  });
   const filtrados = useMemo(
     () => filtrarReportes(consulta.data ?? [], busquedaActiva, espacioId),
     [consulta.data, busquedaActiva, espacioId],
@@ -80,7 +88,21 @@ export function PaginaReportes() {
   };
   const puedeGestionarAcceso = (reporte: ResumenReporte) =>
     reporte.esPropietario === true || (esAdmin && !modoUsuarioFinal);
-  const paginacion = usePaginacion(filtrados, porPagina);
+  const paginacion = usePaginacion(filtrados, porPagina, paginaInicial);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (paginacion.paginaActual > 1) {
+      url.searchParams.set("pagina", String(paginacion.paginaActual));
+    } else {
+      url.searchParams.delete("pagina");
+    }
+    window.history.replaceState(
+      {},
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [paginacion.paginaActual]);
   const ejecucion = useEjecutarReporte({
     reporteId: reporteAConfirmar?.id ?? null,
     tenantId: tenantActivo?.id,
@@ -137,6 +159,7 @@ export function PaginaReportes() {
           puedeCompartir={puedeGestionarAcceso}
           hayFiltros={Boolean(busquedaActiva || espacioId)}
           soloBusqueda={Boolean(busquedaActiva) && !espacioId}
+          onAbrirDetalle={(url) => navegar({ to: url })}
           onLimpiarFiltros={() => {
             limpiar();
             establecerEspacioId("");

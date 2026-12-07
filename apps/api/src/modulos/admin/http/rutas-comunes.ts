@@ -1,6 +1,9 @@
 import type { Context } from "hono";
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
-import { responderError } from "../../../nucleo/http/respuestas.js";
+import {
+  MENSAJE_ERROR_INTERNO,
+  responderError,
+} from "../../../nucleo/http/respuestas.js";
 import {
   type ContextoSesion,
   ServicioAdmin,
@@ -28,6 +31,7 @@ export function obtenerParametroRequerido(c: Context, nombre: string): string {
 export function responderErrorAdmin(c: Context, error: unknown) {
   if (error instanceof ErrorAplicacion) {
     return responderError(c, error.message, error.estadoHttp as never, {
+      mensajeSeguro: true,
       codigo: error.codigo,
       detalles: error.detalles,
     });
@@ -68,9 +72,13 @@ export function responderErrorAdmin(c: Context, error: unknown) {
     );
   }
   if (error instanceof Error && error.message.trim()) {
-    return responderError(c, error.message, 500, { codigo: "ERROR_INTERNO" });
+    return responderError(c, MENSAJE_ERROR_INTERNO, 500, {
+      codigo: "ERROR_INTERNO",
+      mensajeSeguro: false,
+    });
   }
   return responderError(c, "Error interno sin detalle", 500, {
+    mensajeSeguro: true,
     codigo: "ERROR_INTERNO",
   });
 }

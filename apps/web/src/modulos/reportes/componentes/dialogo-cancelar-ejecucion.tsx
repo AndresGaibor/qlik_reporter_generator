@@ -15,11 +15,11 @@ export function DialogoCancelarEjecucion({
     <ConfirmDialog
       open={abierto}
       titulo="¿Cancelar esta ejecución?"
-      mensaje="Se solicitará detener el procesamiento y cancelar el trabajo de BigQuery. Algunos servicios, como Talend, podrían continuar brevemente y dejar archivos incompletos. La ejecución solo se considerará detenida cuando el backend lo confirme."
+      mensaje="El reporte podría generar archivos incompletos mientras se detiene el procesamiento. La ejecución se mostrará como cancelada cuando se confirme su detención. Algunos servicios podrían continuar unos minutos después de detenerse el procesamiento."
       confirmText={
         cancelando ? "Solicitando cancelación…" : "Cancelar ejecución"
       }
-      cancelText="Continuar procesamiento"
+      cancelText="Continuar ejecución"
       variant="danger"
       confirmDisabled={cancelando}
       cancelDisabled={cancelando}

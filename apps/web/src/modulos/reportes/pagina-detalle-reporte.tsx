@@ -1,10 +1,12 @@
 import { useContextoVista } from "@/app/contexto-vista";
+import { ErrorClienteApi } from "@/compartido/api/cliente";
 import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
 import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
+import { Skeleton } from "@/compartido/componentes/ui/skeleton";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
@@ -47,19 +49,23 @@ const PESTANAS_VALIDAS: ReadonlySet<string> = new Set([
   "historial",
 ]);
 
-function leerHashPestana(): Pestana {
+function leerHashPestana(permitirTecnico: boolean): Pestana {
   const hash = window.location.hash.replace("#", "");
+  if (hash === "tecnico" && !permitirTecnico) return "resumen";
   return PESTANAS_VALIDAS.has(hash) ? (hash as Pestana) : "resumen";
 }
 
 export function PaginaDetalleReporte({ id }: { id: string }) {
   const { tenant: tenantActivo } = useTenantActivo();
   const { esAdmin, modoUsuarioFinal } = useContextoVista();
+  const puedeVerInformacionTecnica = esAdmin && !modoUsuarioFinal;
   const puedeAdministrarDescargas = esAdmin && !modoUsuarioFinal;
   const { mostrarError, mostrarExito } = useNotificaciones();
   const client = useQueryClient();
   const navegar = useNavigate();
-  const [pestana, setPestana] = useState<Pestana>(leerHashPestana);
+  const [pestana, setPestana] = useState<Pestana>(() =>
+    leerHashPestana(puedeVerInformacionTecnica),
+  );
   const [mostrarPreview, setMostrarPreview] = useState(false);
   const [mostrarAcceso, setMostrarAcceso] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
@@ -70,11 +76,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
 
   useEffect(() => {
     function onHashChange() {
-      setPestana(leerHashPestana());
+      setPestana(leerHashPestana(puedeVerInformacionTecnica));
     }
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, []);
+  }, [puedeVerInformacionTecnica]);
+
+  useEffect(() => {
+    if (!puedeVerInformacionTecnica && pestana === "tecnico") {
+      setPestana("resumen");
+      window.location.hash = "resumen";
+    }
+  }, [puedeVerInformacionTecnica, pestana]);
 
   const sesion = useQuery({
     queryKey: ["sesion"],
@@ -148,28 +161,102 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       cancelarEjecucionReporte(id, ejecucionId),
     onSuccess: () => {
       setMostrarConfirmacionCancelacion(false);
+      mostrarExito("Cancelación solicitada");
       void client.invalidateQueries({
         queryKey: ["ejecuciones-reporte", tenantActivo?.id, id],
       });
     },
-    onError: (error: Error) => mostrarError(error.message),
+    onError: () => mostrarError("No se pudo solicitar la cancelación"),
   });
 
   const ejecucion = useEjecutarReporte({
     reporteId: id,
     tenantId: tenantActivo?.id,
-    onIniciada: () => mostrarExito("Reporte enviado a procesamiento"),
-    onError: mostrarError,
+    onIniciada: () => mostrarExito("Ejecución iniciada"),
+    onError: () => mostrarError("No se pudo iniciar la ejecución"),
   });
 
-  if (reporte.isLoading)
-    return <p className="p-8 text-ink-500">Cargando reporte…</p>;
-  if (reporte.isError || !reporte.data) {
+  if (reporte.isLoading) {
     return (
-      <EstadoError
-        mensaje={reporte.error?.message ?? "No se pudo cargar el reporte"}
-        onReintentar={() => void reporte.refetch()}
-      />
+      <PageLayout>
+        <Link
+          to="/reportes"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+        >
+          <Icon name="chev" size="sm" className="rotate-180" />
+          Reportes
+        </Link>
+        <div role="status" aria-live="polite" className="sr-only">
+          Cargando reporte
+        </div>
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-2/3 max-w-xl" />
+          <Skeleton className="h-4 w-1/2 max-w-md" />
+          <Skeleton className="h-9 w-72 max-w-full" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </PageLayout>
+    );
+  }
+  if (!reporte.data) {
+    const error = reporte.error;
+    const estado =
+      error instanceof ErrorClienteApi ? error.estado : undefined;
+    const sinConexion =
+      estado === 0 ||
+      (estado === undefined &&
+        typeof navigator !== "undefined" &&
+        !navigator.onLine);
+    const titulo =
+      estado === 404
+        ? "Reporte no encontrado"
+        : estado === 403
+          ? "No tienes acceso a este reporte"
+          : estado === 401
+            ? "Tu sesión ha caducado"
+            : sinConexion
+              ? "No se pudo conectar con el servicio"
+              : "No se pudo cargar el reporte";
+    const descripcion =
+      estado === 404
+        ? "El reporte no existe o ya no está disponible."
+        : estado === 403
+          ? "Tu usuario no tiene permiso para consultar este reporte."
+          : estado === 401
+            ? "Vuelve a iniciar sesión para continuar."
+            : sinConexion
+              ? "Revisa tu conexión e inténtalo nuevamente."
+              : "El servicio no está disponible en este momento. Inténtalo nuevamente.";
+    const recuperable = !estado || estado >= 500 || estado === 0;
+    return (
+      <PageLayout>
+        <Link
+          to="/reportes"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+        >
+          <Icon name="chev" size="sm" className="rotate-180" />
+          Reportes
+        </Link>
+        <EstadoError
+          titulo={titulo}
+          descripcion={descripcion}
+          mensaje={error?.message}
+          referencia={
+            error instanceof ErrorClienteApi ? error.referencia : undefined
+          }
+          onReintentar={
+            recuperable ? () => void reporte.refetch() : undefined
+          }
+          accion={
+            !recuperable ? (
+              <Button asChild variant="outline">
+                <Link to="/reportes">Volver a reportes</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      </PageLayout>
     );
   }
 
@@ -195,6 +282,8 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   const urlQlik = tenantActivo?.host
     ? construirUrlVerFlujoQlik(tenantActivo.host, id, dataflow.espacioId ?? "")
     : null;
+  const puedeEditarEnQlik =
+    dataflow.esPropietario === true || (esAdmin && !modoUsuarioFinal);
   const sincronizar = async () => {
     if (sincronizando) return;
     setSincronizando(true);
@@ -218,13 +307,11 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         .filter((_, indice) => resultados[indice]?.isError)
         .map((consulta) => consulta.nombre);
       if (fallidas.length === 0) {
-        mostrarExito("Información del reporte actualizada");
+        mostrarExito("Reporte actualizado");
       } else if (fallidas.length < consultas.length) {
-        mostrarError(
-          `Parte de la información no pudo actualizarse: ${fallidas.join(", ")}.`,
-        );
+        mostrarError("Parte de la información no pudo actualizarse");
       } else {
-        mostrarError("No se pudo actualizar la información del reporte.");
+        mostrarError("No se pudo actualizar el reporte");
       }
     } finally {
       setSincronizando(false);
@@ -237,6 +324,23 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     espacioNombre: dataflow.espacioNombre ?? "Personal",
     modificadoEn: dataflow.modificadoEn ?? undefined,
   };
+  const pestanas: Array<{ key: Pestana; label: string; corto: string }> = [
+    { key: "resumen", label: "Resumen", corto: "Resumen" },
+    {
+      key: "historial",
+      label: "Historial de ejecuciones",
+      corto: "Historial",
+    },
+    ...(puedeVerInformacionTecnica
+      ? [
+          {
+            key: "tecnico" as const,
+            label: "Información técnica",
+            corto: "Técnica",
+          },
+        ]
+      : []),
+  ];
 
   return (
     <PageLayout>
@@ -249,66 +353,79 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       </Link>
 
       <PageHeader
+        compacto
+        accionesEnSegundaLinea
         title={dataflow.nombre}
         description={[
           `Espacio: ${dataflow.espacioNombre ?? "Personal"}`,
           dataflow.modificadoEn
-            ? `Actualizado: ${formatearFechaCorta(dataflow.modificadoEn)}`
+            ? `Última modificación: ${formatearFechaActividad(dataflow.modificadoEn)}`
             : null,
-          procesando ? "Reporte en procesamiento" : null,
         ]
           .filter(Boolean)
           .join(" · ")}
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {puedeGestionarAcceso && (
-              <Tooltip contenido="Define quién puede ver y ejecutar este reporte.">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setMostrarAcceso(true)}
-                >
-                  <Icon name="users" size="sm" /> Gestionar acceso
-                </Button>
-              </Tooltip>
+              <Button
+                variant="outline"
+                className="h-9"
+                onClick={() => setMostrarAcceso(true)}
+              >
+                <Icon name="users" size="sm" /> Gestionar acceso
+              </Button>
             )}
-            <Tooltip contenido="Actualiza metadatos, resumen y estimación desde Qlik.">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={sincronizando}
-                aria-label="Sincronizar con Qlik"
-                title="Sincronizar con Qlik"
-                onClick={() => void sincronizar()}
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${sincronizando ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-              </Button>
-            </Tooltip>
-            <Tooltip contenido="Abre el historial de resultados de este reporte.">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void navegar(enlaceDescargasReporte(id))}
-              >
-                <Icon name="download" size="sm" /> Ver descargas
-              </Button>
-            </Tooltip>
-            {urlQlik && (
-              <Tooltip contenido="Abre el Dataflow original en Qlik Cloud.">
-                <Button asChild variant="outline" size="sm">
-                  <a href={urlQlik} target="_blank" rel="noopener noreferrer">
-                    <Icon name="ext" size="sm" /> Ver en Qlik Cloud
+            <div className="flex flex-wrap items-center gap-2">
+              {urlQlik && (
+                <Button asChild variant="outline" className="h-9">
+                  <a
+                    href={urlQlik}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Abrir el Dataflow para editarlo en Qlik Cloud"
+                  >
+                    <Icon name="ext" size="sm" />{" "}
+                    {puedeEditarEnQlik ? "Editar en Qlik Cloud" : "Ver en Qlik Cloud"}
                   </a>
                 </Button>
+              )}
+              <Tooltip contenido="Actualiza el reporte con los cambios realizados en Qlik Cloud.">
+                <Button
+                  variant="outline"
+                  className="h-9"
+                  disabled={sincronizando}
+                  aria-label="Actualizar el reporte con los cambios realizados en Qlik Cloud"
+                  onClick={() => void sincronizar()}
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 ${sincronizando ? "animate-spin motion-reduce:animate-none" : ""}`}
+                    aria-hidden="true"
+                  />
+                  {sincronizando ? "Actualizando…" : "Actualizar reporte"}
+                </Button>
               </Tooltip>
-            )}
-            <Tooltip contenido="Revisa el alcance, los riesgos y el costo antes de ejecutar.">
+            </div>
+            <Button
+              variant="outline"
+              className="h-9"
+              onClick={() => void navegar(enlaceDescargasReporte(id))}
+            >
+              <Icon name="download" size="sm" /> Ver descargas
+            </Button>
+            <Tooltip
+              contenido={
+                preflight.data?.compatible === false
+                  ? "El reporte requiere cambios antes de poder ejecutarse."
+                  : "Revisa el alcance, los riesgos y el costo antes de ejecutar."
+              }
+            >
               <Button
-                size="sm"
-                disabled={ejecucion.ejecutando || procesando}
+                className="h-9"
+                disabled={
+                  ejecucion.ejecutando ||
+                  procesando ||
+                  preflight.data?.compatible === false
+                }
                 onClick={() => setMostrarConfirmacion(true)}
               >
                 <Icon name="play" size="sm" />
@@ -331,8 +448,8 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           onCerrar={() => setMostrarAcceso(false)}
           onGuardado={(aviso) => {
             setMostrarAcceso(false);
-            if (aviso) mostrarError(aviso);
-            else mostrarExito("Permisos actualizados correctamente");
+            if (aviso) mostrarError("No se pudieron guardar los cambios");
+            else mostrarExito("Acceso actualizado");
           }}
         />
       )}
@@ -340,15 +457,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       <div
         role="tablist"
         aria-label="Secciones del reporte"
-        className="flex w-fit gap-1 border-b border-line-200 text-sm"
+        className="flex w-full max-w-full gap-1 overflow-x-auto border-b border-line-200 text-sm"
       >
-        {(
-          [
-            ["resumen", "Resumen"],
-            ["historial", "Auditoría de ejecuciones"],
-            ["tecnico", "Evidencia técnica"],
-          ] as const
-        ).map(([key, label], indice) => (
+        {pestanas.map((pestanaFicha, indice) => (
+          (() => {
+            const { key, label, corto } = pestanaFicha;
+            return (
           <button
             key={key}
             ref={(element) => {
@@ -356,6 +470,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
             }}
             id={`tab-${key}`}
             role="tab"
+            aria-label={label}
             aria-selected={pestana === key}
             aria-controls={`panel-${key}`}
             tabIndex={pestana === key ? 0 : -1}
@@ -366,15 +481,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               )
                 return;
               evento.preventDefault();
+              const total = pestanas.length;
               const siguiente =
                 evento.key === "Home"
                   ? 0
                   : evento.key === "End"
-                    ? 2
-                    : (indice + (evento.key === "ArrowRight" ? 1 : -1) + 3) % 3;
-              const siguienteKey = (
-                ["resumen", "historial", "tecnico"] as const
-              )[siguiente];
+                    ? total - 1
+                    : (indice +
+                        (evento.key === "ArrowRight" ? 1 : -1) +
+                        total) %
+                      total;
+              const siguienteKey = pestanas[siguiente]?.key;
+              if (!siguienteKey) return;
               setPestana(siguienteKey);
               window.location.hash = siguienteKey;
               referenciasTabs.current[siguiente]?.focus();
@@ -383,14 +501,17 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               setPestana(key);
               window.location.hash = key;
             }}
-            className={`border-b-2 px-3 py-2 font-semibold transition-colors ${
+            className={`shrink-0 border-b-2 px-3 py-2 font-semibold transition-colors ${
               pestana === key
                 ? "border-brand-600 text-ink-900"
                 : "border-transparent text-ink-500 hover:text-ink-800"
             }`}
           >
-            {label}
+            <span className="sm:hidden">{corto}</span>
+            <span className="hidden sm:inline">{label}</span>
           </button>
+            );
+          })()
         ))}
       </div>
 
@@ -422,19 +543,25 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           className="space-y-6"
         >
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.85fr)_minmax(320px,1fr)]">
-            <ResumenAuditableReporte
-              resumen={resumen.data}
-              cargando={resumen.isLoading}
-              error={resumen.error}
-              onActualizar={() => void resumen.refetch()}
-            />
-            <EstimacionEjecucionReporte
-              preflight={preflight.data}
-              validando={preflight.isLoading}
-              error={preflight.error}
-              actualizando={preflight.isFetching && !preflight.isLoading}
-              onActualizar={() => void preflight.refetch()}
-            />
+            <div className="min-w-0">
+              <ResumenAuditableReporte
+                resumen={resumen.data}
+                cargando={resumen.isLoading}
+                error={resumen.error}
+                onActualizar={() => void resumen.refetch()}
+                mostrarDetallesTecnicos={puedeVerInformacionTecnica}
+              />
+            </div>
+            <div className="min-w-0">
+              <EstimacionEjecucionReporte
+                preflight={preflight.data}
+                validando={preflight.isLoading}
+                error={preflight.error}
+                actualizando={preflight.isFetching && !preflight.isLoading}
+                onActualizar={() => void preflight.refetch()}
+                urlQlik={urlQlik ?? undefined}
+              />
+            </div>
           </div>
 
           {!mostrarPreview ? (
@@ -442,14 +569,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-semibold text-ink-900">
-                    Vista previa del formato
+                    Vista previa
                   </h2>
                   <p className="mt-1 text-[13px] text-ink-500">
-                    Consulta una muestra orientativa de la estructura del
-                    archivo.
+                    Consulta la estructura del archivo antes de ejecutar el
+                    reporte.
                   </p>
                 </div>
-                <Button size="sm" onClick={() => setMostrarPreview(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMostrarPreview(true)}
+                >
                   <Icon name="rows" size="sm" /> Generar vista previa
                 </Button>
               </div>
@@ -468,7 +599,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         </div>
       )}
 
-      {pestana === "tecnico" && (
+      {puedeVerInformacionTecnica && pestana === "tecnico" && (
         <div
           id="panel-tecnico"
           role="tabpanel"
@@ -483,7 +614,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           <PestanaMetadataFlujo flujo={flujo} />
           <section className="rounded-lg border border-line-200 bg-surface p-5">
             <h2 className="mb-4 text-sm font-semibold text-ink-900">
-              Evidencia técnica
+              Información técnica
             </h2>
             <EstadoPreflight
               preflight={preflight.data}
@@ -503,12 +634,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         >
           {ejecuciones.isError ? (
             <EstadoError
-              mensaje="No se pudo cargar la auditoría de ejecuciones. Intenta nuevamente."
+              titulo="No se pudo cargar el historial"
+              descripcion="Inténtalo nuevamente."
+              mensaje={ejecuciones.error?.message}
               onReintentar={() => void ejecuciones.refetch()}
             />
           ) : (
             <HistorialAuditoriaReporte
               ejecuciones={ejecucionesActuales}
+              cargando={ejecuciones.isLoading}
+              error={ejecuciones.error}
+              onReintentar={() => void ejecuciones.refetch()}
+              mostrarDetallesTecnicos={puedeVerInformacionTecnica}
               hashConfiguracionActual={preflight.data?.hashDataflowSha256}
               id={id}
               hostQlik={tenantActivo?.host}
@@ -538,11 +675,18 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   );
 }
 
-function formatearFechaCorta(valor: string): string {
+function formatearFechaActividad(valor: string): string {
   const fecha = new Date(valor);
   if (Number.isNaN(fecha.getTime())) return valor;
-  return new Intl.DateTimeFormat("es-EC", {
-    dateStyle: "medium",
-    timeStyle: "short",
+  const dia = new Intl.DateTimeFormat("es-EC", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   }).format(fecha);
+  const hora = new Intl.DateTimeFormat("es-EC", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(fecha);
+  return `${dia} · ${hora}`;
 }

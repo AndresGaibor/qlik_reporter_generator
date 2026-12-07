@@ -39,9 +39,9 @@ test("destaca datos, costo estimado y advertencia para una consulta costosa", ()
   });
 
   expect(container.textContent).toContain("Datos estimados");
-  expect(container.textContent).toContain("399.79 GiB");
+  expect(container.textContent).toContain("399,79 GiB");
   expect(container.textContent).toContain("Costo estimado");
-  expect(container.textContent).toContain("$2.44 USD");
+  expect(container.textContent).toContain("$2,44 USD");
   expect(container.textContent).toContain("Esta ejecución podría procesar");
 });
 
@@ -186,11 +186,11 @@ test("muestra el SQL aunque BigQuery no pueda estimar costo por permisos", () =>
   });
 
   expect(container.textContent).toContain("SQL generado");
-  expect(container.textContent).toContain("VENTAS_COMERCIAL_DIARIAS_D");
+  expect(container.textContent).not.toContain("VENTAS_COMERCIAL_DIARIAS_D");
   expect(container.textContent).toContain("Costo estimado");
   expect(container.textContent).toContain("No disponible");
-  expect(container.textContent).toContain("No se pudo validar en BigQuery");
-  expect(container.textContent).toContain("Access Denied");
+  expect(container.textContent).toContain("No se pudo validar la consulta");
+  expect(container.textContent).not.toContain("Access Denied");
 });
 
 test("oculta SQL y huellas técnicas en el resumen por defecto", () => {

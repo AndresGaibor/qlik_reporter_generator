@@ -75,7 +75,7 @@ export function registrarRutasEjecuciones(
           c,
           error.message,
           error.estadoHttp as Parameters<typeof responderError>[2],
-          { codigo: error.codigo },
+          { mensajeSeguro: true, codigo: error.codigo },
         );
       throw error;
     }
@@ -130,9 +130,7 @@ export function registrarRutasEjecuciones(
           c,
           error.message,
           error.estadoHttp as Parameters<typeof responderError>[2],
-          {
-            codigo: error.codigo,
-          },
+          { mensajeSeguro: true, codigo: error.codigo },
         );
       throw error;
     }
@@ -173,9 +171,7 @@ export function registrarRutasEjecuciones(
           c,
           error.message,
           error.estadoHttp as Parameters<typeof responderError>[2],
-          {
-            codigo: error.codigo,
-          },
+          { mensajeSeguro: true, codigo: error.codigo },
         );
       throw error;
     }
@@ -183,7 +179,9 @@ export function registrarRutasEjecuciones(
   rutas.get("/usuarios-compartibles", async (c) => {
     const sesion = await dependencias.resolverSesion(c);
     if (!dependencias.resolverUsuariosOrganizacion)
-      return responderError(c, "No se pudo consultar los usuarios", 501);
+      return responderError(c, "No se pudo consultar los usuarios", 501, {
+        mensajeSeguro: true,
+      });
     const usuarios = await dependencias.resolverUsuariosOrganizacion(
       sesion.organizacionId,
     );
@@ -294,7 +292,12 @@ export function registrarRutasEjecuciones(
       });
     const almacenamiento = await dependencias.resolverAlmacenamiento(c);
     if (!almacenamiento.abrirLectura)
-      return responderError(c, "El almacenamiento no permite generar ZIP", 501);
+      return responderError(
+        c,
+        "El almacenamiento no permite generar ZIP",
+        501,
+        { mensajeSeguro: true },
+      );
     const { prefijo } = parsearUriGcsPermitida(ejecucion.uriBaseGcs);
     if (!prefijo.endsWith(`${ejecucion.id}/`))
       return responderError(c, "La ruta de resultados no es válida", 422);
@@ -520,6 +523,7 @@ export function registrarRutasEjecuciones(
           error.message,
           error.estadoHttp as Parameters<typeof responderError>[2],
           {
+            mensajeSeguro: true,
             codigo: error.codigo,
             detalles: error.detalles,
           },

@@ -7,6 +7,8 @@ interface PageHeaderProps {
   actions?: ReactNode;
   /** Sin separador inferior ni margen propio; el título baja a 24 px. */
   compacto?: boolean;
+  /** Mantiene la barra de acciones en una segunda línea. */
+  accionesEnSegundaLinea?: boolean;
 }
 
 export function PageHeader({
@@ -14,11 +16,13 @@ export function PageHeader({
   description,
   actions,
   compacto = false,
+  accionesEnSegundaLinea = false,
 }: PageHeaderProps) {
   return (
     <header
       className={cn(
-        "flex flex-col items-start justify-between gap-4 sm:flex-row sm:gap-6",
+        "flex flex-col items-start justify-between gap-4 sm:gap-6",
+        !accionesEnSegundaLinea && "sm:flex-row",
         !compacto && "mb-6 border-b border-line-200 pb-5",
       )}
     >
@@ -40,7 +44,9 @@ export function PageHeader({
       {actions && (
         <div
           data-page-actions
-          className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end"
+          className={`flex w-full shrink-0 flex-wrap items-center gap-2 sm:justify-end ${
+            accionesEnSegundaLinea ? "" : "sm:w-auto"
+          }`}
         >
           {actions}
         </div>
