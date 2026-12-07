@@ -32,6 +32,16 @@ export interface MetadataTablaBigQuery {
   timePartitioning?: MetadataParticionTiempoBigQuery;
   rangePartitioning?: MetadataParticionRangoBigQuery;
   clusteringFields?: readonly string[];
+  /** Provider revision, not a guarantee of uniqueness or semantic equivalence. */
+  etag?: string;
+  lastModifiedTime?: string;
+  tableType?: string;
+  requirePartitionFilter?: boolean;
+  primaryKeyColumns?: readonly string[];
+  foreignKeys?: readonly {
+    referencedTable: string;
+    columns: readonly { referencingColumn: string; referencedColumn: string }[];
+  }[];
 }
 
 export type CatalogoMetadataBigQuery = Readonly<

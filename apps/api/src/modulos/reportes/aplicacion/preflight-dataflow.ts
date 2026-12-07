@@ -8,6 +8,7 @@ import type {
   MetadataTablaBigQuery,
 } from "../../google-cloud/dominio/metadata-bigquery.js";
 import { analizarRiesgosEjecucion } from "./analizar-riesgos-ejecucion.js";
+import { obtenerCatalogoFisico } from "./catalogo-fisico-bigquery.js";
 import {
   analizarDataflowVNext,
   compilarPlanDataflowVNext,
@@ -237,8 +238,18 @@ export async function prepararDataflowActual(
     }
     resumen.fuentes = fuentes.size;
     etapa = "metadata";
+    const obtenerFisica = alcance.estimador?.obtenerMetadataTabla;
+    const catalogoFisico =
+      resolvedPlan && obtenerFisica
+        ? await obtenerCatalogoFisico(
+            [...fuentes],
+            alcanceSql,
+            obtenerFisica.bind(alcance.estimador),
+            contexto,
+          )
+        : undefined;
     const metadata = resolvedPlan
-      ? {}
+      ? { sourceMetadata: catalogoFisico?.catalogo }
       : await obtenerMetadataCamposBigQuery([...fuentes], alcance.estimador);
     registradorConsola.info("dataflow.metadata.ok", {
       ...contexto,

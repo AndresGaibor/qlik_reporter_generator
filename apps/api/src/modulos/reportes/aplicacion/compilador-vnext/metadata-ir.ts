@@ -11,6 +11,7 @@ import type {
 } from "./ir.js";
 import { parseSimpleSelect, stripTicks } from "./metadata-ir-consulta.js";
 import { inferirExpresion } from "./metadata-ir-expresion.js";
+import { enriquecerProcedenciaFisica } from "./metadata-procedencia-fisica.js";
 import { combinarMetadataUnion, diagnosticosUnion } from "./metadata-union.js";
 import type { DiagnosticoVNext } from "./modelo.js";
 
@@ -159,7 +160,8 @@ function enriquecerSqlNativo(
   relation: Extract<RelacionVNext, { op: "native_sql" }>,
   catalogo: CatalogoMetadataBigQuery,
 ): RelacionVNext {
-  if (relation.schemaFromBigQuery) return relation;
+  if (relation.schemaFromBigQuery)
+    return enriquecerProcedenciaFisica(relation, catalogo);
   const parsed = parseSimpleSelect(relation.sql);
   if (!parsed) return relation;
   const table = resolverTablaCatalogo(parsed.table, catalogo);

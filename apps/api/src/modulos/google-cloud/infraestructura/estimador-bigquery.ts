@@ -7,6 +7,7 @@ import type {
   MetadataTablaBigQuery,
   ModoCampoBigQuery,
 } from "../dominio/metadata-bigquery.js";
+import { extraerPropiedadesFisicas } from "./metadata-fisica-bigquery.js";
 
 export interface OpcionesEstimadorBigQuery {
   projectId: string;
@@ -213,6 +214,7 @@ export class EstimadorBigQuery {
 
     return {
       tableId: qualifiedTableId,
+      ...extraerPropiedadesFisicas(metadata),
       fields: this.normalizarCamposMetadata(metadata.schema?.fields ?? []),
       ...(metadata.numBytes !== undefined
         ? { numBytes: Number(metadata.numBytes) }
