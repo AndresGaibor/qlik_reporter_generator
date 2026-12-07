@@ -18,6 +18,7 @@ import {
 } from "@/modulos/descargas/api";
 import { enlaceDescargasReporte } from "@/modulos/descargas/enlaces";
 import { PestanaMetadataFlujo } from "@/modulos/flujos/componentes/detalle/pestana-metadata-flujo";
+import { obtenerCapacidadesEspacios } from "@/modulos/reportes/api";
 import {
   cancelarEjecucionReporte,
   obtenerEjecucionesReporte,
@@ -101,6 +102,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   const reporte = useQuery({
     queryKey: ["reporte", tenantActivo?.id, id],
     queryFn: () => obtenerReporte(id),
+    retry: false,
+  });
+  const capacidades = useQuery({
+    queryKey: ["reportes-capacidades", tenantActivo?.id],
+    queryFn: obtenerCapacidadesEspacios,
+    enabled: Boolean(tenantActivo?.id),
     retry: false,
   });
   const resumen = useQuery({
@@ -302,7 +309,8 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     : null;
   const puedeEditarEnQlik =
     dataflow.esPropietario === true || (esAdmin && !modoUsuarioFinal);
-  const puedeCambiarEspacio = puedeEditarEnQlik;
+  const puedeCambiarEspacio =
+    puedeEditarEnQlik && capacidades.data?.movimiento === true;
   const sincronizar = async () => {
     if (sincronizando) return;
     setSincronizando(true);

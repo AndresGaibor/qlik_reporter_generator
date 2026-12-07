@@ -13,6 +13,10 @@ const filtros = vi.hoisted(() => ({
   busquedaActiva: "",
 }));
 const api = vi.hoisted(() => ({
+  obtenerCapacidadesEspacios: vi.fn(async () => ({
+    creacion: true,
+    movimiento: true,
+  })),
   obtenerReportes: vi.fn(async () => [
     {
       id: "11111111-1111-4111-8111-111111111111",

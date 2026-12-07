@@ -10,6 +10,14 @@ export const esquemaEspacioReporte = z.object({
 
 export type EspacioReporte = z.infer<typeof esquemaEspacioReporte>;
 
+export const esquemaCapacidadesEspaciosReporte = z.object({
+  creacion: z.boolean(),
+  movimiento: z.boolean(),
+});
+export type CapacidadesEspaciosReporte = z.infer<
+  typeof esquemaCapacidadesEspaciosReporte
+>;
+
 export const esquemaCambiarEspacioReporte = z.object({
   /** null = mover al espacio personal. */
   espacioId: z.string().min(1).nullable(),

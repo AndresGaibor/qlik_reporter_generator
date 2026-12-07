@@ -96,7 +96,7 @@ export function DialogoModal({
         aria-describedby={descripcionId}
         aria-busy={cerrando}
         tabIndex={-1}
-        className={`relative m-0 max-h-[calc(100dvh-2rem)] w-full max-w-[520px] overflow-y-auto rounded-xl border border-line-200 bg-surface p-6 shadow-xl outline-none ${className}`}
+        className={`relative m-0 w-full max-w-[520px] overflow-visible rounded-xl border border-line-200 bg-surface p-6 shadow-xl outline-none ${className}`}
       >
         {children}
       </dialog>

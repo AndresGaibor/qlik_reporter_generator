@@ -8,7 +8,9 @@ import { Info, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import {
   cambiarEspacioReporte,
+  limpiarMovimientoEspacioPendiente,
   obtenerEspaciosReporte,
+  obtenerMovimientoEspacioPendiente,
   obtenerReporte,
 } from "../../api";
 
@@ -140,6 +142,37 @@ export function ModalCambiarEspacio({
   }, [abierto, tenantId, reporte.id]);
 
   useEffect(() => {
+    if (!abierto) return;
+    let cancelado = false;
+    void obtenerMovimientoEspacioPendiente(reporte.id)
+      .then(({ pendiente: servidor }) => {
+        if (cancelado) return;
+        if (!servidor) {
+          const local = leerPendiente(tenantId, reporte.id);
+          if (local) {
+            limpiarPendiente(tenantId, reporte.id);
+            setPendiente(null);
+          }
+          return;
+        }
+        const destino: DestinoPendiente = {
+          espacioId: servidor.espacioDestinoId,
+          espacioNombre: servidor.espacioDestinoNombre,
+          tipo: servidor.espacioDestinoId ? "shared" : "personal",
+        };
+        guardarPendiente(tenantId, reporte.id, destino);
+        setPendiente(destino);
+        setEspacioId("");
+      })
+      .catch(() => {
+        // El almacenamiento local sigue siendo solo una ayuda de interfaz.
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [abierto, reporte.id, tenantId]);
+
+  useEffect(() => {
     if (!abierto || pendiente || espacioId || destinos.length !== 1) return;
     setEspacioId(destinos[0].id);
   }, [abierto, pendiente, destinos, espacioId]);
@@ -154,13 +187,20 @@ export function ModalCambiarEspacio({
       ),
     onSuccess: (datos) => {
       limpiarPendiente(tenantId, reporte.id);
+      void limpiarMovimientoEspacioPendiente(reporte.id).catch(() => undefined);
       onActualizado({
         espacioId: datos.espacioId,
         espacioNombre: datos.espacioNombre,
       });
       onCerrar();
     },
-    onError: (causa: Error & { estado?: number; codigo?: string }) => {
+    onError: (
+      causa: Error & {
+        estado?: number;
+        codigo?: string;
+        retryAfterSeconds?: number;
+      },
+    ) => {
       if (
         causa.codigo === "CAMBIO_ESPACIO_NO_CONFIRMADO" ||
         causa.estado === 0 ||
@@ -183,12 +223,35 @@ export function ModalCambiarEspacio({
         setError(undefined);
         return;
       }
-      if (causa.estado === 403 || causa.codigo === "FORBIDDEN") {
-        setError("No tienes permiso para mover este reporte");
+      if (causa.codigo === "CAPACIDAD_NO_HABILITADA") {
+        setError("El cambio de espacio no está habilitado para este entorno");
+        return;
+      }
+      if (causa.codigo === "MOVIMIENTO_EN_CURSO") {
+        setError("Ya hay un cambio de espacio pendiente para este reporte");
         return;
       }
       if (causa.codigo === "SIN_PERMISO_DESTINO") {
         setError("No tienes permiso para mover el reporte a este espacio");
+        return;
+      }
+      if (causa.codigo === "SESION_EXPIRADA" || causa.estado === 401) {
+        setError("Tu sesión ha caducado");
+        return;
+      }
+      if (causa.codigo === "LIMITE_QLIK" || causa.estado === 429) {
+        const espera = causa.retryAfterSeconds;
+        setError(
+          espera
+            ? `Qlik limitó la solicitud. Espera ${espera} segundos antes de reintentar.`
+            : "Qlik limitó la solicitud. Espera un momento antes de reintentar.",
+        );
+        return;
+      }
+      if (causa.codigo === "UBICACION_DESCONOCIDA") {
+        setError(
+          "No se pudo confirmar la ubicación actual del reporte. Actualiza e inténtalo de nuevo.",
+        );
         return;
       }
       if (causa.codigo === "ESPACIO_NO_DISPONIBLE" || causa.estado === 404) {
@@ -203,6 +266,10 @@ export function ModalCambiarEspacio({
       }
       if (causa.codigo === "MISMO_ESPACIO") {
         setError("El reporte ya está en ese espacio");
+        return;
+      }
+      if (causa.estado === 403 || causa.codigo === "FORBIDDEN") {
+        setError("No tienes permiso para mover este reporte");
         return;
       }
       if (causa.codigo === "CONFLICTO_MOVIMIENTO") {
@@ -233,6 +300,9 @@ export function ModalCambiarEspacio({
           : actual.espacioId === pendiente.espacioId;
       if (coincide) {
         limpiarPendiente(tenantId, reporte.id);
+        void limpiarMovimientoEspacioPendiente(reporte.id).catch(
+          () => undefined,
+        );
         setPendiente(null);
         onActualizado({
           espacioId: actual.espacioId,
@@ -242,10 +312,19 @@ export function ModalCambiarEspacio({
         onCerrar();
         return;
       }
+      if (tipo !== "desconocido") {
+        limpiarPendiente(tenantId, reporte.id);
+        void limpiarMovimientoEspacioPendiente(reporte.id).catch(
+          () => undefined,
+        );
+        setPendiente(null);
+        setError(
+          "La ubicación actual no coincide con el destino solicitado. No se realizará otro movimiento automáticamente.",
+        );
+        return;
+      }
       setMensajeComprobacion(
-        tipo === "desconocido"
-          ? "No se pudo confirmar el cambio. Comprueba la ubicación del reporte antes de volver a intentarlo"
-          : "La ubicación actual no coincide con el destino solicitado. No se realizará otro movimiento automáticamente.",
+        "No se pudo confirmar el cambio. Comprueba la ubicación del reporte antes de volver a intentarlo",
       );
     } catch {
       setMensajeComprobacion(

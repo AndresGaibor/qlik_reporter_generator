@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   cambiarEspacioReporte: vi.fn(),
   obtenerEspaciosReporte: vi.fn(),
   obtenerReporte: vi.fn(),
+  obtenerMovimientoEspacioPendiente: vi.fn(async () => ({ pendiente: null })),
+  limpiarMovimientoEspacioPendiente: vi.fn(async () => ({ eliminado: true })),
 }));
 vi.mock("../../api", () => api);
 
@@ -59,6 +61,10 @@ beforeEach(() => {
     espacioId: "personal-1",
     espacioNombre: "Personal",
   });
+  api.obtenerMovimientoEspacioPendiente.mockReset();
+  api.obtenerMovimientoEspacioPendiente.mockResolvedValue({ pendiente: null });
+  api.limpiarMovimientoEspacioPendiente.mockReset();
+  api.limpiarMovimientoEspacioPendiente.mockResolvedValue({ eliminado: true });
   api.obtenerReporte.mockReset();
   api.obtenerReporte.mockResolvedValue({
     ...reporte,
@@ -287,6 +293,15 @@ test("conserva la incertidumbre al cerrar y reabrir, y reconcilia con Comprobar 
     expect(container.textContent).toContain("Cambio de espacio sin confirmar"),
   );
 
+  api.obtenerMovimientoEspacioPendiente.mockResolvedValueOnce({
+    pendiente: {
+      estado: "desconocido",
+      appId: "app-1",
+      espacioOrigenId: "shared-1",
+      espacioDestinoId: null,
+      espacioDestinoNombre: "Personal",
+    },
+  } as never);
   act(() => root.unmount());
   root = createRoot(container);
   await act(async () => {
@@ -336,6 +351,7 @@ test("centra el diálogo, bloquea el fondo y aísla Escape del selector", async 
   expect(document.body.style.overflow).toBe("hidden");
   const dialogo = container.querySelector("dialog");
   expect(dialogo?.parentElement?.className).toContain("place-items-center");
+  expect(dialogo?.className).toContain("overflow-visible");
 
   const selector = container.querySelector<HTMLButtonElement>(
     '[aria-haspopup="dialog"]',
@@ -363,4 +379,35 @@ test("centra el diálogo, bloquea el fondo y aísla Escape del selector", async 
     ),
   );
   expect(onCerrar).toHaveBeenCalledTimes(1);
+});
+
+test("prioriza SIN_PERMISO_DESTINO sobre el 403 genérico", async () => {
+  api.obtenerEspaciosReporte.mockResolvedValue([
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]);
+  api.cambiarEspacioReporte.mockRejectedValue(
+    new ErrorClienteApi("Sin permiso", 403, "SIN_PERMISO_DESTINO"),
+  );
+  await montar();
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain("Espacio actual"),
+  );
+  await vi.waitFor(() =>
+    expect(boton("Cambiar espacio")?.hasAttribute("disabled")).toBe(false),
+  );
+  await act(async () => boton("Cambiar espacio")?.click());
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain(
+      "No tienes permiso para mover el reporte a este espacio",
+    ),
+  );
+  expect(container.textContent).not.toContain(
+    "No tienes permiso para mover este reporte",
+  );
 });

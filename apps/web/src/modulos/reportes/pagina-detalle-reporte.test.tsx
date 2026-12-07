@@ -7,6 +7,12 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const navegacion = vi.hoisted(() => ({ navegar: vi.fn() }));
 const api = vi.hoisted(() => ({
+  obtenerCapacidadesEspacios: vi.fn(async () => ({
+    creacion: true,
+    movimiento: true,
+  })),
+  obtenerMovimientoEspacioPendiente: vi.fn(async () => ({ pendiente: null })),
+  limpiarMovimientoEspacioPendiente: vi.fn(async () => ({ eliminado: true })),
   obtenerReporte: vi.fn(async () => ({
     id: "df-1",
     nombre: "Ventas",
@@ -542,4 +548,28 @@ test("permite cambiar el espacio desde el detalle del propietario", async () => 
     expect(container?.textContent).toContain("Cambiar espacio"),
   );
   await vi.waitFor(() => expect(container?.textContent).toContain("Personal"));
+});
+
+test("oculta el cambio de espacio cuando la capacidad está deshabilitada", async () => {
+  api.obtenerCapacidadesEspacios.mockResolvedValueOnce({
+    creacion: false,
+    movimiento: false,
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaDetalleReporte id="df-1" />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() => expect(container?.textContent).toContain("Analítica"));
+  expect(
+    container?.querySelector('[aria-label="Cambiar espacio del reporte"]'),
+  ).toBeNull();
 });

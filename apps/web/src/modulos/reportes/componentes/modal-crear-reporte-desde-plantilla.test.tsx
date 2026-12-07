@@ -61,6 +61,7 @@ interface PropsExtra {
   nombresExistentes?: string[];
   onRefrescarListado?: (tenantId: string) => void;
   puedeConfigurarPlantillas?: boolean;
+  creacionEspacioHabilitada?: boolean;
 }
 
 async function montar(extra: PropsExtra = {}) {
@@ -71,6 +72,7 @@ async function montar(extra: PropsExtra = {}) {
           abierto={extra.abierto ?? true}
           tenant={extra.tenant ?? tenant}
           puedeConfigurarPlantillas={extra.puedeConfigurarPlantillas}
+          creacionEspacioHabilitada={extra.creacionEspacioHabilitada}
           onCerrar={extra.onCerrar ?? vi.fn()}
           onCreado={extra.onCreado ?? vi.fn()}
           onRefrescarListado={extra.onRefrescarListado}
@@ -598,6 +600,31 @@ test("muestra el host una sola vez cuando el nombre del tenant es su URL", async
   const texto = container.textContent ?? "";
   expect(texto.match(/tenant\.qlikcloud\.com/g)).toHaveLength(1);
   expect(texto).not.toContain("https://");
+});
+
+test("oculta el selector y conserva el espacio heredado cuando la capacidad está deshabilitada", async () => {
+  api.crearReporteDesdePlantilla.mockResolvedValue({
+    id: "copia-1",
+    nombre: "Copia de Base Ventas",
+  });
+  vi.spyOn(window, "open").mockReturnValue(null);
+
+  await montar({ creacionEspacioHabilitada: false });
+  await esperarFormulario();
+
+  expect(container.querySelector("dialog")?.className).toContain(
+    "overflow-visible",
+  );
+  expect(container.textContent).not.toContain("Espacio de destino");
+  expect(container.textContent).toContain("espacio heredado de la plantilla");
+  await act(async () => boton("Crear y editar en Qlik")?.click());
+  await vi.waitFor(() =>
+    expect(api.crearReporteDesdePlantilla).toHaveBeenCalledWith(
+      expect.any(String),
+      plantillaBase.id,
+      undefined,
+    ),
+  );
 });
 
 test("usa Personal por defecto y permite crear en un espacio compartido", async () => {

@@ -486,6 +486,10 @@ export async function crearAplicacion(
       resolverBigQuery: resolverBigQueryReporte,
       resolverPreviewBigQuery: resolverPreviewBigQueryReporte,
       resolverSesion,
+      capacidadesEspacios: {
+        creacion: configuracion?.ESPACIOS_CREACION_HABILITADA ?? false,
+        movimiento: configuracion?.ESPACIOS_MOVIMIENTO_HABILITADO ?? false,
+      },
       resolverUsuariosOrganizacion: async (organizacionId) =>
         (await repositorioAdministracion.listarUsuarios(organizacionId)).map(
           (usuario) => ({
@@ -525,12 +529,15 @@ export async function crearAplicacion(
         ).maximoFilasPorArchivo;
       },
       dependenciasClonado: {
+        creacionEspacioHabilitada:
+          configuracion?.ESPACIOS_CREACION_HABILITADA ?? false,
         resolverSesion,
         obtenerTenant: (tenantId) =>
           consultaTenantAutomatizaciones.obtenerTenant(tenantId),
         resolverQlik,
       },
       repositorioReportes,
+      idempotencia,
       ...(configuracionMotor.modo === "activo"
         ? {
             motorEjecuciones: repositorioMotor,

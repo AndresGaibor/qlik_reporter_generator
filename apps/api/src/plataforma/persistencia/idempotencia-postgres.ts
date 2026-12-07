@@ -74,6 +74,40 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     );
   }
 
+  async actualizar(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+    respuesta: unknown,
+  ): Promise<void> {
+    await db
+      .update(solicitudesIdempotentes)
+      .set({ respuesta, actualizadoEn: new Date() })
+      .where(
+        and(
+          eq(solicitudesIdempotentes.organizacionId, organizacionId),
+          eq(solicitudesIdempotentes.alcance, alcance),
+          eq(solicitudesIdempotentes.clave, clave),
+        ),
+      );
+  }
+
+  async eliminar(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+  ): Promise<void> {
+    await db
+      .delete(solicitudesIdempotentes)
+      .where(
+        and(
+          eq(solicitudesIdempotentes.organizacionId, organizacionId),
+          eq(solicitudesIdempotentes.alcance, alcance),
+          eq(solicitudesIdempotentes.clave, clave),
+        ),
+      );
+  }
+
   private async finalizar(
     organizacionId: string,
     alcance: string,

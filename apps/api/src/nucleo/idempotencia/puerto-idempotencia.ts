@@ -32,4 +32,15 @@ export interface PuertoIdempotencia {
     estadoHttp: number,
     respuesta: unknown,
   ): Promise<void>;
+  actualizar?(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+    respuesta: unknown,
+  ): Promise<void>;
+  eliminar?(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+  ): Promise<void>;
 }

@@ -34,6 +34,8 @@ export const esquemaResultadoClonarDataflowBase = z.object({
   nombre: z.string(),
   espacioId: z.string().nullable().optional(),
   espacioNombre: z.string().optional(),
+  espacioSolicitadoId: z.string().nullable().optional(),
+  espacioSolicitadoNombre: z.string().optional(),
   ubicacionVerificada: z.boolean().optional(),
   registroPendiente: z.boolean().optional(),
 });

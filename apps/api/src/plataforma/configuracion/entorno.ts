@@ -27,6 +27,8 @@ const esquemaEntorno = z.object({
   CIFRADO_CLAVE_PRINCIPAL: z.string().optional(),
   SUPERADMINMAIL: z.string().optional(),
   GOOGLE_SIGNED_URL_MINUTOS: z.coerce.number().int().min(1).max(60).default(15),
+  ESPACIOS_CREACION_HABILITADA: z.coerce.boolean().default(false),
+  ESPACIOS_MOVIMIENTO_HABILITADO: z.coerce.boolean().default(false),
 });
 
 export type ConfiguracionAplicacion = z.infer<typeof esquemaEntorno>;

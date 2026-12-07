@@ -6,6 +6,7 @@ import {
   responderError,
   responderExito,
 } from "../../../nucleo/http/respuestas.js";
+import type { PuertoIdempotencia } from "../../../nucleo/idempotencia/puerto-idempotencia.js";
 import { MAXIMO_FILAS_DESCARGA_PREDETERMINADO } from "../../descargas/aplicacion/particionar-csv-descarga.js";
 import {
   iniciarPreparacionPartesNormalizadas,
@@ -60,6 +61,118 @@ function esperarMs(ms: number): Promise<void> {
   return promise;
 }
 
+const ALCANCE_MOVIMIENTO_ESPACIO = "movimiento-espacio";
+
+type DetalleOperacionEspacio = {
+  estado: "enviando" | "desconocido" | "confirmado" | "rechazado";
+  appId: string;
+  tenantId?: string;
+  usuarioIdQlik?: string;
+  espacioOrigenId: string | null;
+  espacioDestinoId: string | null;
+  espacioDestinoNombre: string;
+  referencia?: string;
+};
+
+function respuestaOperacion(registro: {
+  estado: string;
+  respuesta?: unknown;
+}): DetalleOperacionEspacio | null {
+  const respuesta = registro.respuesta;
+  if (!respuesta || typeof respuesta !== "object") return null;
+  const detalle = respuesta as Partial<DetalleOperacionEspacio>;
+  if (
+    !detalle.estado ||
+    !["enviando", "desconocido", "confirmado", "rechazado"].includes(
+      detalle.estado,
+    )
+  ) {
+    return null;
+  }
+  return detalle as DetalleOperacionEspacio;
+}
+
+async function registrarOperacionEspacio(
+  idempotencia: DependenciasRutasReportesDataflow["idempotencia"],
+  entrada: {
+    organizacionId: string;
+    appId: string;
+    detalle: DetalleOperacionEspacio;
+  },
+  iniciar: boolean,
+): Promise<"iniciada" | "existente" | null> {
+  if (!idempotencia) return null;
+  const clave = entrada.appId;
+  if (iniciar) {
+    const previa = await idempotencia.obtener(
+      entrada.organizacionId,
+      ALCANCE_MOVIMIENTO_ESPACIO,
+      clave,
+    );
+    if (previa) {
+      const detalle = respuestaOperacion(previa);
+      const pendiente =
+        previa.estado === "procesando" || detalle?.estado === "desconocido";
+      if (pendiente) return "existente";
+      if (idempotencia.eliminar) {
+        await idempotencia.eliminar(
+          entrada.organizacionId,
+          ALCANCE_MOVIMIENTO_ESPACIO,
+          clave,
+        );
+      }
+    }
+    const resultado = await idempotencia.iniciar(
+      {
+        organizacionId: entrada.organizacionId,
+        alcance: ALCANCE_MOVIMIENTO_ESPACIO,
+        clave,
+        hashSolicitud: createHash("sha256")
+          .update(JSON.stringify(entrada.detalle))
+          .digest("hex"),
+      },
+      new Date(Date.now() + 24 * 60 * 60 * 1000),
+    );
+    if (resultado === "existente") return "existente";
+  }
+  if (idempotencia.actualizar) {
+    await idempotencia.actualizar(
+      entrada.organizacionId,
+      ALCANCE_MOVIMIENTO_ESPACIO,
+      clave,
+      entrada.detalle,
+    );
+  }
+  return "iniciada";
+}
+
+async function finalizarOperacionEspacio(
+  idempotencia: DependenciasRutasReportesDataflow["idempotencia"],
+  organizacionId: string,
+  appId: string,
+  detalle: DetalleOperacionEspacio,
+  estadoHttp: number,
+): Promise<void> {
+  if (!idempotencia) return;
+  if (detalle.estado === "confirmado") {
+    await idempotencia.completar(
+      organizacionId,
+      ALCANCE_MOVIMIENTO_ESPACIO,
+      appId,
+      estadoHttp,
+      detalle,
+    );
+    return;
+  }
+  await idempotencia.fallar(
+    organizacionId,
+    ALCANCE_MOVIMIENTO_ESPACIO,
+    appId,
+    estadoHttp,
+    detalle,
+  );
+}
+
 async function verificarUbicacionDataflow(
   qlik: PuertoQlik,
   appId: string,
@@ -95,6 +208,44 @@ async function verificarUbicacionDataflow(
   return false;
 }
 
+async function resolverUbicacionActual(
+  qlik: PuertoQlik,
+  appId: string,
+  tenantId: string,
+): Promise<{
+  tipo: "personal" | "compartido" | "desconocido";
+  espacioId: string | null;
+}> {
+  if (!qlik.listarItems) return { tipo: "desconocido", espacioId: null };
+  try {
+    const generales = await qlik.listarItems({
+      resourceId: appId,
+      resourceType: "app",
+      limit: 1,
+      noActions: true,
+    });
+    const general = generales.find((item) => item.resourceId === appId);
+    if (general?.tenantId && general.tenantId !== tenantId) {
+      return { tipo: "desconocido", espacioId: null };
+    }
+    if (general?.spaceId) {
+      return { tipo: "compartido", espacioId: general.spaceId };
+    }
+    const personales = await qlik.listarItems({
+      resourceId: appId,
+      resourceType: "app",
+      spaceId: "personal",
+      limit: 1,
+      noActions: true,
+    });
+    const personal = personales.find((item) => item.resourceId === appId);
+    if (personal) return { tipo: "personal", espacioId: null };
+  } catch {
+    // La ubicación queda desconocida.
+  }
+  return { tipo: "desconocido", espacioId: null };
+}
+
 function responderErrorMovimientoDefinitivo(c: Context, error: unknown) {
   if (!(error instanceof ErrorApiQlik)) return undefined;
   if (error.estadoHttp === 401) {
@@ -117,12 +268,6 @@ function responderErrorMovimientoDefinitivo(c: Context, error: unknown) {
   if (error.estadoHttp === 400 || error.estadoHttp === 422) {
     return responderError(c, "El espacio de destino no es válido", 400, {
       codigo: "ESPACIO_INVALIDO",
-      mensajeSeguro: true,
-    });
-  }
-  if (error.estadoHttp === 404) {
-    return responderError(c, "Este espacio ya no está disponible", 404, {
-      codigo: "ESPACIO_NO_DISPONIBLE",
       mensajeSeguro: true,
     });
   }
@@ -164,10 +309,15 @@ export interface DependenciasRutasReportesDataflow {
   resolverConsultaFlujos(c: Context): Promise<PuertoConsultaFlujos>;
   resolverBigQuery(c: Context): Promise<ResolucionBigQueryReporte>;
   resolverSesion(c: Context): Promise<SesionReportes>;
+  capacidadesEspacios?: {
+    creacion: boolean;
+    movimiento: boolean;
+  };
   resolverUsuariosOrganizacion?: (
     organizacionId: string,
   ) => Promise<Array<{ id: string; nombre?: string; correo: string | null }>>;
   repositorioReportes: PuertoRepositorioReportes;
+  idempotencia?: PuertoIdempotencia;
   motorEjecuciones?: PuertoMotorEjecuciones;
   motorEjecucionActivo?: boolean;
   motorModo?: "activo" | "drenando" | "desactivado";
@@ -407,10 +557,117 @@ export function crearRutasReportesDataflow(
     ]);
   });
 
+  rutas.get("/capacidades", async (c) => {
+    await dependencias.resolverSesion(c);
+    return responderExito(
+      c,
+      dependencias.capacidadesEspacios ?? { creacion: true, movimiento: true },
+    );
+  });
+
+  rutas.get("/:flujoId/espacio/pendiente", async (c) => {
+    const [flujo, sesion] = await Promise.all([
+      obtenerFlujo(c),
+      dependencias.resolverSesion(c),
+    ]);
+    if (!flujo) return noEncontradoDataflow(c);
+    const esAdministrador =
+      sesion.esSuperadmin === true || sesion.roles?.includes("admin") === true;
+    if (flujo.propietarioId !== sesion.usuarioIdQlik && !esAdministrador) {
+      return responderError(
+        c,
+        "No tienes permiso para consultar este reporte",
+        403,
+        {
+          codigo: "FORBIDDEN",
+          mensajeSeguro: true,
+        },
+      );
+    }
+    if (!dependencias.idempotencia)
+      return responderExito(c, { pendiente: null });
+    const registro = await dependencias.idempotencia.obtener(
+      sesion.organizacionId,
+      ALCANCE_MOVIMIENTO_ESPACIO,
+      flujo.appId ?? flujo.id,
+    );
+    if (!registro) return responderExito(c, { pendiente: null });
+    const detalle = respuestaOperacion(registro);
+    if (registro.estado !== "procesando" && detalle?.estado !== "desconocido") {
+      return responderExito(c, { pendiente: null });
+    }
+    return responderExito(c, {
+      pendiente: {
+        estado: detalle?.estado ?? "enviando",
+        appId: detalle?.appId ?? flujo.appId ?? flujo.id,
+        espacioOrigenId: detalle?.espacioOrigenId ?? flujo.espacioId ?? null,
+        espacioDestinoId: detalle?.espacioDestinoId ?? null,
+        espacioDestinoNombre:
+          detalle?.espacioDestinoNombre ?? "Espacio no disponible",
+      },
+    });
+  });
+
+  rutas.delete("/:flujoId/espacio/pendiente", async (c) => {
+    const [flujo, sesion] = await Promise.all([
+      obtenerFlujo(c),
+      dependencias.resolverSesion(c),
+    ]);
+    if (!flujo) return noEncontradoDataflow(c);
+    const esAdministrador =
+      sesion.esSuperadmin === true || sesion.roles?.includes("admin") === true;
+    if (flujo.propietarioId !== sesion.usuarioIdQlik && !esAdministrador) {
+      return responderError(
+        c,
+        "No tienes permiso para mover este reporte",
+        403,
+        {
+          codigo: "FORBIDDEN",
+          mensajeSeguro: true,
+        },
+      );
+    }
+    if (dependencias.idempotencia?.obtener) {
+      const registro = await dependencias.idempotencia.obtener(
+        sesion.organizacionId,
+        ALCANCE_MOVIMIENTO_ESPACIO,
+        flujo.appId ?? flujo.id,
+      );
+      const detalle = registro ? respuestaOperacion(registro) : null;
+      if (
+        registro?.estado === "procesando" &&
+        detalle?.estado !== "desconocido"
+      ) {
+        return responderError(
+          c,
+          "Ya hay un cambio de espacio en curso para este reporte",
+          409,
+          { codigo: "MOVIMIENTO_EN_CURSO", mensajeSeguro: true },
+        );
+      }
+    }
+    if (dependencias.idempotencia?.eliminar) {
+      await dependencias.idempotencia.eliminar(
+        sesion.organizacionId,
+        ALCANCE_MOVIMIENTO_ESPACIO,
+        flujo.appId ?? flujo.id,
+      );
+    }
+    return responderExito(c, { eliminado: true });
+  });
+
   rutas.put("/:flujoId/espacio", async (c) => {
     const flujo = await obtenerFlujo(c);
     if (!flujo) return noEncontradoDataflow(c);
     const sesion = await dependencias.resolverSesion(c);
+    if (dependencias.capacidadesEspacios?.movimiento === false) {
+      return responderError(
+        c,
+        "El cambio de espacio no está habilitado para este entorno",
+        403,
+        { codigo: "CAPACIDAD_NO_HABILITADA", mensajeSeguro: true },
+      );
+    }
     let cuerpo: { espacioId?: string | null };
     try {
       cuerpo = (await c.req.json()) as { espacioId?: string | null };
@@ -439,6 +696,28 @@ export function crearRutasReportesDataflow(
           codigo: "FORBIDDEN",
           mensajeSeguro: true,
         },
+      );
+    }
+    if (
+      cuerpo.espacioId === null &&
+      flujo.propietarioId !== sesion.usuarioIdQlik
+    ) {
+      return responderError(
+        c,
+        "No se pudo confirmar el espacio personal del usuario",
+        409,
+        { codigo: "ESPACIO_PERSONAL_NO_CONFIRMADO", mensajeSeguro: true },
+      );
+    }
+    if (
+      cuerpo.espacioId === null &&
+      flujo.propietarioId !== sesion.usuarioIdQlik
+    ) {
+      return responderError(
+        c,
+        "No se pudo confirmar el espacio personal del usuario",
+        409,
+        { codigo: "ESPACIO_PERSONAL_NO_CONFIRMADO", mensajeSeguro: true },
       );
     }
     const qlik = await dependencias.resolverQlik(c);
@@ -479,7 +758,42 @@ export function crearRutasReportesDataflow(
         { codigo: "SIN_PERMISO_DESTINO", mensajeSeguro: true },
       );
     }
-    if ((flujo.espacioId ?? null) === (destino?.id ?? null)) {
+    const tipoOrigen =
+      flujo.espacioTipo ??
+      (flujo.espacioId
+        ? ("compartido" as const)
+        : flujo.espacioNombre === "Personal"
+          ? ("personal" as const)
+          : ("desconocido" as const));
+    let ubicacionOrigen: {
+      tipo: "personal" | "compartido" | "desconocido";
+      espacioId: string | null;
+    } = {
+      tipo: tipoOrigen,
+      espacioId: flujo.espacioId ?? null,
+    };
+    if (tipoOrigen === "desconocido") {
+      ubicacionOrigen = await resolverUbicacionActual(
+        qlik,
+        flujo.appId ?? flujo.id,
+        sesion.tenantId,
+      );
+    }
+    if (ubicacionOrigen.tipo === "desconocido") {
+      return responderError(
+        c,
+        "No se pudo confirmar la ubicación actual del reporte",
+        409,
+        { codigo: "UBICACION_DESCONOCIDA", mensajeSeguro: true },
+      );
+    }
+    const mismoEspacio =
+      ubicacionOrigen.tipo === "personal"
+        ? destino === null
+        : destino !== null &&
+          destino !== undefined &&
+          ubicacionOrigen.espacioId === destino.id;
+    if (mismoEspacio) {
       return responderError(c, "El reporte ya está en ese espacio", 409, {
         codigo: "MISMO_ESPACIO",
         mensajeSeguro: true,
@@ -516,11 +830,46 @@ export function crearRutasReportesDataflow(
       );
     }
     const appId = flujo.appId ?? flujo.id;
+    const detalleOperacion: DetalleOperacionEspacio = {
+      estado: "enviando",
+      appId,
+      tenantId: sesion.tenantId,
+      usuarioIdQlik: sesion.usuarioIdQlik,
+      espacioOrigenId: flujo.espacioId ?? null,
+      espacioDestinoId: destino?.id ?? null,
+      espacioDestinoNombre: destino?.name ?? "Personal",
+    };
+    const inicioOperacion = await registrarOperacionEspacio(
+      dependencias.idempotencia,
+      {
+        organizacionId: sesion.organizacionId,
+        appId,
+        detalle: detalleOperacion,
+      },
+      true,
+    );
+    if (inicioOperacion === "existente") {
+      return responderError(
+        c,
+        "Ya hay un cambio de espacio pendiente para este reporte",
+        409,
+        { codigo: "MOVIMIENTO_EN_CURSO", mensajeSeguro: true },
+      );
+    }
     try {
       await qlik.moverDataflow(appId, destino?.id);
     } catch (error) {
       const definitivo = responderErrorMovimientoDefinitivo(c, error);
-      if (definitivo) return definitivo;
+      if (definitivo) {
+        await finalizarOperacionEspacio(
+          dependencias.idempotencia,
+          sesion.organizacionId,
+          appId,
+          { ...detalleOperacion, estado: "rechazado" },
+          error instanceof ErrorApiQlik ? error.estadoHttp : 502,
+        );
+        return definitivo;
+      }
     }
     const ubicacionConfirmada = await verificarUbicacionDataflow(
       qlik,
@@ -529,11 +878,25 @@ export function crearRutasReportesDataflow(
       sesion.tenantId,
     );
     if (!ubicacionConfirmada) {
+      await finalizarOperacionEspacio(
+        dependencias.idempotencia,
+        sesion.organizacionId,
+        appId,
+        { ...detalleOperacion, estado: "desconocido" },
+        502,
+      );
       return responderError(c, "Cambio de espacio sin confirmar", 502, {
         codigo: "CAMBIO_ESPACIO_NO_CONFIRMADO",
         mensajeSeguro: true,
       });
     }
+    await finalizarOperacionEspacio(
+      dependencias.idempotencia,
+      sesion.organizacionId,
+      appId,
+      { ...detalleOperacion, estado: "confirmado" },
+      200,
+    );
     return responderExito(c, {
       espacioId: destino?.id ?? null,
       espacioNombre: destino?.name ?? "Personal",
@@ -1043,6 +1406,32 @@ export function crearRutasReportesDataflow(
     const flujo = await obtenerFlujo(c);
     if (!flujo) return noEncontradoDataflow(c);
     const sesion = await dependencias.resolverSesion(c);
+    if (dependencias.idempotencia) {
+      try {
+        const operacion = await dependencias.idempotencia.obtener(
+          sesion.organizacionId,
+          ALCANCE_MOVIMIENTO_ESPACIO,
+          flujo.appId ?? flujo.id,
+        );
+        const detalle = operacion ? respuestaOperacion(operacion) : null;
+        if (
+          operacion?.estado === "procesando" ||
+          detalle?.estado === "desconocido"
+        ) {
+          return responderError(
+            c,
+            "Hay un cambio de espacio pendiente para este reporte",
+            409,
+            {
+              codigo: "MOVIMIENTO_ESPACIO_PENDIENTE",
+              mensajeSeguro: true,
+            },
+          );
+        }
+      } catch {
+        // Sin acceso al registro durable no se bloquea la ejecución existente.
+      }
+    }
     let cuerpo: { confirmacionRiesgo?: { hashDataflowSha256: string } } = {};
     try {
       cuerpo = (await c.req.json()) as typeof cuerpo;

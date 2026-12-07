@@ -1,5 +1,6 @@
 import { clienteApi } from "@/compartido/api/cliente";
 import type {
+  CapacidadesEspaciosReporte,
   CompartirReporte,
   DetalleEjecucionReporte,
   DetalleReporte,
@@ -42,6 +43,30 @@ export function cambiarEspacioReporte(
     espacioId: string | null;
     espacioNombre: string;
   }>(`${idUrl(flujoId)}/espacio`, { espacioId });
+}
+
+export function obtenerCapacidadesEspacios() {
+  return clienteApi.get<CapacidadesEspaciosReporte>(`${RUTA}/capacidades`);
+}
+
+export interface MovimientoEspacioPendiente {
+  estado: "enviando" | "desconocido";
+  appId: string;
+  espacioOrigenId: string | null;
+  espacioDestinoId: string | null;
+  espacioDestinoNombre: string;
+}
+
+export function obtenerMovimientoEspacioPendiente(id: string) {
+  return clienteApi.get<{ pendiente: MovimientoEspacioPendiente | null }>(
+    `${idUrl(id)}/espacio/pendiente`,
+  );
+}
+
+export function limpiarMovimientoEspacioPendiente(id: string) {
+  return clienteApi.delete<{ eliminado: boolean }>(
+    `${idUrl(id)}/espacio/pendiente`,
+  );
 }
 
 export function obtenerReportes(

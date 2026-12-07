@@ -3,7 +3,11 @@ import { type Context, Hono } from "hono";
 import { responderExito } from "../../../nucleo/http/respuestas.js";
 
 export interface DependenciasClonadoDataflow {
-  resolverSesion(c: Context): Promise<{ tenantId: string }>;
+  creacionEspacioHabilitada?: boolean;
+  resolverSesion(c: Context): Promise<{
+    tenantId: string;
+    usuarioIdQlik?: string;
+  }>;
   obtenerTenant(tenantId: string): Promise<{
     dataflowBaseIdQlik?: string | null;
     dataflowBaseNombre?: string | null;
@@ -26,6 +30,7 @@ export interface DependenciasClonadoDataflow {
         id: string;
         name: string;
         type: string;
+        ownerId?: string;
         meta?: { actions?: string[] };
       }>
     >;
@@ -142,6 +147,45 @@ export function crearRutasClonadoDataflow(
         : entrada.espacioId === null
           ? undefined
           : entrada.espacioId;
+    if (
+      entrada.espacioId !== undefined &&
+      dependencias.creacionEspacioHabilitada === false
+    ) {
+      return c.json(
+        {
+          exito: false,
+          error: {
+            codigo: "CAPACIDAD_NO_HABILITADA",
+            mensaje:
+              "La creación en un espacio seleccionado no está habilitada para este entorno",
+          },
+        },
+        403,
+      );
+    }
+    if (entrada.espacioId === null) {
+      const sesion = await dependencias.resolverSesion(c);
+      if (sesion.usuarioIdQlik && qlik.listarEspacios) {
+        const espacios = await qlik.listarEspacios({ limit: 100 });
+        const personal = espacios.find(
+          (espacio) =>
+            espacio.type === "personal" &&
+            espacio.ownerId === sesion.usuarioIdQlik,
+        );
+        if (!personal) {
+          return c.json(
+            {
+              exito: false,
+              error: {
+                codigo: "ESPACIO_PERSONAL_NO_CONFIRMADO",
+                mensaje: "No se pudo confirmar el espacio personal del usuario",
+              },
+            },
+            409,
+          );
+        }
+      }
+    }
     if (entrada.espacioId !== undefined && entrada.espacioId !== null) {
       if (!qlik.listarEspacios) {
         return c.json(

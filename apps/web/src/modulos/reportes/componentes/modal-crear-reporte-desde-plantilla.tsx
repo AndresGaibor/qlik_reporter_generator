@@ -21,6 +21,7 @@ interface Props {
   abierto: boolean;
   tenant?: Pick<TenantSesionDisponible, "id" | "nombre" | "host">;
   puedeConfigurarPlantillas?: boolean;
+  creacionEspacioHabilitada?: boolean;
   onCerrar: () => void;
   onCreado: (
     resultado: { id: string; nombre: string },
@@ -47,6 +48,7 @@ export function ModalCrearReporteDesdePlantilla({
   abierto,
   tenant,
   puedeConfigurarPlantillas = false,
+  creacionEspacioHabilitada = true,
   onCerrar,
   onCreado,
   onRefrescarListado,
@@ -92,7 +94,7 @@ export function ModalCrearReporteDesdePlantilla({
   const espacios = useQuery({
     queryKey: ["reportes-espacios-disponibles", tenant?.id],
     queryFn: obtenerEspaciosReporte,
-    enabled: abierto && Boolean(tenant?.id),
+    enabled: abierto && Boolean(tenant?.id) && creacionEspacioHabilitada,
     retry: false,
   });
   const espaciosLista = (espacios.data ?? []).filter(
@@ -149,7 +151,7 @@ export function ModalCrearReporteDesdePlantilla({
   ]);
 
   useEffect(() => {
-    if (!abierto || !espacios.isSuccess) return;
+    if (!abierto || !creacionEspacioHabilitada || !espacios.isSuccess) return;
     const disponibles = (espacios.data ?? []).filter(
       (espacio) => espacio.puedeCrear === true,
     );
@@ -164,7 +166,13 @@ export function ModalCrearReporteDesdePlantilla({
     } else if (disponibles.length === 1) {
       setEspacioId(disponibles[0].id);
     }
-  }, [abierto, espacios.isSuccess, espacios.data, espacioId]);
+  }, [
+    abierto,
+    creacionEspacioHabilitada,
+    espacios.isSuccess,
+    espacios.data,
+    espacioId,
+  ]);
 
   // Foco inicial: espera a que el primer campo esté disponible.
   useEffect(() => {
@@ -237,7 +245,7 @@ export function ModalCrearReporteDesdePlantilla({
   const puedeCrear =
     Boolean(tenant?.id) &&
     Boolean(plantilla) &&
-    Boolean(espacioSeleccionado) &&
+    (!creacionEspacioHabilitada || Boolean(espacioSeleccionado)) &&
     !errorNombre &&
     !creando &&
     !exito &&
@@ -291,9 +299,11 @@ export function ModalCrearReporteDesdePlantilla({
       const resultado = await crearReporteDesdePlantilla(
         nombreLimpio,
         plantillaSeleccionada.id,
-        espacioSeleccionado?.tipo === "personal"
-          ? null
-          : espacioSeleccionado?.id,
+        espacioSeleccionado
+          ? espacioSeleccionado.tipo === "personal"
+            ? null
+            : espacioSeleccionado.id
+          : undefined,
       );
       let mensaje: string | undefined;
       if (!ventana) {
@@ -398,7 +408,7 @@ export function ModalCrearReporteDesdePlantilla({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-900/40 p-4"
       role="presentation"
       onMouseDown={(evento) => {
         if (evento.target === evento.currentTarget && !creando) onCerrar();
@@ -411,7 +421,7 @@ export function ModalCrearReporteDesdePlantilla({
         aria-labelledby={tituloId}
         aria-describedby={descripcionId}
         aria-busy={creando || plantillas.isLoading}
-        className="relative m-0 max-h-[90vh] w-full max-w-[560px] overflow-auto rounded-xl border border-line-200 bg-surface p-6 shadow-xl"
+        className="relative m-0 my-4 w-full max-w-[560px] overflow-visible rounded-xl border border-line-200 bg-surface p-6 shadow-xl"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -497,7 +507,8 @@ export function ModalCrearReporteDesdePlantilla({
               </Button>
             </div>
           </>
-        ) : plantillas.isLoading || espacios.isLoading ? (
+        ) : plantillas.isLoading ||
+          (creacionEspacioHabilitada && espacios.isLoading) ? (
           <div className="mt-6 space-y-4" aria-busy="true">
             <output className="block text-[13px] text-ink-500">
               {plantillas.isLoading
@@ -608,7 +619,7 @@ export function ModalCrearReporteDesdePlantilla({
               </Button>
             </div>
           </>
-        ) : espaciosLista.length === 0 ? (
+        ) : creacionEspacioHabilitada && espaciosLista.length === 0 ? (
           <>
             <div className="mt-6 rounded-lg border border-line-200 bg-app/30 p-4">
               <p className="text-sm font-semibold text-ink-900">
@@ -712,31 +723,35 @@ export function ModalCrearReporteDesdePlantilla({
               )}
             </div>
 
-            <div>
-              <SelectBuscable
-                etiqueta="Espacio de destino"
-                placeholder="Selecciona un espacio"
-                searchPlaceholder="Buscar espacio"
-                textoBusquedaSinResultados="No hay coincidencias"
-                opciones={espaciosLista.map((espacio) => ({
-                  id: espacio.id,
-                  nombre: espacio.nombre,
-                  tipo: espacio.tipo === "personal" ? "Personal" : "Compartido",
-                }))}
-                valorSeleccionado={espacioId}
-                onSeleccionar={setEspacioId}
-                cargando={espacios.isFetching}
-                multilinea
-                pesoSeleccion="normal"
-                anunciarValorSeleccionado
-              />
-            </div>
+            {creacionEspacioHabilitada && (
+              <div>
+                <SelectBuscable
+                  etiqueta="Espacio de destino"
+                  placeholder="Selecciona un espacio"
+                  searchPlaceholder="Buscar espacio"
+                  textoBusquedaSinResultados="No hay coincidencias"
+                  opciones={espaciosLista.map((espacio) => ({
+                    id: espacio.id,
+                    nombre: espacio.nombre,
+                    tipo:
+                      espacio.tipo === "personal" ? "Personal" : "Compartido",
+                  }))}
+                  valorSeleccionado={espacioId}
+                  onSeleccionar={setEspacioId}
+                  cargando={espacios.isFetching}
+                  multilinea
+                  pesoSeleccion="normal"
+                  anunciarValorSeleccionado
+                />
+              </div>
+            )}
 
             <p className="flex items-start gap-2 text-[13px] text-ink-600">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                Se creará una copia en el espacio seleccionado para editarla en
-                Qlik Cloud. La plantilla original no cambiará.
+                {creacionEspacioHabilitada
+                  ? "Se creará una copia en el espacio seleccionado para editarla en Qlik Cloud. La plantilla original no cambiará."
+                  : "Se creará una copia con el espacio heredado de la plantilla. La plantilla original no cambiará."}
               </span>
             </p>
 

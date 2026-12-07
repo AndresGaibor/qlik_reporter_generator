@@ -12,7 +12,10 @@ import { useFiltroEspacioConPersistencia } from "@/compartido/hooks/use-filtro-e
 import { usePaginacion } from "@/compartido/hooks/use-paginacion";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
-import { obtenerReportes } from "@/modulos/reportes/api";
+import {
+  obtenerCapacidadesEspacios,
+  obtenerReportes,
+} from "@/modulos/reportes/api";
 import { nombreEspacioVisible } from "@/modulos/reportes/utiles-presentacion-reporte";
 import type { ResumenReporte } from "@qlik/contratos";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -45,6 +48,12 @@ export function PaginaReportes() {
   const sesion = useQuery({
     queryKey: ["sesion"],
     queryFn: obtenerSesion,
+    retry: false,
+  });
+  const capacidades = useQuery({
+    queryKey: ["reportes-capacidades", tenantActivo?.id],
+    queryFn: obtenerCapacidadesEspacios,
+    enabled: Boolean(tenantActivo?.id),
     retry: false,
   });
   const consulta = useQuery({
@@ -193,6 +202,7 @@ export function PaginaReportes() {
             abierto
             tenant={tenantActivo}
             puedeConfigurarPlantillas={esAdmin && !modoUsuarioFinal}
+            creacionEspacioHabilitada={capacidades.data?.creacion === true}
             nombresExistentes={consulta.data?.map((reporte) => reporte.nombre)}
             onCerrar={() => setModalAbierto(false)}
             onCreado={(resultado, tenantId, opciones) => {

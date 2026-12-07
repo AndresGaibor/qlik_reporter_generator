@@ -61,6 +61,8 @@ describe("API", () => {
         QLIK_REDIRECT_URI: "https://api.example.com/api/auth/qlik/callback",
         QLIK_OAUTH_TIMEOUT_MS: 10_000,
         GOOGLE_SIGNED_URL_MINUTOS: 15,
+        ESPACIOS_CREACION_HABILITADA: false,
+        ESPACIOS_MOVIMIENTO_HABILITADO: false,
       },
     });
 
