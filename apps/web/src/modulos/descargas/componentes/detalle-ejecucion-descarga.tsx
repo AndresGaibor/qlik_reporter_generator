@@ -347,7 +347,7 @@ function PreparandoArchivos({
         <Button asChild>
           <a href={urlZipEjecucion(ejecucionId)}>
             <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          CSV por partes (.zip)
+            CSV por partes (.zip)
           </a>
         </Button>
       </Tooltip>

@@ -17,16 +17,13 @@ export function registrarRutaCsvUnico(
   rutas.get("/:id/csv", async (c) => {
     try {
       const { ejecucion, prefijo, almacenamiento } =
-        await prepararDescargaEjecucion(
-          c,
-          c.req.param("id"),
-          dependencias,
-        );
+        await prepararDescargaEjecucion(c, c.req.param("id"), dependencias);
       const partesNormalizadas = await obtenerPartesNormalizadas(
         almacenamiento,
         prefijo,
       );
-      const fuentes = partesNormalizadas ??
+      const fuentes =
+        partesNormalizadas ??
         (await almacenamiento.listar(prefijo)).filter(
           (archivo) =>
             /\.csv(?:\.gz)?$/i.test(archivo.nombre) &&

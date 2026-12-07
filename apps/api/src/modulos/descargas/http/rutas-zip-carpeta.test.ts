@@ -213,9 +213,7 @@ describe("descargas de ejecución compartida", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toContain("Ventas.csv");
-    expect(await res.text()).toBe(
-      "id|texto\n1|uno\n2|dos\n3|tres\n4|cuatro\n",
-    );
+    expect(await res.text()).toBe("id|texto\n1|uno\n2|dos\n3|tres\n4|cuatro\n");
   });
 
   it("une los shards y respeta el máximo configurado", async () => {

@@ -29,9 +29,7 @@ const api = vi.hoisted(() => ({
   listarUsuariosCompartibles: vi.fn(),
   obtenerCompartidoDescarga: vi.fn(),
   guardarCompartidoDescarga: vi.fn(),
-  urlCsvUnicoEjecucion: vi.fn(
-    (id: string) => `/api/descargas/${id}/csv`,
-  ),
+  urlCsvUnicoEjecucion: vi.fn((id: string) => `/api/descargas/${id}/csv`),
   urlZipEjecucion: vi.fn(
     (id: string, formato: "csv" | "xlsx" = "csv") =>
       `/api/descargas/${id}/zip${formato === "xlsx" ? "?formato=xlsx" : ""}`,
