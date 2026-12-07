@@ -12,6 +12,61 @@ const DIRECTORIO_CACHE_ANTERIOR = "__download_cache__/";
 const NUEVA_LINEA = Buffer.from("\n");
 const TAMANO_LOTE_ESCRITURA = 1024 * 1024;
 
+/** Une las fuentes en un CSV y conserva una sola cabecera, sin materializarlo. */
+export async function escribirCsvUnicoDescarga(
+  almacenamiento: PuertoAlmacenamientoDescargas,
+  fuentes: ArchivoGcs[],
+  destino: Writable,
+): Promise<void> {
+  const csv = fuentes
+    .filter((archivo) => /\.csv(?:\.gz)?$/i.test(archivo.nombre))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  if (csv.length === 0) {
+    throw new ErrorAplicacion(
+      "CSV_FUENTE_NO_DISPONIBLE",
+      "La carpeta no contiene CSV para preparar la descarga",
+      422,
+    );
+  }
+
+  let cabecera: Buffer | null = null;
+  for (const fuente of csv) {
+    let primerRegistro = true;
+    for await (const registro of leerRegistrosCsv(
+      abrirCsvFuente(almacenamiento, fuente),
+    )) {
+      if (primerRegistro) {
+        primerRegistro = false;
+        if (!cabecera) {
+          cabecera = registro;
+          if (!destino.write(Buffer.concat([registro, NUEVA_LINEA])))
+            await once(destino, "drain");
+        } else if (!cabecera.equals(registro)) {
+          throw new ErrorAplicacion(
+            "CSV_CABECERAS_INCOMPATIBLES",
+            "Los archivos exportados no tienen la misma cabecera CSV",
+            422,
+          );
+        }
+        continue;
+      }
+
+      if (!destino.write(Buffer.concat([registro, NUEVA_LINEA])))
+        await once(destino, "drain");
+    }
+  }
+
+  if (!cabecera) {
+    throw new ErrorAplicacion(
+      "CSV_SIN_CABECERA",
+      "No se pudo leer la cabecera de los CSV exportados",
+      422,
+    );
+  }
+
+  await cerrarDestino(destino);
+}
+
 /**
  * Reparte uno o varios CSV fuente en partes con un máximo de filas sin
  * materializar una copia intermedia. El consumidor decide dónde escribir cada

@@ -29,6 +29,9 @@ const api = vi.hoisted(() => ({
   listarUsuariosCompartibles: vi.fn(),
   obtenerCompartidoDescarga: vi.fn(),
   guardarCompartidoDescarga: vi.fn(),
+  urlCsvUnicoEjecucion: vi.fn(
+    (id: string) => `/api/descargas/${id}/csv`,
+  ),
   urlZipEjecucion: vi.fn(
     (id: string, formato: "csv" | "xlsx" = "csv") =>
       `/api/descargas/${id}/zip${formato === "xlsx" ? "?formato=xlsx" : ""}`,
@@ -153,6 +156,9 @@ function configurarApi() {
   api.urlZipEjecucion.mockImplementation(
     (id: string, formato: "csv" | "xlsx" = "csv") =>
       `/api/descargas/${id}/zip${formato === "xlsx" ? "?formato=xlsx" : ""}`,
+  );
+  api.urlCsvUnicoEjecucion.mockImplementation(
+    (id: string) => `/api/descargas/${id}/csv`,
   );
   api.urlZipCarpetaUsuarioGcs.mockImplementation(
     (ruta = "") => `/api/descargas/carpeta/zip?ruta=${ruta}`,
@@ -323,7 +329,13 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
   expect(
     contenedor.querySelector('a[href="/api/descargas/e-1/zip"]'),
   ).toBeTruthy();
-  expect(contenedor.textContent).toContain("Descargar todo (.zip)");
+  expect(
+    contenedor.querySelector('a[href="/api/descargas/e-1/csv"]'),
+  ).toBeTruthy();
+  expect(contenedor.textContent).toContain("CSV único");
+  expect(contenedor.textContent).toContain("CSV por partes (.zip)");
+  expect(contenedor.textContent).toContain("Excel (.zip)");
+  expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
   expect(contenedor.textContent).toContain("Volver al reporte");
   expect(contenedor.textContent).toContain("Ver todas las descargas");
 });

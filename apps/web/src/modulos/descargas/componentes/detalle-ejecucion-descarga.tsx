@@ -5,7 +5,7 @@ import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { Download, FileSpreadsheet, Share2 } from "lucide-react";
-import { urlZipEjecucion } from "../api";
+import { urlCsvUnicoEjecucion, urlZipEjecucion } from "../api";
 import { usePartesNormalizadas } from "../hooks/use-descargas";
 import { presentarNombreArchivo } from "../modelo-presentacion";
 import {
@@ -148,7 +148,15 @@ export function DetalleEjecucionDescarga({
                   <Button asChild size="sm">
                     <a href={urlZipEjecucion(ejecucion.id)}>
                       <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                      Descargar todo (.zip)
+                      CSV por partes (.zip)
+                    </a>
+                  </Button>
+                </Tooltip>
+                <Tooltip contenido="Une todos los resultados en un único archivo CSV.">
+                  <Button asChild variant="outline" size="sm">
+                    <a href={urlCsvUnicoEjecucion(ejecucion.id)}>
+                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      CSV único
                     </a>
                   </Button>
                 </Tooltip>
@@ -339,7 +347,7 @@ function PreparandoArchivos({
         <Button asChild>
           <a href={urlZipEjecucion(ejecucionId)}>
             <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            Descargar todo (.zip)
+          CSV por partes (.zip)
           </a>
         </Button>
       </Tooltip>
@@ -371,7 +379,7 @@ function ArchivosNormalizados({
             <Button asChild variant="outline" size="sm">
               <a href={urlZipEjecucion(ejecucionId)}>
                 <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Descargar todo (.zip)
+                CSV por partes (.zip)
               </a>
             </Button>
           </Tooltip>
@@ -392,7 +400,7 @@ function ArchivosNormalizados({
           <Button asChild variant="outline" size="sm">
             <a href={urlZipEjecucion(ejecucionId)}>
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Descargar todo (.zip)
+              CSV por partes (.zip)
             </a>
           </Button>
         </Tooltip>

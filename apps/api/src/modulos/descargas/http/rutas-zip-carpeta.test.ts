@@ -203,7 +203,21 @@ describe("ZIP de carpeta privada", () => {
   });
 });
 
-describe("ZIP de ejecución compartida", () => {
+describe("descargas de ejecución compartida", () => {
+  it("transmite todas las fuentes como un único CSV con una sola cabecera", async () => {
+    const { app, agregarObjeto } = crearApp();
+    agregarObjeto(`${PREFIJO}parte-001.csv`, "id|texto\n4|cuatro\n");
+
+    const res = await app.request("/api/descargas/test/csv");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/csv");
+    expect(res.headers.get("content-disposition")).toContain("Ventas.csv");
+    expect(await res.text()).toBe(
+      "id|texto\n1|uno\n2|dos\n3|tres\n4|cuatro\n",
+    );
+  });
+
   it("une los shards y respeta el máximo configurado", async () => {
     const { app } = crearApp();
     const res = await app.request("/api/descargas/test/zip");

@@ -27,6 +27,7 @@ import {
   prepararDescargaEjecucion,
   prepararParticionadoEjecucion,
 } from "./preparar-descarga.js";
+import { registrarRutaCsvUnico } from "./registrar-csv-unico.js";
 import { respuestaZipEjecucion } from "./respuesta-zip.js";
 import type { DependenciasRutasDescargas } from "./tipos.js";
 
@@ -34,6 +35,8 @@ export function registrarRutasEjecuciones(
   rutas: Hono,
   dependencias: DependenciasRutasDescargas,
 ): void {
+  registrarRutaCsvUnico(rutas, dependencias);
+
   rutas.get("/:id/archivo", async (c) => {
     try {
       const nombre = c.req.query("nombre")?.trim();

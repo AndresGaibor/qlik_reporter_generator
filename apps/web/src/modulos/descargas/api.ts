@@ -32,6 +32,10 @@ export function urlZipEjecucion(id: string, formato: "csv" | "xlsx" = "csv") {
   return `/api/descargas/${encodeURIComponent(id)}/zip${query}`;
 }
 
+export function urlCsvUnicoEjecucion(id: string) {
+  return `/api/descargas/${encodeURIComponent(id)}/csv`;
+}
+
 export interface ParteCsvNormalizada {
   numero: number;
   nombre: string;
