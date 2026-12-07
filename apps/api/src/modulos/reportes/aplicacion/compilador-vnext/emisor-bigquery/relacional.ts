@@ -48,6 +48,14 @@ export function emitirUnion(
   emit: (id: string, includeInternal?: boolean) => string,
   includeInternal = false,
 ): string {
+  if (
+    new Set(relation.fields.map((field) => field.toLowerCase())).size !==
+    relation.fields.length
+  )
+    fail(
+      "BIGQUERY_UNION_AMBIGUOUS_FIELDS",
+      "UNION contiene nombres de columnas que solo difieren en mayúsculas/minúsculas",
+    );
   const directInputs = relation.inputs.map((id) => byId.get(id));
   if (
     directInputs.every(
@@ -106,7 +114,8 @@ function emitirRamaUnion(
   // branch; parentheses preserve that scope in a set operation.
   return input?.op === "sort" ||
     input?.op === "limit" ||
-    input?.op === "native_sql"
+    input?.op === "native_sql" ||
+    input?.op === "union_all"
     ? `(${sql})`
     : sql;
 }

@@ -229,7 +229,7 @@ export function optimizarPlanRelacionalVNext(
           const input = byId.get(inputId);
           if (
             input?.op === "union_all" &&
-            esquemasUnionCompatibles(rel, input)
+            esquemasUnionCompatibles(rel, input, byId)
           ) {
             flattened.push(...input.inputs);
             canFlatten = true;

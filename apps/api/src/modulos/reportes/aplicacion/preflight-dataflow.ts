@@ -248,6 +248,33 @@ export async function prepararDataflowActual(
     });
     etapa = "compilacion";
     const compilacion = compilarPlanDataflowVNext(plan, metadata);
+    const joinsTotal = plan.relations.filter(
+      (relation) => relation.op === "join",
+    ).length;
+    if (joinsTotal > 0) {
+      registradorConsola.advertencia("dataflow.join.cardinality_unverified", {
+        ...contexto,
+        joinsTotal,
+        versionCompilador: VERSION_COMPILADOR,
+      });
+      if (riesgosEjecucion.length === 0)
+        riesgosEjecucion.push({
+          codigo: "JOIN_ALTO_VOLUMEN",
+          severidad: "alta",
+          titulo: "Este reporte puede tardar bastante",
+          mensaje:
+            "No se ha verificado la unicidad de las claves de combinación. Si hay claves repetidas en ambos lados, el JOIN puede multiplicar registros y alterar los totales.",
+        });
+    }
+    const precisionRisksTotal = compilacion.diagnostics.filter(
+      (diagnostic) => diagnostic.code === "UNION_PRECISION_RISK",
+    ).length;
+    if (precisionRisksTotal > 0)
+      registradorConsola.advertencia("dataflow.union.precision_risk", {
+        ...contexto,
+        precisionRisksTotal,
+        versionCompilador: VERSION_COMPILADOR,
+      });
     const diagnosticoBloqueante = compilacion.diagnostics.find(
       (diagnostico) =>
         diagnostico.code === "JOIN_KEY_TYPE_MISMATCH" ||

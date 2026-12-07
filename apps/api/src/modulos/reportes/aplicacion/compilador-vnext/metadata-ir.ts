@@ -11,6 +11,7 @@ import type {
 } from "./ir.js";
 import { parseSimpleSelect, stripTicks } from "./metadata-ir-consulta.js";
 import { inferirExpresion } from "./metadata-ir-expresion.js";
+import { combinarMetadataUnion, diagnosticosUnion } from "./metadata-union.js";
 import type { DiagnosticoVNext } from "./modelo.js";
 
 const NUMERIC_TYPES = new Set([
@@ -71,6 +72,9 @@ export function enriquecerPlanConMetadataBigQuery(
   for (const relation of relations) {
     if (relation.op === "join" || relation.op === "semi_filter") {
       diagnostics.push(...validarTiposJoinKeys(relation, byId));
+    }
+    if (relation.op === "union_all") {
+      diagnostics.push(...diagnosticosUnion(relation, byId));
     }
     if (
       (relation.op === "project" || relation.op === "aggregate") &&
@@ -342,9 +346,8 @@ function enriquecerUnion(
       else unknown = true;
     }
     if (unknown) continue;
-    const merged = mergeMetadata(values);
-    if (merged)
-      metadata[field] = missing ? { ...merged, mode: "NULLABLE" } : merged;
+    const merged = combinarMetadataUnion(values, missing);
+    if (merged) metadata[field] = merged;
   }
   return {
     ...relation,

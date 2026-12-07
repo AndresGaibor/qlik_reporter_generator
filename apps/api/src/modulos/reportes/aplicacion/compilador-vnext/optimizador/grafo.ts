@@ -67,7 +67,30 @@ export function entradasUnionDistribuibles(
 export function esquemasUnionCompatibles(
   parent: Extract<RelacionVNext, { op: "union_all" }>,
   child: Extract<RelacionVNext, { op: "union_all" }>,
+  byId: ReadonlyMap<string, RelacionVNext>,
 ): boolean {
+  const branches = [...parent.inputs, ...child.inputs].map((id) =>
+    byId.get(id),
+  );
+  const hasMetadata = [parent, child, ...branches].some(
+    (r) => r?.fieldMetadata !== undefined,
+  );
+  if (
+    hasMetadata &&
+    !parent.fields.every((field) => {
+      const type = parent.fieldMetadata?.[field]?.type;
+      return (
+        type &&
+        [child, ...branches].every((branch) => {
+          const meta = branch?.fieldMetadata?.[field];
+          return (
+            meta?.type === type && meta.mode !== "REPEATED" && !meta.fields
+          );
+        })
+      );
+    })
+  )
+    return false;
   return (
     !tieneCamposInternos(parent) &&
     !tieneCamposInternos(child) &&
