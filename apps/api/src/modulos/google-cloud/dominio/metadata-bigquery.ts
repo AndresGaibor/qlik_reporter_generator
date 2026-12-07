@@ -37,3 +37,16 @@ export interface MetadataTablaBigQuery {
 export type CatalogoMetadataBigQuery = Readonly<
   Record<string, MetadataTablaBigQuery>
 >;
+
+/** Ordered output of a successful GoogleSQL dry-run; not a physical table. */
+export interface EsquemaConsultaBigQuery {
+  columns: readonly string[];
+  fields: Readonly<Record<string, MetadataCampoBigQuery>>;
+  sourceRefs: readonly string[];
+}
+
+export interface EstimacionConsultaBigQuery {
+  bytesProcesados: number;
+  costoEstimadoUsd: number;
+  esquema?: EsquemaConsultaBigQuery;
+}

@@ -68,6 +68,7 @@ export type RelacionVNext =
       op: "native_sql";
       sql: string;
       connection: string;
+      schemaFromBigQuery?: boolean;
       logicalName?: string;
     })
   | (RelationBase & { op: "filter"; input: string; condition: string })

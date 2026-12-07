@@ -171,10 +171,8 @@ export function ejecutarProgramaQlik(
         const sql = expandir(statement.sql.text, variables, statement.span);
         const native = estado.add({
           op: "native_sql",
-          sql,
+          ...estado.resolverFuente(sql),
           connection: activeConnection,
-          fields: [],
-          schemaKnown: false,
           orderBy: extraerOrdenSql(sql),
           span: statement.span,
         });

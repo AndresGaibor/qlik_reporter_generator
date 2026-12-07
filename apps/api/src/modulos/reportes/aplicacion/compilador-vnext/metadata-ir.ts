@@ -28,7 +28,13 @@ export function enriquecerPlanConMetadataBigQuery(
   plan: PlanCompilacionVNext,
   catalogo?: CatalogoMetadataBigQuery,
 ): PlanCompilacionVNext {
-  if (!catalogo || Object.keys(catalogo).length === 0) return plan;
+  if (
+    (!catalogo || Object.keys(catalogo).length === 0) &&
+    !plan.relations.some(
+      (relation) => relation.op === "native_sql" && relation.schemaFromBigQuery,
+    )
+  )
+    return plan;
   const original = new Map(
     plan.relations.map((relation) => [relation.id, relation]),
   );
@@ -56,7 +62,7 @@ export function enriquecerPlanConMetadataBigQuery(
       const dependency = original.get(id);
       if (dependency) visit(dependency);
     }
-    const enriched = enriquecerRelacion(relation, byId, catalogo);
+    const enriched = enriquecerRelacion(relation, byId, catalogo ?? {});
     byId.set(enriched.id, enriched);
     visiting.delete(relation.id);
     return enriched;
@@ -149,6 +155,7 @@ function enriquecerSqlNativo(
   relation: Extract<RelacionVNext, { op: "native_sql" }>,
   catalogo: CatalogoMetadataBigQuery,
 ): RelacionVNext {
+  if (relation.schemaFromBigQuery) return relation;
   const parsed = parseSimpleSelect(relation.sql);
   if (!parsed) return relation;
   const table = resolverTablaCatalogo(parsed.table, catalogo);

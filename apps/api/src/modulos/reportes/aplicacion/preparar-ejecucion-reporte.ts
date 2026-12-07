@@ -9,6 +9,7 @@ import {
   type AlcanceBigQueryReporte,
   prepararDataflowActual,
 } from "./preflight-dataflow.js";
+import { validarEsquemaSalida } from "./validar-esquema-salida.js";
 
 export interface EntradaPrepararEjecucionReporte {
   tenantId: string;
@@ -90,8 +91,15 @@ export async function prepararEjecucionReporte(
   }
   const inicioDryRun = Date.now();
   try {
-    const estimacion = await opciones.alcanceBigQuery.estimador.estimarConsulta(
-      preparacion.sqlBigQuery,
+    const estimador = opciones.alcanceBigQuery.estimador;
+    const permitidos = opciones.alcanceBigQuery.datasetsPermitidos;
+    const estimacion = await (permitidos === undefined
+      ? estimador.estimarConsulta(preparacion.sqlBigQuery)
+      : estimador.estimarConsulta(preparacion.sqlBigQuery, permitidos));
+    validarEsquemaSalida(
+      preparacion,
+      estimacion,
+      Boolean(estimador.obtenerEsquemaConsulta),
     );
     registradorConsola.info("dataflow.ejecucion.dry_run.ok", {
       flujoIdQlik: flujo.id,

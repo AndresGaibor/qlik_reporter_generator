@@ -1,6 +1,8 @@
 import { BigQuery } from "@google-cloud/bigquery";
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
 import type {
+  EsquemaConsultaBigQuery,
+  EstimacionConsultaBigQuery,
   MetadataCampoBigQuery,
   MetadataTablaBigQuery,
   ModoCampoBigQuery,
@@ -41,7 +43,16 @@ export class EstimadorBigQuery {
 
   async estimarConsulta(
     query: string,
-  ): Promise<{ bytesProcesados: number; costoEstimadoUsd: number }> {
+    datasetsPermitidos?: readonly string[],
+  ): Promise<EstimacionConsultaBigQuery> {
+    return this.validarConsulta(query, datasetsPermitidos, true);
+  }
+
+  private async validarConsulta(
+    query: string,
+    datasetsPermitidos: readonly string[] | undefined,
+    aplicarPresupuesto: boolean,
+  ): Promise<EstimacionConsultaBigQuery> {
     try {
       const [job, apiResponse] = await this.cliente.createQueryJob({
         query,
@@ -51,16 +62,27 @@ export class EstimadorBigQuery {
       });
       type QueryStats = {
         totalBytesProcessed?: string | number;
+        schema?: { fields?: unknown };
+        statementType?: string;
+        referencedLogicalViews?: QueryStats["referencedTables"];
+        referencedRoutines?: {
+          projectId?: string;
+          datasetId?: string;
+          routineId?: string;
+        }[];
         referencedTables?: {
           projectId?: string;
           datasetId?: string;
           tableId?: string;
         }[];
       };
-      const stats = (
-        job?.metadata?.statistics ??
-        (apiResponse as { statistics?: { query?: QueryStats } })?.statistics
-      )?.query as QueryStats | undefined;
+      const stats = {
+        ...(apiResponse as { statistics?: { query?: QueryStats } })?.statistics
+          ?.query,
+        ...(job?.metadata?.statistics?.query as QueryStats | undefined),
+      };
+      if (stats.statementType && stats.statementType !== "SELECT")
+        throw new Error("BigQuery: solo se admiten consultas SELECT");
       const rawBytes = stats?.totalBytesProcessed;
       const bytes = Number(rawBytes);
       if (
@@ -72,15 +94,20 @@ export class EstimadorBigQuery {
       )
         throw new Error("BigQuery no devolvió una estimación de bytes válida");
       const allowlist = process.env.BIGQUERY_DATASETS_PERMITIDOS;
-      if (allowlist !== undefined) {
+      if (datasetsPermitidos !== undefined || allowlist !== undefined) {
         const permitidos = new Set([
           `${this.projectId}.${this.dataset}`,
-          ...allowlist
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean),
+          ...(datasetsPermitidos ??
+            (allowlist ?? "")
+              .split(",")
+              .map((value) => value.trim())
+              .filter(Boolean)),
         ]);
-        for (const table of stats?.referencedTables ?? []) {
+        for (const table of [
+          ...(stats.referencedTables ?? []),
+          ...(stats.referencedLogicalViews ?? []),
+          ...(stats.referencedRoutines ?? []),
+        ]) {
           if (!permitidos.has(`${table.projectId}.${table.datasetId}`))
             throw new Error(
               "BIGQUERY_FUENTE_FUERA_DE_ALCANCE: referencia del dry-run no autorizada",
@@ -88,7 +115,7 @@ export class EstimadorBigQuery {
         }
       }
       const limite = process.env.BIGQUERY_MAX_BYTES_ESTIMADOS;
-      if (limite !== undefined && limite !== "") {
+      if (aplicarPresupuesto && limite !== undefined && limite !== "") {
         const max = Number(limite);
         if (!Number.isSafeInteger(max) || max <= 0)
           throw new Error("BIGQUERY_MAX_BYTES_ESTIMADOS inválido");
@@ -97,7 +124,14 @@ export class EstimadorBigQuery {
             "BIGQUERY_PRESUPUESTO_EXCEDIDO: la consulta supera el máximo de bytes estimados",
           );
       }
-      return this.resultado(bytes);
+      const esquema =
+        stats.schema?.fields === undefined
+          ? undefined
+          : this.normalizarEsquemaConsulta(stats.schema.fields, [
+              ...(stats.referencedTables ?? []),
+              ...(stats.referencedLogicalViews ?? []),
+            ]);
+      return { ...this.resultado(bytes), ...(esquema ? { esquema } : {}) };
     } catch (error) {
       const detalle =
         error instanceof Error && error.message.trim()
@@ -112,6 +146,61 @@ export class EstimadorBigQuery {
         422,
       );
     }
+  }
+
+  async obtenerEsquemaConsulta(
+    query: string,
+    datasetsPermitidos?: readonly string[],
+  ): Promise<EsquemaConsultaBigQuery> {
+    const resultado = await this.validarConsulta(
+      query,
+      datasetsPermitidos,
+      false,
+    );
+    if (!resultado.esquema)
+      throw new ErrorAplicacion(
+        "BIGQUERY_METADATA_CONSULTA_NO_DISPONIBLE",
+        "BigQuery no devolvió el esquema de la consulta",
+        422,
+      );
+    return resultado.esquema;
+  }
+
+  private normalizarEsquemaConsulta(
+    raw: unknown,
+    refs: readonly {
+      projectId?: string;
+      datasetId?: string;
+      tableId?: string;
+    }[],
+  ): EsquemaConsultaBigQuery {
+    if (!Array.isArray(raw) || !raw.length)
+      throw new Error("BigQuery: esquema de consulta vacío");
+    const columns = raw.map((field: { name?: unknown }) => {
+      if (typeof field?.name !== "string" || !field.name.trim())
+        throw new Error("BigQuery: columna sin nombre");
+      return field.name;
+    });
+    const fields = this.normalizarCamposMetadata(raw);
+    if (
+      new Set(columns.map((name) => name.toLowerCase())).size !==
+        columns.length ||
+      columns.some((name) => !Object.hasOwn(fields, name))
+    )
+      throw new Error("BigQuery: esquema de consulta ambiguo o incompleto");
+    return {
+      columns,
+      fields,
+      sourceRefs: [
+        ...new Set(
+          refs.flatMap((ref) =>
+            ref.projectId && ref.datasetId && ref.tableId
+              ? [`${ref.projectId}.${ref.datasetId}.${ref.tableId}`]
+              : [],
+          ),
+        ),
+      ],
+    };
   }
 
   async obtenerMetadataTabla(tabla: string): Promise<MetadataTablaBigQuery> {
@@ -238,18 +327,23 @@ export class EstimadorBigQuery {
       const field = raw as Record<string, unknown>;
       if (!field.name || !field.type) continue;
       const nested = this.normalizarCamposMetadata(field.fields);
-      resultado[String(field.name)] = {
-        type: this.normalizarTipoCampo(String(field.type)),
-        mode: this.normalizarModoCampo(field.mode),
-        ...(field.precision !== undefined
-          ? { precision: Number(field.precision) }
-          : {}),
-        ...(field.scale !== undefined ? { scale: Number(field.scale) } : {}),
-        ...(field.maxLength !== undefined
-          ? { maxLength: Number(field.maxLength) }
-          : {}),
-        ...(Object.keys(nested).length > 0 ? { fields: nested } : {}),
-      };
+      Object.defineProperty(resultado, String(field.name), {
+        enumerable: true,
+        configurable: true,
+        writable: true,
+        value: {
+          type: this.normalizarTipoCampo(String(field.type)),
+          mode: this.normalizarModoCampo(field.mode),
+          ...(field.precision !== undefined
+            ? { precision: Number(field.precision) }
+            : {}),
+          ...(field.scale !== undefined ? { scale: Number(field.scale) } : {}),
+          ...(field.maxLength !== undefined
+            ? { maxLength: Number(field.maxLength) }
+            : {}),
+          ...(Object.keys(nested).length > 0 ? { fields: nested } : {}),
+        },
+      });
     }
     return resultado;
   }

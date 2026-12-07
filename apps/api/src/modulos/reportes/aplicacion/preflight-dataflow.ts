@@ -1,7 +1,10 @@
 import type { PreflightDataflowReporte } from "@qlik/contratos";
+import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
 import { registradorConsola } from "../../../plataforma/observabilidad/registrador.js";
 import type {
   CatalogoMetadataBigQuery,
+  EsquemaConsultaBigQuery,
+  EstimacionConsultaBigQuery,
   MetadataTablaBigQuery,
 } from "../../google-cloud/dominio/metadata-bigquery.js";
 import { analizarRiesgosEjecucion } from "./analizar-riesgos-ejecucion.js";
@@ -13,7 +16,9 @@ import { ErrorCompilacionVNext } from "./compilador-vnext/modelo.js";
 import { VERSION_COMPILADOR } from "./compilador-vnext/version.js";
 import { localizarComponenteDataflow } from "./contexto-diagnostico-dataflow.js";
 import { parsearDataflow } from "./parser-dataflow.js";
+import { analizarConEsquemasBigQuery } from "./resolver-esquemas-dataflow.js";
 import { resolverFuentesSql } from "./sql-bigquery-seguro.js";
+import { validarEsquemaSalida } from "./validar-esquema-salida.js";
 
 export interface LectorScriptDataflow {
   obtenerScriptApp(
@@ -25,9 +30,14 @@ export interface LectorScriptDataflow {
 export interface EstimadorBigQueryReporte {
   obtenerMetadataTabla?(tabla: string): Promise<MetadataTablaBigQuery>;
   obtenerEsquemaTabla?(tabla: string): Promise<Record<string, string>>;
+  obtenerEsquemaConsulta?(
+    sql: string,
+    datasetsPermitidos?: readonly string[],
+  ): Promise<EsquemaConsultaBigQuery>;
   estimarConsulta(
     sql: string,
-  ): Promise<{ bytesProcesados: number; costoEstimadoUsd: number }>;
+    datasetsPermitidos?: readonly string[],
+  ): Promise<EstimacionConsultaBigQuery>;
 }
 
 export interface AlcanceBigQueryReporte {
@@ -48,6 +58,7 @@ export interface PreparacionDataflowActual {
   operacionesNoSoportadas: string[];
   sqlBigQuery: string;
   camposSalida: string[];
+  esquemaSalidaConocido?: boolean;
   resumen: PreflightDataflowReporte["resumen"];
   riesgosEjecucion: PreflightDataflowReporte["riesgosEjecucion"];
 }
@@ -90,8 +101,16 @@ export class PreflightDataflow {
 
     const inicioDryRun = Date.now();
     try {
-      const estimacion = await this.estimador.estimarConsulta(
-        preparacion.sqlBigQuery,
+      const estimacion = await (this.alcance.datasetsPermitidos === undefined
+        ? this.estimador.estimarConsulta(preparacion.sqlBigQuery)
+        : this.estimador.estimarConsulta(
+            preparacion.sqlBigQuery,
+            this.alcance.datasetsPermitidos,
+          ));
+      validarEsquemaSalida(
+        preparacion,
+        estimacion,
+        Boolean(this.estimador.obtenerEsquemaConsulta),
       );
       registradorConsola.info("dataflow.dry_run.ok", {
         flujoIdQlik,
@@ -178,7 +197,6 @@ export async function prepararDataflowActual(
   };
   let etapa = "analisis";
   try {
-    const plan = analizarDataflowVNext(script);
     etapa = "fuentes";
     const fuentes = new Set<string>();
     const alcanceSql = {
@@ -196,21 +214,36 @@ export async function prepararDataflowActual(
       throw new Error(
         "BigQuery: falta projectId o dataset en la configuración del tenant",
       );
-    for (const relation of plan.relations) {
-      if (relation.op !== "native_sql") continue;
-      const resolved = resolverFuentesSql(relation.sql, alcanceSql);
-      relation.sql = resolved.sql;
-      for (const table of resolved.tables) fuentes.add(table);
+    const obtenerEsquemaConsulta = alcance.estimador?.obtenerEsquemaConsulta;
+    etapa = "metadata";
+    const resolvedPlan = obtenerEsquemaConsulta
+      ? await analizarConEsquemasBigQuery(
+          script,
+          alcanceSql,
+          obtenerEsquemaConsulta.bind(alcance.estimador),
+          contexto,
+        )
+      : undefined;
+    const plan = resolvedPlan?.plan ?? analizarDataflowVNext(script);
+    if (resolvedPlan) {
+      for (const table of resolvedPlan.fuentes) fuentes.add(table);
+    } else {
+      for (const relation of plan.relations) {
+        if (relation.op !== "native_sql") continue;
+        const resolved = resolverFuentesSql(relation.sql, alcanceSql);
+        relation.sql = resolved.sql;
+        for (const table of resolved.tables) fuentes.add(table);
+      }
     }
     resumen.fuentes = fuentes.size;
     etapa = "metadata";
-    const metadata = await obtenerMetadataCamposBigQuery(
-      [...fuentes],
-      alcance.estimador,
-    );
+    const metadata = resolvedPlan
+      ? {}
+      : await obtenerMetadataCamposBigQuery([...fuentes], alcance.estimador);
     registradorConsola.info("dataflow.metadata.ok", {
       ...contexto,
       fuentes: fuentes.size,
+      modo: resolvedPlan ? "query_schema" : "table_metadata",
       tablasConMetadata: Object.keys(metadata.sourceMetadata ?? {}).length,
     });
     etapa = "compilacion";
@@ -243,6 +276,7 @@ export async function prepararDataflowActual(
       operacionesNoSoportadas: [],
       sqlBigQuery: compilacion.sql,
       camposSalida,
+      esquemaSalidaConocido: compilacion.esquemaSalidaConocido,
       resumen,
       riesgosEjecucion,
     };
@@ -265,7 +299,9 @@ export async function prepararDataflowActual(
       codigo:
         error instanceof ErrorCompilacionVNext
           ? error.diagnostic.code
-          : `DATAFLOW_${etapa.toUpperCase()}_FALLIDA`,
+          : error instanceof ErrorAplicacion
+            ? error.codigo
+            : `DATAFLOW_${etapa.toUpperCase()}_FALLIDA`,
       error,
     });
     return {

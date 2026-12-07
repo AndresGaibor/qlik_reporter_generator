@@ -8,7 +8,23 @@ import type { VariablesQlik } from "../variables-qlik.js";
 import { fail, zeroSpan } from "./errores.js";
 import type { RelacionSinId } from "./tipos.js";
 
+export type ResolverSqlNativo = (sql: string) => {
+  sql: string;
+  fields: string[];
+  fieldMetadata: NonNullable<RelacionVNext["fieldMetadata"]>;
+  sourceRefs: readonly string[];
+};
+
 export class EstadoAnalisisSemantico {
+  constructor(readonly resolverSqlNativo?: ResolverSqlNativo) {}
+
+  resolverFuente(sql: string) {
+    const resolved = this.resolverSqlNativo?.(sql);
+    return resolved
+      ? { ...resolved, schemaKnown: true, schemaFromBigQuery: true }
+      : { sql, fields: [], schemaKnown: false };
+  }
+
   readonly relations: RelacionVNext[] = [];
   readonly effects: EfectoVNext[] = [];
   readonly tables: Record<string, string> = {};
