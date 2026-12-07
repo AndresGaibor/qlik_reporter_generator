@@ -1,1 +1,1 @@
-export const VERSION_COMPILADOR = 5;
+export const VERSION_COMPILADOR = 6;

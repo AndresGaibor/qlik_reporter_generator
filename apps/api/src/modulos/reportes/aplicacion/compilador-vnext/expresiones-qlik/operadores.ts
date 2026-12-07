@@ -270,7 +270,9 @@ function emitMixedNumericTextComparison(
   const stringComparison = compare(`CAST(${number} AS STRING)`, text);
   if (textExpression.kind === "string") {
     const literal = textExpression.value.trim();
-    if (/^[+-]?\d{1,38}(?:\.\d{1,38})?$/.test(literal))
+    // A full 38-digit integer can exceed the BIGNUMERIC range.
+    // Keep the text fallback unless conversion is guaranteed to succeed.
+    if (/^[+-]?\d{1,37}(?:\.\d{1,38})?$/.test(literal))
       return compare(number, numericText);
   }
   return `CASE WHEN ${numericText} IS NOT NULL THEN ${compare(number, numericText)} ELSE ${stringComparison} END`;
@@ -295,11 +297,21 @@ export function emitComparisonOperand(
     if (fieldType === "DATE") {
       const iso = parseQlikDateLiteral(expression.value, "YYYY-MM-DD");
       if (iso) return `DATE '${iso}'`;
+      const localized = environment.dateFormat
+        ? parseQlikDateLiteral(expression.value, environment.dateFormat)
+        : undefined;
+      if (localized) return `DATE '${localized}'`;
+      fail(
+        "DATE_COMPARISON_LITERAL_UNSUPPORTED",
+        "La comparación DATE requiere una fecha válida en formato ISO o DateFormat soportado",
+        "DATE",
+        0,
+      );
     }
     // A known text/numeric/other field must never acquire a DATE literal
     // solely because a global DateFormat is present. Keep the legacy fallback
     // only when metadata is absent.
-    if ((!fieldType || fieldType === "DATE") && environment.dateFormat) {
+    if (!fieldType && environment.dateFormat) {
       const iso = parseQlikDateLiteral(
         expression.value,
         environment.dateFormat,
@@ -325,6 +337,12 @@ export function parseQlikDateLiteral(
     month = Number(match[1]);
     day = Number(match[2]);
     year = Number(match[3]);
+  } else if (format === "D/M/YYYY" || format === "DD/MM/YYYY") {
+    match = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!match) return undefined;
+    day = Number(match[1]);
+    month = Number(match[2]);
+    year = Number(match[3]);
   } else if (format === "YYYY-MM-DD") {
     match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     if (!match) return undefined;
@@ -335,7 +353,10 @@ export function parseQlikDateLiteral(
     return undefined;
   }
 
-  const date = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1 || year > 9999) return undefined;
+  // Date.UTC interprets years 0..99 as 1900..1999.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   if (
     date.getUTCFullYear() !== year ||
     date.getUTCMonth() !== month - 1 ||
