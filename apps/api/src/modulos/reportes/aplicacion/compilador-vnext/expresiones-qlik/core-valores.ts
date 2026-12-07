@@ -160,6 +160,8 @@ export function emitNumericValue(
       return qlikSerialFromTimestamp(
         qlikTimestampFromTyped(expression, identifier, environment),
       );
+    if (esTipoTextoBigQuery(fieldType))
+      return qlikNumericOrTemporal(identifier);
     return environment.identifierQualifier
       ? identifier
       : qlikNumericOrTemporal(identifier);
@@ -340,6 +342,8 @@ export function emitNumericArgument(
   environment: EntornoExpresionQlik,
 ): string {
   if (expression.kind === "identifier") {
+    if (environment.dualComponents?.[expression.name])
+      return emitNumericComponent(expression, environment);
     const fieldType = tipoCampoBigQuery(expression.name, environment);
     if (esTipoNumericoBigQuery(fieldType))
       return qualifiedIdentifier(expression.name, environment);

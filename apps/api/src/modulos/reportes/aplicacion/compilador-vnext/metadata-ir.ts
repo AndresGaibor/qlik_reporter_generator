@@ -10,6 +10,7 @@ import type {
   RelacionVNext,
 } from "./ir.js";
 import { parseSimpleSelect, stripTicks } from "./metadata-ir-consulta.js";
+import { inferirExpresion } from "./metadata-ir-expresion.js";
 import type { DiagnosticoVNext } from "./modelo.js";
 
 const NUMERIC_TYPES = new Set([
@@ -112,6 +113,7 @@ function enriquecerRelacion(
     const metadata = inferirProyecciones(
       relation.projections,
       input.fieldMetadata,
+      input.dualComponents,
     );
     return {
       ...relation,
@@ -343,7 +345,10 @@ function enriquecerUnpivot(
   const values = relation.valueFields
     .map((field) => input.fieldMetadata?.[field])
     .filter(Boolean) as MetadataCampoIRVNext[];
-  const merged = mergeMetadata(values);
+  const merged =
+    values.length === relation.valueFields.length
+      ? mergeMetadata(values)
+      : undefined;
   if (merged) metadata[relation.dataField] = { ...merged, mode: "NULLABLE" };
   return { ...relation, fieldMetadata: metadata, sourceRefs: input.sourceRefs };
 }
@@ -351,141 +356,18 @@ function enriquecerUnpivot(
 function inferirProyecciones(
   projections: readonly { expression: string; alias: string }[],
   input?: Readonly<Record<string, MetadataCampoIRVNext>>,
+  dualComponents?: RelacionVNext["dualComponents"],
 ): Readonly<Record<string, MetadataCampoIRVNext>> {
   const result: Record<string, MetadataCampoIRVNext> = {};
   for (const projection of projections) {
-    const inferred = inferirExpresion(projection.expression, input);
+    const inferred = inferirExpresion(
+      projection.expression,
+      input,
+      dualComponents,
+    );
     if (inferred) result[projection.alias] = inferred;
   }
   return result;
-}
-
-function inferirExpresion(
-  expression: string,
-  input?: Readonly<Record<string, MetadataCampoIRVNext>>,
-): MetadataCampoIRVNext | undefined {
-  let ast: ExprQlik;
-  try {
-    ast = parsearExpresionQlik(expression);
-  } catch {
-    return undefined;
-  }
-  const infer = (node: ExprQlik): MetadataCampoIRVNext | undefined => {
-    if (node.kind === "identifier")
-      return lookupCaseInsensitive(input ?? {}, node.name)?.value;
-    if (node.kind === "number")
-      return {
-        type: /^[-+]?\d+$/.test(node.raw) ? "INT64" : "NUMERIC",
-        mode: "REQUIRED",
-      };
-    if (node.kind === "string") return { type: "STRING", mode: "REQUIRED" };
-    if (node.kind === "unary") {
-      if (["not", "bitnot"].includes(node.operator))
-        return { type: "INT64", mode: "NULLABLE" };
-      return infer(node.operand);
-    }
-    if (node.kind === "binary") {
-      if (node.operator === "&") return { type: "STRING", mode: "NULLABLE" };
-      if (!["+", "-", "*", "/"].includes(node.operator))
-        return { type: "INT64", mode: "NULLABLE" };
-      return mergeNumeric(
-        infer(node.left),
-        infer(node.right),
-        node.operator === "/",
-      );
-    }
-    if (node.kind !== "call") return undefined;
-    const name = node.name.toLowerCase();
-    if (
-      [
-        "year",
-        "month",
-        "day",
-        "week",
-        "weekyear",
-        "quarter",
-        "hour",
-        "minute",
-        "second",
-        "len",
-        "index",
-        "match",
-        "mixmatch",
-        "wildmatch",
-        "matchregex",
-        "matchregexi",
-        "isnull",
-        "count",
-        "numericcount",
-        "textcount",
-      ].includes(name)
-    )
-      return { type: "INT64", mode: "NULLABLE" };
-    if (
-      [
-        "upper",
-        "lower",
-        "capitalize",
-        "trim",
-        "ltrim",
-        "rtrim",
-        "left",
-        "right",
-        "mid",
-        "replace",
-        "keepchar",
-        "purgechar",
-      ].includes(name)
-    )
-      return { type: "STRING", mode: "NULLABLE" };
-    if (["sum", "min", "max"].includes(name))
-      return node.args[0] ? infer(node.args[0]) : undefined;
-    if (name === "avg") {
-      const arg = node.args[0] ? infer(node.args[0]) : undefined;
-      if (!arg || !NUMERIC_TYPES.has(arg.type)) return undefined;
-      return {
-        ...arg,
-        type: arg.type === "INT64" ? "FLOAT64" : arg.type,
-        mode: "NULLABLE",
-      };
-    }
-    if (["date", "makedate"].includes(name))
-      return { type: "DATE", mode: "NULLABLE" };
-    if (["timestamp", "timestamp#"].includes(name))
-      return { type: "TIMESTAMP", mode: "NULLABLE" };
-    return undefined;
-  };
-  return infer(ast);
-}
-
-function mergeNumeric(
-  left?: MetadataCampoIRVNext,
-  right?: MetadataCampoIRVNext,
-  division = false,
-): MetadataCampoIRVNext | undefined {
-  if (
-    !left ||
-    !right ||
-    !NUMERIC_TYPES.has(left.type) ||
-    !NUMERIC_TYPES.has(right.type)
-  )
-    return undefined;
-  const types = new Set([left.type, right.type]);
-  const type =
-    division || types.has("FLOAT64")
-      ? "FLOAT64"
-      : types.has("BIGNUMERIC")
-        ? "BIGNUMERIC"
-        : types.has("NUMERIC")
-          ? "NUMERIC"
-          : "INT64";
-  return {
-    type,
-    mode:
-      left.mode === "REQUIRED" && right.mode === "REQUIRED"
-        ? "REQUIRED"
-        : "NULLABLE",
-  };
 }
 
 function mergeMetadata(

@@ -207,13 +207,16 @@ export function emitComparisonCondition(
     environment,
   );
   const operator = expression.operator === "<>" ? "!=" : expression.operator;
-  const mixed = emitMixedNumericTextComparison(
-    expression,
-    left,
-    right,
-    operator,
-    environment,
-  );
+  const dual = emitDualComparison(expression, operator, environment);
+  const mixed =
+    dual ??
+    emitMixedNumericTextComparison(
+      expression,
+      left,
+      right,
+      operator,
+      environment,
+    );
   const comparison = mixed ?? `${left} ${operator} ${right}`;
   // Retain the legacy Qlik-script rule for <>; Dataflow-generated NULL guards
   // are compiled separately and must not be inferred from the operator alone.
@@ -233,6 +236,43 @@ function comparisonKind(
   if (esTipoNumericoBigQuery(type)) return "number";
   if (type === "STRING") return "text";
   return undefined;
+}
+
+function emitDualComparison(
+  expression: Extract<ExprQlik, { kind: "binary" }>,
+  operator: string,
+  environment: EntornoExpresionQlik,
+): string | undefined {
+  const isDual = (operand: ExprQlik) =>
+    operand.kind === "identifier" &&
+    !!environment.dualComponents?.[operand.name];
+  if (!isDual(expression.left) && !isDual(expression.right)) return undefined;
+  const numeric = (operand: ExprQlik): string | undefined => {
+    if (isDual(operand)) return emitNumericComponent(operand, environment);
+    const kind = comparisonKind(operand, environment);
+    if (kind === "number") return emitValue(operand, environment);
+    if (kind !== "text") return undefined;
+    if (environment.decimalSep && environment.decimalSep !== ".")
+      fail(
+        "MIXED_COMPARISON_LOCALE_UNSUPPORTED",
+        "La comparación dual requiere validar el formato decimal de Qlik",
+        expression.operator,
+        0,
+      );
+    return `SAFE_CAST(${emitTextValue(operand, environment)} AS BIGNUMERIC)`;
+  };
+  const left = numeric(expression.left);
+  const right = numeric(expression.right);
+  if (!left || !right)
+    fail(
+      "DUAL_COMPARISON_TYPE_UNKNOWN",
+      "La comparación dual requiere componentes numéricos o tipos conocidos en ambos operandos",
+      expression.operator,
+      0,
+    );
+  const textLeft = emitTextValue(expression.left, environment);
+  const textRight = emitTextValue(expression.right, environment);
+  return `CASE WHEN ${left} IS NOT NULL AND ${right} IS NOT NULL THEN ${left} ${operator} ${right} ELSE ${textLeft} ${operator} ${textRight} END`;
 }
 
 function emitMixedNumericTextComparison(

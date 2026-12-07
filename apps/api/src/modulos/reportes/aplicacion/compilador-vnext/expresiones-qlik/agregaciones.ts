@@ -49,7 +49,10 @@ export function emitBasicAggregation(
       ? tipoCampoBigQuery(argument.name, environment)
       : undefined;
   const value =
-    knownType && ["sum", "min", "max", "avg"].includes(name)
+    (knownType ||
+      (argument.kind === "identifier" &&
+        environment.dualComponents?.[argument.name])) &&
+    ["sum", "min", "max", "avg"].includes(name)
       ? emitNumericArgument(argument, environment)
       : emitValue(argument, environment);
   return `${name.toUpperCase()}(${distinct}${value})`;
