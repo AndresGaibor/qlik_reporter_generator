@@ -13,7 +13,7 @@ afterEach(() => {
   container = undefined;
 });
 
-test("describe la paginación usando el término reportes", () => {
+test("describe la paginación usando el término reportes y el rango", () => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -26,10 +26,13 @@ test("describe la paginación usando el término reportes", () => {
         onIrPagina={() => undefined}
         inicio={0}
         total={12}
+        porPagina={10}
+        onPorPaginaChange={() => undefined}
       />,
     );
   });
 
-  expect(container.textContent).toContain("12 reportes");
+  expect(container.textContent).toContain("1–10 de 12 reportes");
+  expect(container.textContent).toContain("Página 1 de 2");
   expect(container.textContent).not.toContain("automatizaciones");
 });

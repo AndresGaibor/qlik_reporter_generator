@@ -17,7 +17,7 @@ export function HeaderLink({
     <Link
       to={to}
       className={[
-        "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        "relative flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500",
         activo
           ? "bg-brand-50 text-brand-800"
           : "text-ink-700 hover:bg-hover hover:text-ink-900",
@@ -50,7 +50,7 @@ export function BarraUsuario({
 }) {
   return (
     <details className="group relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-hover [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 [&::-webkit-details-marker]:hidden">
         <Avatar iniciales={inicialesDe(nombre)} src={avatarUrl} tam="md" />
         <span className="hidden max-w-52 truncate font-semibold text-ink-900 lg:inline-block">
           {nombre}

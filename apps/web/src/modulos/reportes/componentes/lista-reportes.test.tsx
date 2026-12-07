@@ -82,7 +82,7 @@ test("usa la fecha de creación cuando el reporte nunca se ha ejecutado", () => 
           espacioId: "sp-1",
           espacioNombre: "Comercial",
           creadoEn: "2026-08-19T10:05:00Z",
-          modificadoEn: "2026-08-20T12:00:00Z",
+          modificadoEn: "2026-08-18T12:00:00Z",
           ultimaEjecucionEn: null,
         },
       ],
@@ -224,9 +224,7 @@ test("el nombre es un enlace neutro, sin subrayado ni verde de marca", () => {
 });
 
 test("abre el detalle desde la fila y aísla las acciones", async () => {
-  const asignar = vi
-    .spyOn(window.location, "assign")
-    .mockImplementation(() => undefined);
+  const asignar = vi.fn();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -245,12 +243,13 @@ test("abre el detalle desde la fila y aísla las acciones", async () => {
         ]}
         idEjecutando={null}
         onEjecutar={onEjecutar}
+        onAbrirDetalle={asignar}
         hayFiltros={false}
       />,
     ),
   );
 
-  const fila = container.querySelector("tr");
+  const fila = container.querySelector<HTMLTableRowElement>("tbody tr");
   act(() => fila?.click());
   expect(asignar).toHaveBeenCalledWith(
     "/reportes/88888888-8888-4888-8888-888888888888",
@@ -267,12 +266,13 @@ test("abre el detalle desde la fila y aísla las acciones", async () => {
   const seleccion = vi.spyOn(window, "getSelection").mockReturnValue({
     toString: () => "texto seleccionado",
   } as unknown as Selection);
-  const celda = container.querySelector("td[data-etiqueta='Espacio']");
+  const celda = container.querySelector<HTMLElement>(
+    "td[data-etiqueta='Espacio']",
+  );
   act(() => celda?.click());
   expect(asignar).not.toHaveBeenCalled();
 
   seleccion.mockRestore();
-  asignar.mockRestore();
 });
 
 test("abre el menú de acciones, navega con el teclado, cierra con Escape y devuelve el foco", async () => {

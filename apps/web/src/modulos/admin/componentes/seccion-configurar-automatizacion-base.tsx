@@ -196,7 +196,7 @@ export function SeccionConfigurarAutomatizacionBase({
             <button
               type="submit"
               disabled={guardarBase.isPending || !idManual.trim()}
-              className="rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
+              className="rounded-md bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
             >
               {guardarBase.isPending ? "Guardando..." : "Guardar ID"}
             </button>

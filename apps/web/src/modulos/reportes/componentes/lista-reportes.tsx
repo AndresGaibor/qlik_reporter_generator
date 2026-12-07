@@ -2,6 +2,7 @@ import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
 import type { ResumenReporte } from "@qlik/contratos";
 import {
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   useEffect,
@@ -19,6 +20,8 @@ interface Props {
   hayFiltros: boolean;
   soloBusqueda?: boolean;
   onLimpiarFiltros?: () => void;
+  /** Seam para pruebas; por defecto navega con location.assign. */
+  onAbrirDetalle?: (url: string) => void;
   pie?: ReactNode;
 }
 
@@ -31,6 +34,7 @@ export function ListaReportes({
   hayFiltros,
   soloBusqueda = false,
   onLimpiarFiltros,
+  onAbrirDetalle,
   pie,
 }: Props) {
   if (reportes.length === 0) {
@@ -112,8 +116,12 @@ export function ListaReportes({
               <tr
                 key={reporte.id}
                 tabIndex={-1}
-                onClick={(evento) => alHacerClicFila(evento, detalleUrl)}
-                onKeyDown={(evento) => alHacerClicFila(evento, detalleUrl)}
+                onClick={(evento) =>
+                  alHacerClicFila(evento, detalleUrl, onAbrirDetalle)
+                }
+                onKeyDown={(evento) =>
+                  alHacerClicFila(evento, detalleUrl, onAbrirDetalle)
+                }
                 className="block cursor-pointer border-b border-line-200 px-4 py-2 transition-colors duration-150 last:border-b-0 hover:bg-hover focus-within:bg-hover lg:table-row lg:px-0 lg:py-0"
               >
                 <td
@@ -256,8 +264,16 @@ function NombreReporte({ nombre, href }: { nombre: string; href: string }) {
 function alHacerClicFila(
   evento: MouseEvent<HTMLTableRowElement> | KeyboardEvent<HTMLTableRowElement>,
   detalleUrl: string,
+  alAbrir?: (url: string) => void,
 ) {
   if (evento.defaultPrevented) return;
+  const objetivo = evento.target as HTMLElement | null;
+  if (
+    objetivo?.closest(
+      "a, button, input, select, textarea, [role='menu'], [role='menuitem']",
+    )
+  )
+    return;
   if ("key" in evento) {
     if (evento.key !== "Enter" && evento.key !== " ") return;
     evento.preventDefault();
@@ -269,15 +285,9 @@ function alHacerClicFila(
     evento.altKey
   )
     return;
-  const objetivo = evento.target as HTMLElement | null;
-  if (
-    objetivo?.closest(
-      "a, button, input, select, textarea, [role='menu'], [role='menuitem']",
-    )
-  )
-    return;
   if (window.getSelection()?.toString()) return;
-  window.location.assign(detalleUrl);
+  if (alAbrir) alAbrir(detalleUrl);
+  else window.location.assign(detalleUrl);
 }
 
 function MenuAccionesReporte({
@@ -306,7 +316,7 @@ function MenuAccionesReporte({
       )
         setAbierto(false);
     };
-    const alEscape = (evento: KeyboardEvent) => {
+    const alEscape = (evento: globalThis.KeyboardEvent) => {
       if (evento.key !== "Escape") return;
       setAbierto(false);
       disparadorRef.current?.focus();

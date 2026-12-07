@@ -195,7 +195,7 @@ export function PaginaLogin() {
 
             <Button
               type="submit"
-              className="w-full rounded-md bg-brand-600 py-2 font-medium text-white transition hover:bg-brand-700"
+              className="w-full rounded-md bg-brand-700 py-2 font-medium text-white transition hover:bg-brand-800"
               disabled={
                 cargando || (modoAvanzado ? !hostManual.trim() : !correo.trim())
               }

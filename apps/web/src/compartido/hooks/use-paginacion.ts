@@ -2,16 +2,22 @@ import { useCallback, useEffect, useState } from "react";
 
 const ELEMENTOS_POR_PAGINA = 10;
 
-export function usePaginacion<T>(lista: T[]) {
+export function usePaginacion<T>(
+  lista: T[],
+  tamanoPagina = ELEMENTOS_POR_PAGINA,
+) {
   const [pagina, setPagina] = useState(1);
+  const [tamanoPrevio, setTamanoPrevio] = useState(tamanoPagina);
 
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(lista.length / ELEMENTOS_POR_PAGINA),
-  );
+  if (tamanoPagina !== tamanoPrevio) {
+    setTamanoPrevio(tamanoPagina);
+    setPagina(1);
+  }
+
+  const totalPaginas = Math.max(1, Math.ceil(lista.length / tamanoPagina));
   const paginaSegura = Math.min(pagina, totalPaginas);
-  const inicio = (paginaSegura - 1) * ELEMENTOS_POR_PAGINA;
-  const items = lista.slice(inicio, inicio + ELEMENTOS_POR_PAGINA);
+  const inicio = (paginaSegura - 1) * tamanoPagina;
+  const items = lista.slice(inicio, inicio + tamanoPagina);
 
   useEffect(() => {
     if (pagina > totalPaginas) setPagina(totalPaginas);

@@ -357,7 +357,13 @@ export function LayoutPrincipal() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-8 sm:py-8 lg:px-12">
+        <main
+          className={`mx-auto w-full flex-1 px-4 py-6 sm:px-8 sm:py-8 lg:px-12 ${
+            ubicacion.pathname === "/reportes"
+              ? "max-w-[1680px]"
+              : "max-w-[1360px]"
+          }`}
+        >
           <VistaContext.Provider value={{ modoUsuarioFinal, esAdmin }}>
             <Outlet />
           </VistaContext.Provider>

@@ -89,3 +89,78 @@ export function extraerMensajeError(error: unknown): string | null {
   }
   return extraerMensajeError(registro.error);
 }
+
+const MESES_CORTOS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sept",
+  "oct",
+  "nov",
+  "dic",
+];
+
+interface FechaCalendario {
+  anio: number;
+  mes: number;
+  dia: number;
+}
+
+/** Las fechas YYYY-MM-DD son de calendario: no se convierten a instantes locales. */
+function parsearFechaCalendario(valor?: string): FechaCalendario | null {
+  if (!valor) return null;
+  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor.trim());
+  if (!coincidencia) return null;
+  const anio = Number(coincidencia[1]);
+  const mes = Number(coincidencia[2]);
+  const dia = Number(coincidencia[3]);
+  const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+  if (
+    fecha.getUTCFullYear() !== anio ||
+    fecha.getUTCMonth() !== mes - 1 ||
+    fecha.getUTCDate() !== dia
+  ) {
+    return null;
+  }
+  return { anio, mes, dia };
+}
+
+function presentarDiaCalendario(fecha: FechaCalendario): string {
+  return `${fecha.dia} ${MESES_CORTOS[fecha.mes - 1]}`;
+}
+
+/**
+ * Formatea un rango de fechas de calendario conservando los días originales
+ * en cualquier zona horaria. Devuelve null si alguna fecha es inválida.
+ */
+export function presentarPeriodoCalendario(
+  fechaInicial?: string,
+  fechaFinal?: string,
+): string | null {
+  const inicial = parsearFechaCalendario(fechaInicial);
+  const final = parsearFechaCalendario(fechaFinal);
+  if ((fechaInicial && !inicial) || (fechaFinal && !final)) return null;
+  if (inicial && final) {
+    if (
+      inicial.anio === final.anio &&
+      inicial.mes === final.mes &&
+      inicial.dia === final.dia
+    ) {
+      return `${presentarDiaCalendario(inicial)} ${inicial.anio}`;
+    }
+    if (inicial.anio === final.anio && inicial.mes === final.mes) {
+      return `${inicial.dia}–${final.dia} ${MESES_CORTOS[final.mes - 1]} ${final.anio}`;
+    }
+    if (inicial.anio === final.anio) {
+      return `${presentarDiaCalendario(inicial)} – ${presentarDiaCalendario(final)} ${final.anio}`;
+    }
+    return `${presentarDiaCalendario(inicial)} ${inicial.anio} – ${presentarDiaCalendario(final)} ${final.anio}`;
+  }
+  const unico = inicial ?? final;
+  return unico ? `${presentarDiaCalendario(unico)} ${unico.anio}` : null;
+}

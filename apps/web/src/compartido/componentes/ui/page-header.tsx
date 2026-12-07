@@ -1,16 +1,34 @@
+import { cn } from "@/compartido/utiles/cn";
 import type { ReactNode } from "react";
 
 interface PageHeaderProps {
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Sin separador inferior ni margen propio; el título baja a 24 px. */
+  compacto?: boolean;
 }
 
-export function PageHeader({ title, description, actions }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  description,
+  actions,
+  compacto = false,
+}: PageHeaderProps) {
   return (
-    <header className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-line-200 pb-5 sm:flex-row sm:gap-6">
+    <header
+      className={cn(
+        "flex flex-col items-start justify-between gap-4 sm:flex-row sm:gap-6",
+        !compacto && "mb-6 border-b border-line-200 pb-5",
+      )}
+    >
       <div className="min-w-0 flex-1">
-        <h1 className="font-display text-page-title font-semibold tracking-tight text-ink-900">
+        <h1
+          className={cn(
+            "font-display font-semibold tracking-tight text-ink-900",
+            compacto ? "text-[24px] leading-8" : "text-page-title",
+          )}
+        >
           {title}
         </h1>
         {description && (

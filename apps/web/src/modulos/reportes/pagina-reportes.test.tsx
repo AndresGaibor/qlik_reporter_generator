@@ -51,13 +51,11 @@ vi.mock("@/modulos/reportes/componentes/lista-reportes", () => ({
   ListaReportes: ({
     reportes,
     onEjecutar,
-    onCrearReporte,
     onLimpiarFiltros,
     hayFiltros,
   }: {
     reportes: Array<{ id: string; nombre: string }>;
     onEjecutar: (reporte: { id: string; nombre: string }) => void;
-    onCrearReporte?: () => void;
     onLimpiarFiltros?: () => void;
     hayFiltros: boolean;
   }) => (
@@ -70,11 +68,7 @@ vi.mock("@/modulos/reportes/componentes/lista-reportes", () => ({
           </button>
         </div>
       ))}
-      {reportes.length === 0 && !hayFiltros && onCrearReporte && (
-        <button type="button" onClick={onCrearReporte}>
-          Crear desde vacío
-        </button>
-      )}
+      {reportes.length === 0 && !hayFiltros && <p>No hay reportes</p>}
       {hayFiltros && onLimpiarFiltros && (
         <button type="button" onClick={onLimpiarFiltros}>
           Limpiar filtros
@@ -221,6 +215,27 @@ test("filtra filas locales por nombre/Dataflow y espacio sin consultar Automates
   expect(reportes).toBeDefined();
 });
 
+test("preserva el orden recibido al filtrar antes de paginar", () => {
+  const filas = [
+    {
+      id: "nuevo",
+      nombre: "Nuevo",
+      espacioNombre: "Ventas",
+      espacioId: "sp-1",
+    },
+    {
+      id: "viejo",
+      nombre: "Viejo",
+      espacioNombre: "Ventas",
+      espacioId: "sp-1",
+    },
+  ] as never;
+  expect(filtrarReportes(filas, "", "sp-1").map((fila) => fila.id)).toEqual([
+    "nuevo",
+    "viejo",
+  ]);
+});
+
 test("ejecutar desde la lista exige confirmación de riesgo y reintenta con H1", async () => {
   const h1 = "b".repeat(64);
   api.ejecutarReporte
@@ -328,7 +343,7 @@ test("ejecutar desde la lista abre la ejecución iniciada", async () => {
   );
 });
 
-test("abre el modal desde el encabezado y desde el estado vacío", async () => {
+test("el estado vacío no duplica el botón principal de creación", async () => {
   api.obtenerReportes.mockResolvedValueOnce([]);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -344,19 +359,12 @@ test("abre el modal desde el encabezado y desde el estado vacío", async () => {
     ),
   );
   await vi.waitFor(() =>
-    expect(container?.textContent).toContain("Crear desde vacío"),
+    expect(container?.textContent).toContain("No hay reportes"),
   );
-  const crearVacio = [...(container?.querySelectorAll("button") ?? [])].find(
-    (item) => item.textContent === "Crear desde vacío",
+  const crear = [...(container?.querySelectorAll("button") ?? [])].filter(
+    (item) => item.textContent === "Crear reporte",
   );
-  await act(async () =>
-    crearVacio?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
-  );
-  await vi.waitFor(() =>
-    expect(container?.textContent).toContain(
-      "Crea un reporte a partir de una plantilla de Dataflow",
-    ),
-  );
+  expect(crear).toHaveLength(1);
 });
 
 test("abre el modal desde el encabezado", async () => {

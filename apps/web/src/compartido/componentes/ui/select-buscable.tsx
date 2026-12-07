@@ -24,6 +24,8 @@ interface SelectBuscableProps {
   error?: boolean;
   placeholder?: string;
   etiqueta?: string;
+  /** Oculta la etiqueta visual; `etiqueta` sigue usándose como nombre accesible. */
+  mostrarEtiqueta?: boolean;
   /** Placeholder del input de búsqueda interno */
   searchPlaceholder?: string;
   /** Texto cuando no hay resultados */
@@ -40,6 +42,7 @@ export function SelectBuscable({
   error = false,
   placeholder = "Todos los espacios",
   etiqueta = "Filtrar por espacio",
+  mostrarEtiqueta = true,
   searchPlaceholder = "Buscar por nombre...",
   emptyText,
   allowClear = false,
@@ -97,7 +100,7 @@ export function SelectBuscable({
 
   return (
     <div className="relative w-full" ref={contenedorRef}>
-      {etiqueta && (
+      {etiqueta && mostrarEtiqueta && (
         <label
           htmlFor={disparadorId}
           className="block text-sm font-semibold text-ink-900 mb-1.5"
@@ -123,14 +126,13 @@ export function SelectBuscable({
             setAbierto(true);
           }
         }}
-        className={`w-full h-11 flex items-center justify-between px-3.5 rounded-md border bg-surface cursor-pointer shadow-card text-sm transition-all duration-150 ease-soft ${
+        className={`w-full h-10 flex items-center justify-between px-3 rounded-md border bg-surface cursor-pointer shadow-card text-sm transition-all duration-150 ease-soft ${
           abierto
             ? "border-brand-600 ring-2 ring-brand-100 shadow-panel"
             : "border-line-200 hover:border-line-300"
         } ${cargando ? "opacity-60 cursor-not-allowed" : ""}`}
       >
-        <div className="flex items-center gap-2.5 truncate min-w-0">
-          <Icon name="cloud" size="sm" className="text-obj-600 shrink-0" />
+        <div className="flex items-center gap-2 truncate min-w-0">
           {cargando ? (
             <span className="text-ink-400 font-normal">Cargando...</span>
           ) : opcionActual ? (
@@ -150,7 +152,7 @@ export function SelectBuscable({
               )}
             </div>
           ) : (
-            <span className="text-ink-400 font-normal">{placeholder}</span>
+            <span className="text-ink-500 font-normal">{placeholder}</span>
           )}
         </div>
 
@@ -158,7 +160,7 @@ export function SelectBuscable({
           <Icon
             name="chev"
             size="sm"
-            className={`text-ink-400 transition-transform duration-150 ${abierto ? "-rotate-90" : "rotate-90"}`}
+            className={`text-ink-400 transition-transform duration-150 ${abierto ? "rotate-90" : "-rotate-90"}`}
           />
         </div>
       </button>
@@ -191,7 +193,7 @@ export function SelectBuscable({
                     ?.focus();
                 }
               }}
-              className="h-10 w-full rounded-md border border-line-200 bg-surface pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
+              className="h-10 w-full rounded-md border border-line-200 bg-surface pl-8 pr-3 text-sm text-ink-900 placeholder:text-ink-500 focus:outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600"
             />
           </div>
 
@@ -215,10 +217,7 @@ export function SelectBuscable({
                     : "text-ink-700 hover:bg-hover"
                 }`}
               >
-                <span className="flex items-center gap-2">
-                  <Icon name="cloud" size="sm" className="text-ink-400" />
-                  {placeholder}
-                </span>
+                <span className="flex items-center gap-2">{placeholder}</span>
                 {!valorSeleccionado && (
                   <Icon name="check" size="sm" className="text-brand-600" />
                 )}
@@ -258,7 +257,7 @@ export function SelectBuscable({
                         )}
                       </div>
                       {opcion.espacioNombre && (
-                        <span className="text-xs text-ink-400 truncate">
+                        <span className="text-xs text-ink-500 truncate">
                           {opcion.espacioNombre}
                         </span>
                       )}
@@ -274,7 +273,7 @@ export function SelectBuscable({
                 );
               })
             ) : (
-              <div className="px-3 py-4 text-xs text-center text-ink-400">
+              <div className="px-3 py-4 text-xs text-center text-ink-500">
                 {textoVacio}
               </div>
             )}

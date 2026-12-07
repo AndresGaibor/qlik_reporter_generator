@@ -1,8 +1,11 @@
 import { useContextoVista } from "@/app/contexto-vista";
+import { ErrorClienteApi } from "@/compartido/api/cliente";
 import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
+import { Button } from "@/compartido/componentes/ui/button";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
 import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
+import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { useBusqueda } from "@/compartido/hooks/use-busqueda";
 import { useFiltroEspacioConPersistencia } from "@/compartido/hooks/use-filtro-espacio-con-persistencia";
@@ -47,6 +50,7 @@ export function PaginaReportes() {
     retry: false,
   });
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [porPagina, setPorPagina] = useState(10);
   const filtrados = useMemo(
     () => filtrarReportes(consulta.data ?? [], busquedaActiva, espacioId),
     [consulta.data, busquedaActiva, espacioId],
@@ -76,7 +80,7 @@ export function PaginaReportes() {
   };
   const puedeGestionarAcceso = (reporte: ResumenReporte) =>
     reporte.esPropietario === true || (esAdmin && !modoUsuarioFinal);
-  const paginacion = usePaginacion(filtrados);
+  const paginacion = usePaginacion(filtrados, porPagina);
   const ejecucion = useEjecutarReporte({
     reporteId: reporteAConfirmar?.id ?? null,
     tenantId: tenantActivo?.id,
@@ -86,10 +90,26 @@ export function PaginaReportes() {
   if (consulta.isLoading) return <EstadoCarga mensaje="Cargando reportes..." />;
   if (consulta.isError)
     return (
-      <EstadoError
-        mensaje={consulta.error.message}
-        onReintentar={() => void consulta.refetch()}
-      />
+      <PageLayout>
+        <PageHeader
+          compacto
+          title="Reportes"
+          actions={
+            <Button onClick={() => setModalAbierto(true)}>Crear reporte</Button>
+          }
+        />
+        <EstadoError
+          titulo="No se pudieron cargar los reportes"
+          descripcion="Inténtalo nuevamente."
+          mensaje={consulta.error.message}
+          referencia={
+            consulta.error instanceof ErrorClienteApi
+              ? consulta.error.referencia
+              : undefined
+          }
+          onReintentar={() => void consulta.refetch()}
+        />
+      </PageLayout>
     );
   return (
     <PageLayout>
@@ -104,6 +124,7 @@ export function PaginaReportes() {
           espacioFiltrado={espacioId}
           onEspacioChange={establecerEspacioId}
           totalResultados={filtrados.length}
+          totalReportes={consulta.data?.length ?? 0}
           onCrearReporte={() => setModalAbierto(true)}
         />
         <ListaReportes
@@ -115,21 +136,23 @@ export function PaginaReportes() {
           onCompartir={setReporteCompartiendo}
           puedeCompartir={puedeGestionarAcceso}
           hayFiltros={Boolean(busquedaActiva || espacioId)}
-          onCrearReporte={() => setModalAbierto(true)}
+          soloBusqueda={Boolean(busquedaActiva) && !espacioId}
           onLimpiarFiltros={() => {
             limpiar();
             establecerEspacioId("");
           }}
+          pie={
+            <PaginacionLista
+              paginaActual={paginacion.paginaActual}
+              totalPaginas={paginacion.totalPaginas}
+              onIrPagina={paginacion.irPagina}
+              inicio={(paginacion.paginaActual - 1) * porPagina}
+              total={filtrados.length}
+              porPagina={porPagina}
+              onPorPaginaChange={setPorPagina}
+            />
+          }
         />
-        {filtrados.length > 10 ? (
-          <PaginacionLista
-            paginaActual={paginacion.paginaActual}
-            totalPaginas={paginacion.totalPaginas}
-            onIrPagina={paginacion.irPagina}
-            inicio={(paginacion.paginaActual - 1) * 10}
-            total={filtrados.length}
-          />
-        ) : null}
         {modalAbierto && (
           <ModalCrearReporteDesdePlantilla
             abierto

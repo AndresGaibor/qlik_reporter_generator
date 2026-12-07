@@ -4,16 +4,16 @@ import {
   preflightDataflowReporte,
 } from "@/modulos/reportes/api";
 import type { RiesgoConfirmacionPendiente } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
+import { presentarPeriodoCalendario } from "@/modulos/reportes/utiles-presentacion-reporte";
 import type { TenantSesionDisponible } from "@qlik/contratos/autenticacion";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, FileText, Play, X } from "lucide-react";
+import { AlertTriangle, Play, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 
 interface ReporteEjecutable {
   id: string;
   nombre: string;
   espacioNombre?: string | null;
-  carpetaDescargas?: string;
 }
 
 interface Props {
@@ -108,7 +108,7 @@ export function ModalConfirmarEjecucion({
         tabIndex={-1}
         aria-modal="true"
         aria-labelledby={tituloId}
-        aria-describedby={descripcionId}
+        aria-describedby={riesgoPendiente ? descripcionId : undefined}
         aria-busy={ejecutando}
         className="static m-0 w-full max-w-[560px] rounded-xl border border-line-200 bg-surface p-6 shadow-lg"
       >
@@ -168,26 +168,21 @@ export function ModalConfirmarEjecucion({
         ) : (
           <>
             <div className="flex items-start justify-between gap-4">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-app text-brand-700">
-                  <FileText className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h2
-                    id={tituloId}
-                    className="text-xl font-semibold text-ink-900"
-                  >
-                    Ejecutar reporte
-                  </h2>
-                  <p className="mt-1 truncate text-sm font-medium text-ink-800">
-                    {reporte.nombre}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-ink-500">
-                    {reporte.espacioNombre ?? "Personal"}
-                    <span aria-hidden="true"> · </span>
-                    {tenant?.nombre ?? tenant?.host ?? "Entorno activo"}
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h2
+                  id={tituloId}
+                  className="text-xl font-semibold text-ink-900"
+                >
+                  Ejecutar reporte
+                </h2>
+                <p className="mt-1 truncate text-sm font-medium text-ink-800">
+                  {reporte.nombre}
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-500">
+                  {reporte.espacioNombre ?? "Personal"}
+                  <span aria-hidden="true"> · </span>
+                  {tenant?.nombre ?? tenant?.host ?? "Entorno activo"}
+                </p>
               </div>
               <button
                 ref={cerrarRef}
@@ -201,29 +196,28 @@ export function ModalConfirmarEjecucion({
               </button>
             </div>
 
-            <p id={descripcionId} className="mt-4 text-sm text-ink-600">
-              Revisa el alcance y la estimación antes de iniciar el
-              procesamiento.
-            </p>
-
             <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <Dato
-                etiqueta="Periodo"
-                valor={presentarPeriodo(
+                etiqueta="Período"
+                valor={presentarPeriodoCalendario(
                   resumen.data?.rangoTemporal?.fechaInicial,
                   resumen.data?.rangoTemporal?.fechaFinal,
                 )}
                 cargando={cargandoEstimaciones && !resumen.data}
               />
               <Dato
-                etiqueta="Campos"
+                etiqueta="Campos incluidos"
                 valor={
-                  resumen.data ? `${resumen.data.campos.length} campos` : null
+                  resumen.data
+                    ? `${resumen.data.campos.length} ${
+                        resumen.data.campos.length === 1 ? "campo" : "campos"
+                      }`
+                    : null
                 }
                 cargando={cargandoEstimaciones && !resumen.data}
               />
               <Dato
-                etiqueta="Volumen estimado"
+                etiqueta="Datos estimados a procesar"
                 valor={
                   validado && preflight.data
                     ? formatearBytes(preflight.data.bytesProcesados)
@@ -232,7 +226,7 @@ export function ModalConfirmarEjecucion({
                 cargando={cargandoEstimaciones && !preflight.data}
               />
               <Dato
-                etiqueta="Costo estimado de BigQuery"
+                etiqueta="Costo estimado"
                 valor={
                   validado && preflight.data
                     ? formatearCosto(preflight.data.costoEstimadoUsd)
@@ -241,15 +235,20 @@ export function ModalConfirmarEjecucion({
                 cargando={cargandoEstimaciones && !preflight.data}
               />
               <Dato
-                etiqueta="Destino de los archivos"
-                valor={
-                  reporte.carpetaDescargas
-                    ? `Carpeta privada: ${reporte.carpetaDescargas}`
-                    : "Tu carpeta privada de descargas"
-                }
+                etiqueta="Destino"
+                valor="Carpeta privada del módulo Descargas"
                 className="sm:col-span-2"
               />
             </dl>
+
+            {!cargandoEstimaciones &&
+              !errorEstimaciones &&
+              !(validado && preflight.data) && (
+                <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  No se pudo estimar el costo. Si continúas, el costo de
+                  procesamiento será desconocido antes de la ejecución.
+                </p>
+              )}
 
             {errorEstimaciones && (
               <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -273,11 +272,6 @@ export function ModalConfirmarEjecucion({
                 ejecutarse.
               </p>
             )}
-
-            <p className="mt-4 text-sm text-ink-600">
-              Los archivos generados se guardarán en la carpeta privada de
-              descargas del reporte.
-            </p>
 
             <div className="mt-6 flex justify-end gap-2">
               <Button
@@ -312,9 +306,7 @@ function Dato({
 }) {
   return (
     <div className={className}>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-ink-400">
-        {etiqueta}
-      </dt>
+      <dt className="text-sm font-semibold text-ink-600">{etiqueta}</dt>
       <dd className="mt-1 text-sm font-medium text-ink-800">
         {cargando ? (
           <span
@@ -331,24 +323,18 @@ function Dato({
   );
 }
 
-function presentarPeriodo(
-  fechaInicial?: string,
-  fechaFinal?: string,
-): string | null {
-  if (fechaInicial && fechaFinal) return `${fechaInicial} al ${fechaFinal}`;
-  return fechaInicial ?? fechaFinal ?? null;
-}
-
 function formatearBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(2)} KiB`;
-  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(2)} MiB`;
-  return `${(bytes / 1024 ** 3).toFixed(2)} GiB`;
+  const numero = (valor: number) =>
+    new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2 }).format(valor);
+  if (bytes < 1024) return `${numero(bytes)} B`;
+  if (bytes < 1024 ** 2) return `${numero(bytes / 1024)} KiB`;
+  if (bytes < 1024 ** 3) return `${numero(bytes / 1024 ** 2)} MiB`;
+  return `${numero(bytes / 1024 ** 3)} GiB`;
 }
 
 function formatearCosto(costo: number): string {
-  if (costo > 0 && costo < 0.01) return "< $0.01 USD";
-  return `$${costo.toLocaleString("en-US", {
+  if (costo > 0 && costo < 0.01) return "Menos de $0,01 USD";
+  return `$${costo.toLocaleString("es-EC", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })} USD`;

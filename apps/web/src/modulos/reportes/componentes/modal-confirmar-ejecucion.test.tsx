@@ -88,14 +88,18 @@ test("no consulta estimaciones mientras el modal está cerrado", () => {
 
 test("muestra identificación, periodo, campos, volumen y costo estimados", async () => {
   const vista = montar();
-  await vi.waitFor(() => expect(vista.textContent).toContain("1.00 GiB"));
+  await vi.waitFor(() => expect(vista.textContent).toContain("1 GiB"));
   expect(vista.textContent).toContain("Ejecutar reporte");
   expect(vista.textContent).toContain("Ventas");
   expect(vista.textContent).toContain("Comercial");
   expect(vista.textContent).toContain("Producción");
-  expect(vista.textContent).toContain("2026-01-01 al 2026-01-31");
+  expect(vista.textContent).toContain("1–31 ene 2026");
   expect(vista.textContent).toContain("2 campos");
-  expect(vista.textContent).toContain("$0.25 USD");
+  expect(vista.textContent).toContain("$0,25 USD");
+  expect(vista.textContent).toContain("Período");
+  expect(vista.textContent).toContain("Datos estimados a procesar");
+  expect(vista.textContent).toContain("Costo estimado");
+  expect(vista.textContent).not.toContain("No se pudo estimar el costo");
 });
 
 test("usa «No disponible» cuando la estimación no es válida y no muestra cero", async () => {
@@ -113,7 +117,54 @@ test("usa «No disponible» cuando la estimación no es válida y no muestra cer
   const vista = montar();
   await vi.waitFor(() => expect(vista.textContent).toContain("No disponible"));
   expect(vista.textContent).not.toContain("0 B");
-  expect(vista.textContent).not.toContain("$0.00 USD");
+  expect(vista.textContent).not.toContain("$0,00 USD");
+  expect(vista.textContent).toContain(
+    "No se pudo estimar el costo. Si continúas, el costo de procesamiento será desconocido antes de la ejecución.",
+  );
+});
+
+test("usa singular y rangos entre meses y años", async () => {
+  api.obtenerResumenReporte.mockResolvedValueOnce({
+    flujoId: "df-1",
+    nombre: "Ventas",
+    campos: [{ nombreVisible: "Cliente" }],
+    filtros: [],
+    rangoTemporal: {
+      campo: "fecha",
+      fechaInicial: "2026-12-28",
+      fechaFinal: "2027-01-03",
+    },
+    estado: "analizado",
+    advertencias: [],
+    analizadoEn: "2026-08-18T12:00:00Z",
+  });
+  const vista = montar();
+  await vi.waitFor(() =>
+    expect(vista.textContent).toContain("28 dic 2026 – 3 ene 2027"),
+  );
+  expect(vista.textContent).toContain("1 campo");
+  expect(vista.textContent).not.toContain("1 campos");
+});
+
+test("no muestra el período cuando la fecha de calendario es inválida", async () => {
+  api.obtenerResumenReporte.mockResolvedValueOnce({
+    flujoId: "df-1",
+    nombre: "Ventas",
+    campos: [{ nombreVisible: "Cliente" }],
+    filtros: [],
+    rangoTemporal: {
+      campo: "fecha",
+      fechaInicial: "2026-02-29",
+      fechaFinal: "2026-03-01",
+    },
+    estado: "analizado",
+    advertencias: [],
+    analizadoEn: "2026-08-18T12:00:00Z",
+  });
+  const vista = montar();
+  await vi.waitFor(() => expect(vista.textContent).toContain("1 campo"));
+  expect(vista.textContent).not.toContain("29 feb");
+  expect(vista.textContent).toContain("No disponible");
 });
 
 test("informa y permite reintentar cuando fallan las estimaciones", async () => {

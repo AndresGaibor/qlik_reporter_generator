@@ -720,30 +720,36 @@ export function filtrarFlujosVisibles(
       );
 }
 
+type ReporteConActividad = {
+  nombre: string;
+  creadoEn: string | null;
+  modificadoEn: string | null;
+  ultimaEjecucionEn: string | null;
+};
+
+function instanteActividad(valor: string | null): number {
+  if (!valor) return Number.NEGATIVE_INFINITY;
+  const instante = Date.parse(valor);
+  return Number.isNaN(instante) ? Number.NEGATIVE_INFINITY : instante;
+}
+
+/** Última actividad real: el instante más reciente entre creación, edición y ejecución. */
+function ultimaActividadReporte(reporte: ReporteConActividad): number {
+  return Math.max(
+    instanteActividad(reporte.ultimaEjecucionEn),
+    instanteActividad(reporte.creadoEn),
+    instanteActividad(reporte.modificadoEn),
+  );
+}
+
 function compararActividadReporte(
-  a: {
-    nombre: string;
-    creadoEn: string | null;
-    modificadoEn: string | null;
-    ultimaEjecucionEn: string | null;
-  },
-  b: {
-    nombre: string;
-    creadoEn: string | null;
-    modificadoEn: string | null;
-    ultimaEjecucionEn: string | null;
-  },
+  a: ReporteConActividad,
+  b: ReporteConActividad,
 ) {
-  const actividadA = Date.parse(
-    a.ultimaEjecucionEn ?? a.creadoEn ?? a.modificadoEn ?? "",
-  );
-  const actividadB = Date.parse(
-    b.ultimaEjecucionEn ?? b.creadoEn ?? b.modificadoEn ?? "",
-  );
-  const diferencia =
-    (Number.isNaN(actividadB) ? 0 : actividadB) -
-    (Number.isNaN(actividadA) ? 0 : actividadA);
-  return diferencia || a.nombre.localeCompare(b.nombre, "es");
+  const actividadA = ultimaActividadReporte(a);
+  const actividadB = ultimaActividadReporte(b);
+  if (actividadA !== actividadB) return actividadB > actividadA ? 1 : -1;
+  return a.nombre.localeCompare(b.nombre, "es");
 }
 
 function esEjecucionActiva(ejecucion: { estado: string }) {

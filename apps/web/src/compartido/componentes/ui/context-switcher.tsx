@@ -87,7 +87,7 @@ export function ContextSwitcher({
         <Icon
           name="chev"
           size="sm"
-          className={`ml-1 rotate-90 text-ink-400 transition-transform ${abierto ? "-rotate-90" : ""}`}
+          className={`ml-1 text-ink-400 transition-transform ${abierto ? "rotate-90" : "-rotate-90"}`}
         />
       </button>
 

@@ -356,6 +356,114 @@ describe("fachada /api/reportes para Dataflows", () => {
     );
   });
 
+  it("ordena por fecha real a través de meses y años, y desempata por nombre", async () => {
+    const listarUltimasEjecucionesPorFlujo = vi.fn(async () => [
+      {
+        flujoIdQlik: "df-2025",
+        ultimaEjecucionEn: new Date("2025-12-31T23:00:00Z"),
+      },
+      {
+        flujoIdQlik: "df-2026",
+        ultimaEjecucionEn: new Date("2026-01-02T08:00:00Z"),
+      },
+      {
+        flujoIdQlik: "df-b",
+        ultimaEjecucionEn: new Date("2026-06-01T10:00:00Z"),
+      },
+      {
+        flujoIdQlik: "df-a",
+        ultimaEjecucionEn: new Date("2026-06-01T10:00:00Z"),
+      },
+    ]);
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "df-viejo", name: "Viejo", createdAt: "2024-05-01T00:00:00Z" },
+          {
+            id: "df-2025",
+            name: "Fin de año",
+            createdAt: "2024-01-01T00:00:00Z",
+          },
+          {
+            id: "df-2026",
+            name: "Año nuevo",
+            createdAt: "2024-01-02T00:00:00Z",
+          },
+          { id: "df-b", name: "Beta", createdAt: "2024-01-03T00:00:00Z" },
+          { id: "df-a", name: "Alfa", createdAt: "2024-01-04T00:00:00Z" },
+        ]),
+      },
+      {
+        repositorioReportes: {
+          listarUltimasEjecucionesPorFlujo,
+          listarEjecuciones: vi.fn(async () => []),
+        } as never,
+      },
+    );
+
+    const respuesta = await app.request("/api/reportes");
+    const datos = (await respuesta.json()).datos;
+
+    expect(datos.map((reporte: { id: string }) => reporte.id)).toEqual([
+      "df-a",
+      "df-b",
+      "df-2026",
+      "df-2025",
+      "df-viejo",
+    ]);
+  });
+
+  it("usa la modificación posterior a la ejecución y deja al final los reportes sin fechas", async () => {
+    const listarUltimasEjecucionesPorFlujo = vi.fn(async () => [
+      {
+        flujoIdQlik: "df-ejecutado",
+        ultimaEjecucionEn: new Date("2026-08-10T10:00:00Z"),
+      },
+    ]);
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          {
+            id: "df-ejecutado",
+            name: "Ejecutado",
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-08-20T10:00:00Z",
+          },
+          {
+            id: "df-solo-creado",
+            name: "Solo creado",
+            createdAt: "2026-05-01T00:00:00Z",
+          },
+          { id: "df-sin-fechas", name: "Sin fechas" },
+        ]),
+      },
+      {
+        repositorioReportes: {
+          listarUltimasEjecucionesPorFlujo,
+          listarEjecuciones: vi.fn(async () => []),
+        } as never,
+      },
+    );
+
+    const respuesta = await app.request("/api/reportes");
+    const datos = (await respuesta.json()).datos;
+
+    expect(datos.map((reporte: { id: string }) => reporte.id)).toEqual([
+      "df-ejecutado",
+      "df-solo-creado",
+      "df-sin-fechas",
+    ]);
+    expect(datos[0]).toMatchObject({
+      ultimaEjecucionEn: "2026-08-10T10:00:00.000Z",
+      modificadoEn: "2026-08-20T10:00:00Z",
+    });
+    expect(datos[2]).toMatchObject({
+      ultimaEjecucionEn: null,
+      creadoEn: null,
+      modificadoEn: null,
+    });
+  });
+
   it("expone la carpeta canónica de descargas en lista y detalle", async () => {
     const app = appCon({
       listarFlujos: vi.fn(async () => [

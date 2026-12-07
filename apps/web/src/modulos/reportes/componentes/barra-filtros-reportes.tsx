@@ -19,6 +19,7 @@ interface Props {
   onAutorChange?: (id: string) => void;
   mostrarFiltroAutor?: boolean;
   totalResultados: number;
+  totalReportes?: number;
   onCrearReporte?: () => void;
 }
 
@@ -36,26 +37,54 @@ export function BarraFiltrosReportes({
   onAutorChange,
   mostrarFiltroAutor = false,
   totalResultados,
+  totalReportes,
   onCrearReporte,
 }: Props) {
+  const textoResultados =
+    totalReportes !== undefined && totalReportes !== totalResultados
+      ? `${totalResultados} de ${totalReportes} ${totalReportes === 1 ? "reporte" : "reportes"}`
+      : `${totalResultados} ${totalResultados === 1 ? "reporte" : "reportes"}`;
+
   return (
     <>
       <PageHeader
+        compacto
         title="Reportes"
-        description="Selecciona un reporte para ejecutarlo o consultar su información."
         actions={<Button onClick={onCrearReporte}>Crear reporte</Button>}
       />
 
-      <div className="rounded-lg border border-line-200 bg-surface p-3 sm:p-4">
-        <div
-          className={`grid grid-cols-1 items-end gap-3 ${
-            mostrarFiltroAutor
-              ? "md:grid-cols-[minmax(200px,1fr)_minmax(200px,1fr)_minmax(0,1.2fr)]"
-              : "md:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)]"
-          }`}
-        >
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <form onSubmit={buscar} className="relative w-full sm:w-[320px]">
+          <Icon
+            name="search"
+            size="sm"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400"
+          />
+          <Input
+            id="buscar-automatizaciones"
+            type="search"
+            value={busquedaTemp}
+            onChange={(evento) => setBusquedaTemp(evento.target.value)}
+            placeholder="Buscar por nombre"
+            aria-label="Buscar reportes por nombre"
+            className="pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {busquedaTemp && (
+            <button
+              type="button"
+              onClick={limpiar}
+              aria-label="Limpiar búsqueda"
+              className="absolute inset-y-0 right-1 grid w-8 place-items-center rounded text-ink-400 transition hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              <Icon name="x" size="sm" />
+            </button>
+          )}
+        </form>
+
+        <div className="w-full sm:w-[240px]">
           <SelectBuscable
-            etiqueta="Espacio"
+            etiqueta="Filtrar por espacio"
+            mostrarEtiqueta={false}
             placeholder="Todos los espacios"
             searchPlaceholder="Escribe el nombre del espacio…"
             emptyText="No encontramos ese espacio. Intenta con otro nombre."
@@ -65,10 +94,13 @@ export function BarraFiltrosReportes({
             valorSeleccionado={espacioFiltrado ?? ""}
             onSeleccionar={onEspacioChange}
           />
+        </div>
 
-          {mostrarFiltroAutor && (
+        {mostrarFiltroAutor && (
+          <div className="w-full sm:w-[220px]">
             <SelectBuscable
               etiqueta="Filtrar por autor"
+              mostrarEtiqueta={false}
               placeholder="Todos los autores"
               searchPlaceholder="Escribe el nombre del autor…"
               emptyText="No encontramos autor con ese nombre."
@@ -77,49 +109,15 @@ export function BarraFiltrosReportes({
               valorSeleccionado={autorFiltrado ?? ""}
               onSeleccionar={onAutorChange ?? (() => {})}
             />
-          )}
+          </div>
+        )}
 
-          <form onSubmit={buscar} className="space-y-1.5">
-            <div className="flex items-center justify-between gap-3">
-              <label
-                htmlFor="buscar-automatizaciones"
-                className="text-sm font-semibold text-ink-700"
-              >
-                Buscar
-              </label>
-              <span className="text-xs font-medium text-ink-400">
-                {totalResultados}{" "}
-                {totalResultados === 1 ? "reporte" : "reportes"}
-              </span>
-            </div>
-
-            <div className="relative">
-              <Icon
-                name="search"
-                size="sm"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"
-              />
-              <Input
-                id="buscar-automatizaciones"
-                type="search"
-                value={busquedaTemp}
-                onChange={(evento) => setBusquedaTemp(evento.target.value)}
-                placeholder="Buscar por nombre…"
-                className="pl-10 pr-10 shadow-card"
-              />
-              {busquedaTemp && (
-                <button
-                  type="button"
-                  onClick={limpiar}
-                  aria-label="Limpiar búsqueda"
-                  className="absolute inset-y-0 right-0 grid w-10 place-items-center text-ink-400 transition hover:text-ink-700"
-                >
-                  <Icon name="x" size="sm" />
-                </button>
-              )}
-            </div>
-          </form>
-        </div>
+        <p
+          aria-live="polite"
+          className="text-sm text-ink-500 sm:ml-auto sm:whitespace-nowrap"
+        >
+          {textoResultados}
+        </p>
       </div>
     </>
   );
