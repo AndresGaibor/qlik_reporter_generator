@@ -31,5 +31,5 @@ LIB CONNECT TO [Google BigQuery:Prod];
   Pmt(0.05,10,1000,0,0) AS pago,
   PV(0.05,10,-100,0,0) AS valor_presente,
   Rate(10,-100,1000,0,0) AS tasa
-GROUP BY categoria;
-SQL SELECT categoria, a, b, c, d, valor, etiqueta, peso, flujo, fecha, fecha2 FROM `p.d.agregados_financieros` ORDER BY id;
+GROUP BY categoria, a, b, c, d, valor, etiqueta, fecha, fecha2;
+SQL SELECT id, categoria, a, b, c, d, valor, etiqueta, peso, flujo, fecha, fecha2 FROM `p.d.agregados_financieros` ORDER BY id;

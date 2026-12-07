@@ -208,7 +208,11 @@ export function optimizarPlanRelacionalVNext(
           Object.values(mappings).some(
             (mapping) => mapping.relationId === rel.id,
           );
-        if (consumer?.op === "aggregate" && !anchored) {
+        if (
+          consumer?.op === "aggregate" &&
+          !anchored &&
+          !consumer.aggregationOrderBy?.length
+        ) {
           relations = relations
             .filter((candidate) => candidate.id !== rel.id)
             .map((candidate) =>
@@ -351,7 +355,11 @@ export function optimizarPlanRelacionalVNext(
             Object.values(mappings).some(
               (mapping) => mapping.relationId === rel.id,
             );
-          if (consumer?.op === "aggregate" && !anchored) {
+          if (
+            consumer?.op === "aggregate" &&
+            !anchored &&
+            !consumer.aggregationOrderBy?.length
+          ) {
             const projections = consumer.projections.map((projection) => {
               const expression = sustituirProyeccionEnExpresion(
                 projection.expression,

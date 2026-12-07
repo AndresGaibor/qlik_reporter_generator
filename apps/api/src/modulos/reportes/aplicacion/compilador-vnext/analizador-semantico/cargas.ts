@@ -9,6 +9,10 @@ import {
 import type { RelacionVNext } from "../ir.js";
 import type { SourceSpan } from "../modelo.js";
 import type { EspecificacionLoadVNext } from "../parser-carga.js";
+import {
+  analizarAmbitoAgregacion,
+  validarAmbitoInterRegistro,
+} from "./agregaciones.js";
 import { fail } from "./errores.js";
 import type { EstadoAnalisisSemantico } from "./estado.js";
 import { resolverLookups, resolverMapSubstringLookups } from "./lookups.js";
@@ -27,6 +31,7 @@ export function aplicarCarga(
   sourceTableName?: string,
 ): string {
   let current = estado.byId(sourceId);
+  const isAggregate = analizarAmbitoAgregacion(load.spec, load.span);
   const mappingLookups = resolverLookups(
     load.spec.fields,
     estado.mappings,
@@ -84,6 +89,7 @@ export function aplicarCarga(
       load.span,
     );
 
+  validarAmbitoInterRegistro(isAggregate, hasStatefulSemantics, load.span);
   if (hasStatefulSemantics) {
     if (!["none", "noconcatenate"].includes(load.prefix.type))
       fail(
@@ -244,7 +250,7 @@ export function aplicarCarga(
     load.prefix.type === "mapping",
   );
 
-  if (load.spec.groupBy.length > 0) {
+  if (isAggregate) {
     if (mappingLookups.length > 0)
       fail(
         "APPLYMAP_RELATIONAL_CONTEXT_UNSUPPORTED",
@@ -257,8 +263,8 @@ export function aplicarCarga(
       input: current.id,
       projections: load.spec.fields,
       groupBy: load.spec.groupBy,
-      aggregationOrderBy: current.orderBy,
-      orderBy: current.orderBy,
+      aggregationOrderBy:
+        load.spec.orderBy.length > 0 ? load.spec.orderBy : current.orderBy,
       fields: load.spec.fields.map((field) => field.alias),
       schemaKnown: true,
       dualFields: projectionAnalysis.dualFields,
@@ -299,7 +305,7 @@ export function aplicarCarga(
       load.span,
     );
 
-  if (load.spec.orderBy.length > 0) {
+  if (!isAggregate && load.spec.orderBy.length > 0) {
     current = estado.add({
       op: "sort",
       input: current.id,

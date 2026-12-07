@@ -96,7 +96,7 @@ export function entornoAgregacion(
     ...base,
     ...metadataDeEntrada(input, base),
   };
-  const order = (relation.orderBy ?? relation.aggregationOrderBy)?.map(
+  const order = (relation.aggregationOrderBy ?? relation.orderBy)?.map(
     (item) =>
       `${qlik(item.expression, "value", inputEnvironment)} ${item.direction.toUpperCase()}`,
   );

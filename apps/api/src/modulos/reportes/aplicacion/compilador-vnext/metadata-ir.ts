@@ -84,7 +84,15 @@ export function enriquecerPlanConMetadataBigQuery(
       const input = byId.get(relation.input);
       if (input?.schemaKnown) {
         const fieldDiags = validarCamposConocidos(
-          relation.projections,
+          relation.op === "aggregate"
+            ? [
+                ...relation.projections,
+                ...relation.groupBy.map((expression) => ({
+                  expression,
+                  alias: expression,
+                })),
+              ]
+            : relation.projections,
           input.fields,
           relation.span,
         );
