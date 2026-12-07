@@ -309,6 +309,12 @@ describe("API", () => {
   it("monta el preflight canónico del Dataflow bajo /api/reportes/:flujoId", async () => {
     const app = await crearAplicacion({
       registrador: crearRegistradorPrueba(),
+      resolverSesion: async () => ({
+        tenantId: "tenant-1",
+        organizacionId: "org-1",
+        usuarioId: "11111111-1111-4111-8111-111111111111",
+        usuarioIdQlik: "usuario-qlik-1",
+      }),
       resolverQlik: async () =>
         ({
           listarFlujos: async () => [

@@ -127,13 +127,16 @@ function puedeVerInformacionTecnica(
 function sinDetalleTecnicoPreflight<T extends Record<string, unknown>>(
   preflight: T,
 ): T {
+  const validacion = preflight.validacionBigQuery as
+    | { exitosa?: boolean }
+    | undefined;
   return {
     ...preflight,
     sqlBigQuery: "",
     hashDataflowSha256: "",
     operacionesNoSoportadas: [],
     validacionBigQuery: {
-      exitosa: Boolean(preflight.validacionBigQuery?.exitosa),
+      exitosa: Boolean(validacion?.exitosa),
       mensajeError: null,
     },
   };
