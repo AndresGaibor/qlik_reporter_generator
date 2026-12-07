@@ -23,20 +23,22 @@ export function EstimacionEjecucionReporte({
     <section className="min-w-0 space-y-3 rounded-lg border border-line-200 bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-base font-semibold text-ink-900">Estimación</h2>
-        <Tooltip contenido="Actualiza la estimación de datos y costo con la configuración actual.">
+        <Tooltip contenido="Recalcula el volumen y el costo estimado con la configuración actual.">
           <Button
             variant="outline"
             size="sm"
             onClick={onActualizar}
             disabled={validando || actualizando}
-            aria-label="Actualizar estimación"
-            title="Actualizar estimación"
-            className="h-9 px-2"
+            aria-busy={validando || actualizando}
+            aria-label="Recalcular estimación"
+            title="Recalcular estimación"
+            className="h-9 px-3"
           >
             <RefreshCw
               className={`h-4 w-4 ${actualizando ? "animate-spin motion-reduce:animate-none" : ""}`}
               aria-hidden="true"
             />
+            {validando || actualizando ? "Calculando…" : "Recalcular"}
           </Button>
         </Tooltip>
       </div>

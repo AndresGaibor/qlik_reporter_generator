@@ -1,0 +1,28 @@
+DET-UI-02 · RESULTADOS DE VERIFICACIÓN
+Fecha: 2026-12-07 (UTC)
+Commit base: 3430bf1
+
+$ bun run lint
+OK — biome check . (726 archivos)
+
+$ bun run typecheck
+OK — contratos, API y web
+
+$ bun run test:web
+62 archivos, 281 pruebas pasadas, 0 fallidas
+
+$ bun run test:backend
+143 archivos, 1170 pasadas, 6 omitidas, 0 fallidas
+
+$ bun run build
+OK — API, motor y web compilados
+
+Verificaciones específicas:
+- proyección explícita de preflight/ejecuciones y campos extra simulados
+- disponibilidad de archivos: carga, error, sin registros, sin archivos, eliminados, desconocida
+- estados de ejecución parametrizados
+- plegables del resumen y Recalcular
+- recuperación de sesión (redirección real + login)
+- errores por causa e iconografía
+
+No se ejecutaron llamadas reales a Qlik, BigQuery o GCS.

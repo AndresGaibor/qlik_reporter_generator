@@ -9,7 +9,11 @@ import { router } from "./app/router";
 
 clienteApi.onUnauthorized = () => {
   clienteConsultas.clear();
-  router.navigate({ to: "/login", replace: true });
+  router.navigate({
+    to: "/login",
+    search: { motivo: "sesion" },
+    replace: true,
+  });
 };
 
 const raiz = document.getElementById("root");

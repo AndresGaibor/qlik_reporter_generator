@@ -123,3 +123,16 @@ test("reinicia la confirmación cuando cambia la referencia", async () => {
   );
   expect(copiar()?.textContent).toBe("Copiar");
 });
+
+test("usa iconografía distinta según la causa", () => {
+  const acceso = renderToStaticMarkup(<EstadoError tipo="acceso" />);
+  const sesion = renderToStaticMarkup(<EstadoError tipo="sesion" />);
+  const sinConexion = renderToStaticMarkup(<EstadoError tipo="conexion" />);
+  const noEncontrado = renderToStaticMarkup(
+    <EstadoError tipo="no-encontrado" />,
+  );
+  expect(acceso).toContain("lucide-lock-keyhole");
+  expect(sesion).toContain("lucide-lock-keyhole");
+  expect(sinConexion).toContain("lucide-wifi-off");
+  expect(noEncontrado).toContain("lucide-file-x2");
+});

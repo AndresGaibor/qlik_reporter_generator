@@ -506,8 +506,12 @@ describe("fachada /api/reportes para Dataflows", () => {
 
   it("reserva la información técnica para el perfil autorizado fuera del modo usuario final", async () => {
     const qlik = {
-      listarFlujos: vi.fn(async () => [{ id: "df-1", appId: "app-1", name: "Ventas" }]),
-      obtenerScriptApp: vi.fn(async () => ({ script: "LOAD id; SQL SELECT id FROM `p.d.t`;" })),
+      listarFlujos: vi.fn(async () => [
+        { id: "df-1", appId: "app-1", name: "Ventas" },
+      ]),
+      obtenerScriptApp: vi.fn(async () => ({
+        script: "LOAD id; SQL SELECT id FROM `p.d.t`;",
+      })),
       validarScriptApp: vi.fn(async () => ({ errores: [], advertencias: [] })),
     };
     const ejecucion = {
@@ -528,7 +532,14 @@ describe("fachada /api/reportes para Dataflows", () => {
       estado: "completada",
       versionCompilador: 9,
       etapaError: null,
-      mensajeError: null,
+      mensajeError: "Error interno del proveedor con tabla secreta",
+      campoSecretoFuturo: "no debe salir",
+      resultado: {
+        estado: "disponible",
+        partesDescarga: 1,
+        tamanoBytes: "10",
+        secretoAnidado: "no",
+      },
       creadoEn: new Date("2026-01-01T00:00:00.000Z"),
     };
     const repo = {
@@ -538,27 +549,43 @@ describe("fachada /api/reportes para Dataflows", () => {
       listarJobsBigQueryPorEjecucion: vi.fn(async () => []),
     };
     const admin = appCon(qlik, { repositorioReportes: repo });
-    const adminEjecuciones = (await (await admin.request("/api/reportes/df-1/ejecuciones")).json()).datos;
+    const adminEjecuciones = (
+      await (await admin.request("/api/reportes/df-1/ejecuciones")).json()
+    ).datos;
     expect(adminEjecuciones[0].scriptDataflow).toBe("LOAD secreto;");
     expect(adminEjecuciones[0].hashDataflowSha256).toBe("a".repeat(64));
 
-    const adminResumen = (await (await admin.request("/api/reportes/df-1/resumen")).json()).datos;
+    const adminResumen = (
+      await (await admin.request("/api/reportes/df-1/resumen")).json()
+    ).datos;
     expect(adminResumen.fuentes[0].dataset).toBeTruthy();
 
     const usuario = appCon(qlik, {
       repositorioReportes: repo,
       resolverSesion: async () => ({ ...sesion, roles: ["usuario" as const] }),
     });
-    const usuarioPreflight = (await (await usuario.request("/api/reportes/df-1/preflight")).json()).datos;
+    const usuarioPreflight = (
+      await (await usuario.request("/api/reportes/df-1/preflight")).json()
+    ).datos;
     expect(usuarioPreflight.sqlBigQuery).toBe("");
     expect(usuarioPreflight.hashDataflowSha256).toBe("");
-    const usuarioResumen = (await (await usuario.request("/api/reportes/df-1/resumen")).json()).datos;
+    const usuarioResumen = (
+      await (await usuario.request("/api/reportes/df-1/resumen")).json()
+    ).datos;
     expect(usuarioResumen.fuentes[0].dataset).toBeUndefined();
     expect(usuarioResumen.fuentes[0].tabla).toBeUndefined();
-    const usuarioEjecuciones = (await (await usuario.request("/api/reportes/df-1/ejecuciones")).json()).datos;
-    expect(usuarioEjecuciones[0].scriptDataflow).toBe("");
-    expect(usuarioEjecuciones[0].sqlBigQueryCompilado).toBe("");
-    expect(usuarioEjecuciones[0].ejecutadoPorCorreo).toBeNull();
+    const usuarioEjecuciones = (
+      await (await usuario.request("/api/reportes/df-1/ejecuciones")).json()
+    ).datos;
+    expect(usuarioEjecuciones[0]).not.toHaveProperty("scriptDataflow");
+    expect(usuarioEjecuciones[0]).not.toHaveProperty("sqlBigQueryCompilado");
+    expect(usuarioEjecuciones[0]).not.toHaveProperty("ejecutadoPorCorreo");
+    expect(usuarioEjecuciones[0]).not.toHaveProperty("mensajeError");
+    expect(usuarioEjecuciones[0]).not.toHaveProperty("campoSecretoFuturo");
+    expect(usuarioEjecuciones[0].resultado).not.toHaveProperty(
+      "secretoAnidado",
+    );
+    expect(usuarioEjecuciones[0].tenantQlikId).toBe("tenant-1");
 
     const final = appCon(qlik, { repositorioReportes: repo });
     const finalPreflight = (
@@ -576,7 +603,8 @@ describe("fachada /api/reportes para Dataflows", () => {
         })
       ).json()
     ).datos;
-    expect(finalEjecuciones[0].scriptDataflow).toBe("");
+    expect(finalEjecuciones[0]).not.toHaveProperty("scriptDataflow");
+    expect(finalPreflight.validacionBigQuery.mensajeError).toBeNull();
   });
 
   it("rechaza un Dataflow que no está disponible en el tenant", async () => {

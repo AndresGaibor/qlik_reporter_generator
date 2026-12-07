@@ -1,0 +1,2085 @@
+diff --git a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts
+index 7de8576..ae4eb4c 100644
+--- a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts
++++ b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts
+@@ -506,8 +506,12 @@ describe("fachada /api/reportes para Dataflows", () => {
+ 
+   it("reserva la información técnica para el perfil autorizado fuera del modo usuario final", async () => {
+     const qlik = {
+-      listarFlujos: vi.fn(async () => [{ id: "df-1", appId: "app-1", name: "Ventas" }]),
+-      obtenerScriptApp: vi.fn(async () => ({ script: "LOAD id; SQL SELECT id FROM `p.d.t`;" })),
++      listarFlujos: vi.fn(async () => [
++        { id: "df-1", appId: "app-1", name: "Ventas" },
++      ]),
++      obtenerScriptApp: vi.fn(async () => ({
++        script: "LOAD id; SQL SELECT id FROM `p.d.t`;",
++      })),
+       validarScriptApp: vi.fn(async () => ({ errores: [], advertencias: [] })),
+     };
+     const ejecucion = {
+@@ -528,7 +532,14 @@ describe("fachada /api/reportes para Dataflows", () => {
+       estado: "completada",
+       versionCompilador: 9,
+       etapaError: null,
+-      mensajeError: null,
++      mensajeError: "Error interno del proveedor con tabla secreta",
++      campoSecretoFuturo: "no debe salir",
++      resultado: {
++        estado: "disponible",
++        partesDescarga: 1,
++        tamanoBytes: "10",
++        secretoAnidado: "no",
++      },
+       creadoEn: new Date("2026-01-01T00:00:00.000Z"),
+     };
+     const repo = {
+@@ -538,27 +549,43 @@ describe("fachada /api/reportes para Dataflows", () => {
+       listarJobsBigQueryPorEjecucion: vi.fn(async () => []),
+     };
+     const admin = appCon(qlik, { repositorioReportes: repo });
+-    const adminEjecuciones = (await (await admin.request("/api/reportes/df-1/ejecuciones")).json()).datos;
++    const adminEjecuciones = (
++      await (await admin.request("/api/reportes/df-1/ejecuciones")).json()
++    ).datos;
+     expect(adminEjecuciones[0].scriptDataflow).toBe("LOAD secreto;");
+     expect(adminEjecuciones[0].hashDataflowSha256).toBe("a".repeat(64));
+ 
+-    const adminResumen = (await (await admin.request("/api/reportes/df-1/resumen")).json()).datos;
++    const adminResumen = (
++      await (await admin.request("/api/reportes/df-1/resumen")).json()
++    ).datos;
+     expect(adminResumen.fuentes[0].dataset).toBeTruthy();
+ 
+     const usuario = appCon(qlik, {
+       repositorioReportes: repo,
+       resolverSesion: async () => ({ ...sesion, roles: ["usuario" as const] }),
+     });
+-    const usuarioPreflight = (await (await usuario.request("/api/reportes/df-1/preflight")).json()).datos;
++    const usuarioPreflight = (
++      await (await usuario.request("/api/reportes/df-1/preflight")).json()
++    ).datos;
+     expect(usuarioPreflight.sqlBigQuery).toBe("");
+     expect(usuarioPreflight.hashDataflowSha256).toBe("");
+-    const usuarioResumen = (await (await usuario.request("/api/reportes/df-1/resumen")).json()).datos;
++    const usuarioResumen = (
++      await (await usuario.request("/api/reportes/df-1/resumen")).json()
++    ).datos;
+     expect(usuarioResumen.fuentes[0].dataset).toBeUndefined();
+     expect(usuarioResumen.fuentes[0].tabla).toBeUndefined();
+-    const usuarioEjecuciones = (await (await usuario.request("/api/reportes/df-1/ejecuciones")).json()).datos;
+-    expect(usuarioEjecuciones[0].scriptDataflow).toBe("");
+-    expect(usuarioEjecuciones[0].sqlBigQueryCompilado).toBe("");
+-    expect(usuarioEjecuciones[0].ejecutadoPorCorreo).toBeNull();
++    const usuarioEjecuciones = (
++      await (await usuario.request("/api/reportes/df-1/ejecuciones")).json()
++    ).datos;
++    expect(usuarioEjecuciones[0]).not.toHaveProperty("scriptDataflow");
++    expect(usuarioEjecuciones[0]).not.toHaveProperty("sqlBigQueryCompilado");
++    expect(usuarioEjecuciones[0]).not.toHaveProperty("ejecutadoPorCorreo");
++    expect(usuarioEjecuciones[0]).not.toHaveProperty("mensajeError");
++    expect(usuarioEjecuciones[0]).not.toHaveProperty("campoSecretoFuturo");
++    expect(usuarioEjecuciones[0].resultado).not.toHaveProperty(
++      "secretoAnidado",
++    );
++    expect(usuarioEjecuciones[0].tenantQlikId).toBe("tenant-1");
+ 
+     const final = appCon(qlik, { repositorioReportes: repo });
+     const finalPreflight = (
+@@ -576,7 +603,8 @@ describe("fachada /api/reportes para Dataflows", () => {
+         })
+       ).json()
+     ).datos;
+-    expect(finalEjecuciones[0].scriptDataflow).toBe("");
++    expect(finalEjecuciones[0]).not.toHaveProperty("scriptDataflow");
++    expect(finalPreflight.validacionBigQuery.mensajeError).toBeNull();
+   });
+ 
+   it("rechaza un Dataflow que no está disponible en el tenant", async () => {
+diff --git a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
+index 2c317bc..4b5fa7f 100644
+--- a/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
++++ b/apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.ts
+@@ -130,54 +130,124 @@ function sinDetalleTecnicoPreflight<T extends Record<string, unknown>>(
+   const validacion = preflight.validacionBigQuery as
+     | { exitosa?: boolean }
+     | undefined;
++  const resumen = preflight.resumen as
++    | {
++        fuentes?: number;
++        filtros?: number;
++        condicionesFiltro?: number;
++        joins?: number;
++        camposSalida?: number;
++      }
++    | undefined;
++  const riesgos = preflight.riesgosEjecucion as
++    | Array<{
++        codigo: string;
++        severidad: string;
++        titulo: string;
++        mensaje: string;
++      }>
++    | undefined;
+   return {
+-    ...preflight,
+-    sqlBigQuery: "",
++    flujoIdQlik: preflight.flujoIdQlik,
+     hashDataflowSha256: "",
++    compatible: Boolean(preflight.compatible),
+     operacionesNoSoportadas: [],
++    sqlBigQuery: "",
++    bytesProcesados: Number(preflight.bytesProcesados ?? 0),
++    costoEstimadoUsd: Number(preflight.costoEstimadoUsd ?? 0),
+     validacionBigQuery: {
+       exitosa: Boolean(validacion?.exitosa),
+       mensajeError: null,
+     },
+-  };
++    resumen: {
++      fuentes: Number(resumen?.fuentes ?? 0),
++      filtros: Number(resumen?.filtros ?? 0),
++      ...(resumen?.condicionesFiltro != null
++        ? { condicionesFiltro: Number(resumen.condicionesFiltro) }
++        : {}),
++      joins: Number(resumen?.joins ?? 0),
++      camposSalida: Number(resumen?.camposSalida ?? 0),
++    },
++    ...(riesgos?.length
++      ? {
++          riesgosEjecucion: riesgos.map((riesgo) => ({
++            codigo: riesgo.codigo,
++            severidad: riesgo.severidad,
++            titulo: riesgo.titulo,
++            mensaje: riesgo.mensaje,
++          })),
++        }
++      : {}),
++  } as unknown as T;
+ }
+ 
+ function sinDetalleTecnicoEjecucion<T extends Record<string, unknown>>(
+   ejecucion: T,
+ ): T {
++  const progreso = ejecucion.progreso as
++    | {
++        fase?: string;
++        mensaje?: string;
++        sigueTrabajando?: boolean;
++        tardaMasDeLoHabitual?: boolean;
++        altaDemanda?: boolean;
++        volumenInusual?: boolean;
++        actualizadoEn?: string | null;
++      }
++    | null
++    | undefined;
++  const resultado = ejecucion.resultado as
++    | {
++        estado?: string;
++        partesDescarga?: number | null;
++        tamanoBytes?: string | null;
++      }
++    | null
++    | undefined;
+   const metricas = ejecucion.metricas as
+     | { duracionTotalMs?: number | null }
+     | null
+     | undefined;
+   return {
+-    ...ejecucion,
+-    organizacionId: "",
+-    tenantQlikId: "",
+-    flujoEspacioIdQlik: null,
+-    ejecutadoPorUsuarioId: null,
+-    ejecutadoPorCorreo: null,
+-    automatizacionPersonalId: null,
+-    automatizacionIdQlik: "",
+-    runIdQlik: null,
+-    hashDataflowSha256: "",
+-    scriptDataflow: "",
+-    sqlBigQueryCompilado: "",
+-    scriptExportacion: "",
+-    uriBaseGcs: "",
+-    versionCompilador: 0,
+-    jobIdBigQuery: null,
+-    bigQueryProjectId: null,
+-    bigQueryLocation: null,
+-    metricas: metricas
++    id: ejecucion.id,
++    tenantQlikId: ejecucion.tenantQlikId,
++    flujoIdQlik: ejecucion.flujoIdQlik,
++    flujoNombreSnapshot: ejecucion.flujoNombreSnapshot,
++    estado: ejecucion.estado,
++    estadoDespacho: ejecucion.estadoDespacho ?? null,
++    estadoReconciliacion: ejecucion.estadoReconciliacion ?? null,
++    ejecutadoPorNombre: ejecucion.ejecutadoPorNombre ?? null,
++    origenEjecucion: ejecucion.origenEjecucion ?? null,
++    cancelacionSolicitadaEn: ejecucion.cancelacionSolicitadaEn ?? null,
++    motivoDetencion: ejecucion.motivoDetencion ?? null,
++    mensajeEstado: ejecucion.mensajeEstado ?? null,
++    progreso: progreso
+       ? {
+-          duracionTotalMs: metricas.duracionTotalMs ?? null,
+-          duracionBigQueryMs: null,
+-          totalBytesProcessed: null,
+-          totalBytesBilled: null,
+-          totalSlotMs: null,
++          fase: progreso.fase,
++          mensaje: progreso.mensaje ?? "",
++          sigueTrabajando: Boolean(progreso.sigueTrabajando),
++          tardaMasDeLoHabitual: Boolean(progreso.tardaMasDeLoHabitual),
++          altaDemanda: Boolean(progreso.altaDemanda),
++          volumenInusual: Boolean(progreso.volumenInusual),
++          actualizadoEn: progreso.actualizadoEn ?? null,
+         }
+       : null,
+-  };
++    resultado: resultado
++      ? {
++          estado: resultado.estado,
++          partesDescarga: resultado.partesDescarga ?? null,
++          tamanoBytes: resultado.tamanoBytes ?? null,
++        }
++      : null,
++    filasExportadas: ejecucion.filasExportadas ?? null,
++    fuenteFilasExportadas: ejecucion.fuenteFilasExportadas ?? null,
++    iniciadoEn: ejecucion.iniciadoEn ?? null,
++    finalizadoEn: ejecucion.finalizadoEn ?? null,
++    creadoEn: ejecucion.creadoEn,
++    metricas: metricas
++      ? { duracionTotalMs: metricas.duracionTotalMs ?? null }
++      : null,
++  } as unknown as T;
+ }
+ 
+ export function crearRutasReportesDataflow(
+diff --git a/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx b/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
+index 4ea3b93..78eeefc 100644
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.test.tsx
+@@ -123,3 +123,16 @@ test("reinicia la confirmación cuando cambia la referencia", async () => {
+   );
+   expect(copiar()?.textContent).toBe("Copiar");
+ });
++
++test("usa iconografía distinta según la causa", () => {
++  const acceso = renderToStaticMarkup(<EstadoError tipo="acceso" />);
++  const sesion = renderToStaticMarkup(<EstadoError tipo="sesion" />);
++  const sinConexion = renderToStaticMarkup(<EstadoError tipo="conexion" />);
++  const noEncontrado = renderToStaticMarkup(
++    <EstadoError tipo="no-encontrado" />,
++  );
++  expect(acceso).toContain("lucide-lock-keyhole");
++  expect(sesion).toContain("lucide-lock-keyhole");
++  expect(sinConexion).toContain("lucide-wifi-off");
++  expect(noEncontrado).toContain("lucide-file-x2");
++});
+diff --git a/apps/web/src/compartido/componentes/feedback/estado-error.tsx b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+index 0570ad0..0271d3b 100644
+--- a/apps/web/src/compartido/componentes/feedback/estado-error.tsx
++++ b/apps/web/src/compartido/componentes/feedback/estado-error.tsx
+@@ -1,8 +1,20 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+-import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
++import {
++  CircleAlert,
++  FileX2,
++  LockKeyhole,
++  type LucideIcon,
++  WifiOff,
++} from "lucide-react";
+ import { type ReactNode, useId, useState } from "react";
+ 
+-export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
++export type TipoError =
++  | "general"
++  | "conexion"
++  | "servidor"
++  | "acceso"
++  | "sesion"
++  | "no-encontrado";
+ 
+ interface EstadoErrorProps {
+   mensaje?: string;
+@@ -16,27 +28,36 @@ interface EstadoErrorProps {
+ 
+ const COPIAS_POR_TIPO: Record<
+   TipoError,
+-  { titulo: string; descripcion: string; icono: IconName }
++  { titulo: string; descripcion?: string; icono: LucideIcon }
+ > = {
+   general: {
+     titulo: "No se pudo cargar la información",
+-    descripcion: "Inténtalo nuevamente.",
+-    icono: "cloud",
++    icono: CircleAlert,
+   },
+   conexion: {
+     titulo: "No se pudo conectar con el servicio",
+     descripcion: "Revisa tu conexión e inténtalo nuevamente.",
+-    icono: "cloud",
++    icono: WifiOff,
+   },
+   servidor: {
+     titulo: "Error temporal del servidor",
+-    descripcion: "El servicio no está disponible. Inténtalo nuevamente.",
+-    icono: "cloud",
++    descripcion: "No se pudo completar la solicitud. Inténtalo nuevamente.",
++    icono: CircleAlert,
++  },
++  acceso: {
++    titulo: "No tienes acceso a esta información",
++    descripcion: "Tu usuario no tiene permisos para consultarla.",
++    icono: LockKeyhole,
++  },
++  sesion: {
++    titulo: "Tu sesión ha caducado",
++    descripcion: "Vuelve a iniciar sesión para continuar.",
++    icono: LockKeyhole,
+   },
+   "no-encontrado": {
+     titulo: "Recurso no encontrado",
+     descripcion: "El recurso no existe o ya no está disponible.",
+-    icono: "search",
++    icono: FileX2,
+   },
+ };
+ 
+@@ -121,16 +142,28 @@ export function EstadoError({
+       className="mx-auto flex min-h-48 max-w-xl items-center justify-center rounded-lg border border-line-200 bg-surface px-6 py-7"
+     >
+       <div className="text-center">
+-        <Icon
+-          name={copia.icono}
++        <copia.icono
+           className="mx-auto h-7 w-7 text-danger-600"
++          aria-hidden="true"
+         />
+         <h2 className="mt-3 text-base font-semibold text-ink-900">
+           {titulo ?? copia.titulo}
+         </h2>
+-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
+-          {descripcion ?? copia.descripcion}
+-        </p>
++        {(descripcion || copia.descripcion) && (
++          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
++            {descripcion ?? copia.descripcion}
++          </p>
++        )}
++        {(onReintentar || accion) && (
++          <div className="mt-5 flex flex-wrap justify-center gap-2">
++            {onReintentar && (
++              <Button type="button" onClick={onReintentar}>
++                Reintentar
++              </Button>
++            )}
++            {accion}
++          </div>
++        )}
+         {referenciaSegura && (
+           <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-500">
+             <span className="font-mono">Referencia: {referenciaSegura}</span>
+@@ -157,16 +190,6 @@ export function EstadoError({
+             </output>
+           </p>
+         )}
+-        {(onReintentar || accion) && (
+-          <div className="mt-5 flex flex-wrap justify-center gap-2">
+-            {onReintentar && (
+-              <Button type="button" onClick={onReintentar}>
+-                Reintentar
+-              </Button>
+-            )}
+-            {accion}
+-          </div>
+-        )}
+       </div>
+     </div>
+   );
+diff --git a/apps/web/src/compartido/componentes/feedback/notificaciones.tsx b/apps/web/src/compartido/componentes/feedback/notificaciones.tsx
+index 84a5bd2..ae7f729 100644
+--- a/apps/web/src/compartido/componentes/feedback/notificaciones.tsx
++++ b/apps/web/src/compartido/componentes/feedback/notificaciones.tsx
+@@ -8,7 +8,7 @@ import {
+   useState,
+ } from "react";
+ 
+-type TipoAviso = "error" | "exito";
++type TipoAviso = "error" | "exito" | "advertencia";
+ 
+ interface Aviso {
+   id: string;
+@@ -19,6 +19,7 @@ interface Aviso {
+ interface NotificacionesContextValue {
+   mostrarError: (mensaje: string) => void;
+   mostrarExito: (mensaje: string) => void;
++  mostrarAdvertencia: (mensaje: string) => void;
+ }
+ 
+ const NotificacionesContext = createContext<NotificacionesContextValue | null>(
+@@ -67,9 +68,15 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
+     (mensaje: string) => mostrar(mensaje, "exito"),
+     [mostrar],
+   );
++  const mostrarAdvertencia = useCallback(
++    (mensaje: string) => mostrar(mensaje, "advertencia"),
++    [mostrar],
++  );
+ 
+   return (
+-    <NotificacionesContext.Provider value={{ mostrarError, mostrarExito }}>
++    <NotificacionesContext.Provider
++      value={{ mostrarError, mostrarExito, mostrarAdvertencia }}
++    >
+       {children}
+       <div
+         aria-live="assertive"
+@@ -80,7 +87,11 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
+             key={aviso.id}
+             role={aviso.tipo === "error" ? "alert" : "status"}
+             className={`${
+-              aviso.tipo === "error" ? "bg-red-600" : "bg-emerald-600"
++              aviso.tipo === "error"
++                ? "bg-red-600"
++                : aviso.tipo === "advertencia"
++                  ? "bg-amber-600"
++                  : "bg-emerald-600"
+             } flex min-w-72 max-w-96 items-center gap-3 rounded-lg px-4 py-3 text-white shadow-lg`}
+           >
+             <p className="flex-1 text-sm">{aviso.mensaje}</p>
+diff --git a/apps/web/src/main.tsx b/apps/web/src/main.tsx
+index 3aba7ba..4afc3a7 100644
+--- a/apps/web/src/main.tsx
++++ b/apps/web/src/main.tsx
+@@ -9,7 +9,11 @@ import { router } from "./app/router";
+ 
+ clienteApi.onUnauthorized = () => {
+   clienteConsultas.clear();
+-  router.navigate({ to: "/login", replace: true });
++  router.navigate({
++    to: "/login",
++    search: { motivo: "sesion" },
++    replace: true,
++  });
+ };
+ 
+ const raiz = document.getElementById("root");
+diff --git a/apps/web/src/modulos/autenticacion/pagina-login.tsx b/apps/web/src/modulos/autenticacion/pagina-login.tsx
+index a9fee96..605f832 100644
+--- a/apps/web/src/modulos/autenticacion/pagina-login.tsx
++++ b/apps/web/src/modulos/autenticacion/pagina-login.tsx
+@@ -55,11 +55,18 @@ export function PaginaLogin() {
+   const [correo, setCorreo] = useState("");
+   const [hostManual, setHostManual] = useState("");
+   const [modoAvanzado, setModoAvanzado] = useState(false);
++  const [sesionCaducada, setSesionCaducada] = useState(false);
+ 
+   // Procesar oauth_error de la URL al montar
+   useEffect(() => {
+     const params = new URLSearchParams(window.location.search);
+     const oauthError = params.get("oauth_error");
++    if (params.get("motivo") === "sesion") {
++      setSesionCaducada(true);
++      const url = new URL(window.location.href);
++      url.searchParams.delete("motivo");
++      history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
++    }
+ 
+     if (oauthError) {
+       setErrorOAuth({
+@@ -123,6 +130,12 @@ export function PaginaLogin() {
+           </p>
+         </CardHeader>
+         <CardContent>
++          {sesionCaducada && (
++            <output className="mb-4 block rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
++              <p className="font-medium">Tu sesión ha caducado</p>
++              <p>Vuelve a iniciar sesión para continuar.</p>
++            </output>
++          )}
+           {errorOAuth && (
+             <div
+               role="alert"
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx b/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx
+index 0528221..d18f792 100644
+--- a/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx
++++ b/apps/web/src/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte.tsx
+@@ -23,20 +23,22 @@ export function EstimacionEjecucionReporte({
+     <section className="min-w-0 space-y-3 rounded-lg border border-line-200 bg-surface p-4">
+       <div className="flex flex-wrap items-start justify-between gap-3">
+         <h2 className="text-base font-semibold text-ink-900">Estimación</h2>
+-        <Tooltip contenido="Actualiza la estimación de datos y costo con la configuración actual.">
++        <Tooltip contenido="Recalcula el volumen y el costo estimado con la configuración actual.">
+           <Button
+             variant="outline"
+             size="sm"
+             onClick={onActualizar}
+             disabled={validando || actualizando}
+-            aria-label="Actualizar estimación"
+-            title="Actualizar estimación"
+-            className="h-9 px-2"
++            aria-busy={validando || actualizando}
++            aria-label="Recalcular estimación"
++            title="Recalcular estimación"
++            className="h-9 px-3"
+           >
+             <RefreshCw
+               className={`h-4 w-4 ${actualizando ? "animate-spin motion-reduce:animate-none" : ""}`}
+               aria-hidden="true"
+             />
++            {validando || actualizando ? "Calculando…" : "Recalcular"}
+           </Button>
+         </Tooltip>
+       </div>
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.test.tsx b/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.test.tsx
+index cd90631..4f68f64 100644
+--- a/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.test.tsx
++++ b/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.test.tsx
+@@ -9,7 +9,10 @@ vi.mock("@tanstack/react-router", () => ({
+   useNavigate: () => navegar,
+ }));
+ 
+-import { HistorialAuditoriaReporte } from "./historial-auditoria-reporte";
++import {
++  HistorialAuditoriaReporte,
++  evaluarDisponibilidadArchivos,
++} from "./historial-auditoria-reporte";
+ 
+ const ejecucionBase: DetalleEjecucionReporte = {
+   id: "e-1",
+@@ -64,10 +67,14 @@ function montar({
+   mostrarDetallesTecnicos = false,
+   id = undefined as string | undefined,
+   ejecucionesDescargables = undefined as ReadonlySet<string> | undefined,
+-  resumenesDescarga = undefined as ReadonlyMap<string, ResumenDescargaEjecucion> | undefined,
++  resumenesDescarga = undefined as
++    | ReadonlyMap<string, ResumenDescargaEjecucion>
++    | undefined,
+   hostQlik = undefined as string | undefined,
+   cargando = false,
+   error = undefined as unknown,
++  descargasCargando = false,
++  descargasError = false,
+ } = {}) {
+   container = document.createElement("div");
+   document.body.append(container);
+@@ -83,6 +90,8 @@ function montar({
+         hostQlik={hostQlik}
+         cargando={cargando}
+         error={error}
++        descargasCargando={descargasCargando}
++        descargasError={descargasError}
+       />,
+     );
+   });
+@@ -141,19 +150,102 @@ test("muestra la información técnica expandida solo al perfil autorizado", ()
+   const enlace = [...vista.querySelectorAll("a")].find((item) =>
+     item.textContent?.includes("Ver worker en Qlik"),
+   );
+-  expect(enlace?.getAttribute("href")).toContain("/automations/editor/auto-1/history");
++  expect(enlace?.getAttribute("href")).toContain(
++    "/automations/editor/auto-1/history",
++  );
+ });
+ 
+-test("distingue una ejecución sin archivos de una sin acceso", () => {
+-  const vista = montar({ id: "reporte-25", ejecucionesDescargables: new Set() });
+-  expect(vista.textContent).toContain("Archivos no compartidos");
++test("no infiere falta de permisos cuando la ejecución no aparece en descargas", () => {
++  const vista = montar({
++    id: "reporte-25",
++    ejecucionesDescargables: new Set(),
++  });
++  expect(vista.textContent).toContain("Disponibilidad no confirmada");
++  expect(vista.textContent).not.toContain("Archivos no compartidos");
+   expandir(vista);
+   expect(vista.textContent).toContain(
+-    "No tienes acceso a los archivos de esta ejecución.",
++    "No fue posible confirmar si esta ejecución generó archivos.",
+   );
+   expect(vista.textContent).not.toContain("Ver archivos");
+ });
+ 
++test("mantiene la ejecución sin descargas en consulta y en error", () => {
++  const cargando = montar({
++    ejecucionesDescargables: undefined,
++    descargasCargando: true,
++  });
++  expect(cargando.textContent).toContain("Consultando archivos…");
++  expect(cargando.textContent).not.toContain("Ver archivos");
++
++  const conError = montar({
++    ejecucionesDescargables: undefined,
++    descargasError: true,
++  });
++  expect(conError.textContent).toContain("Disponibilidad no confirmada");
++  expect(conError.textContent).not.toContain("Ver archivos");
++  expandir(conError);
++  expect(conError.textContent).toContain(
++    "No se pudo consultar la disponibilidad de archivos.",
++  );
++});
++
++test("evalúa los estados de disponibilidad sin inferir causas", () => {
++  const base = {
++    ejecucion: ejecucionBase,
++    descargable: false,
++    descargasCargando: false,
++    descargasError: false,
++  };
++  expect(
++    evaluarDisponibilidadArchivos({
++      ...base,
++      ejecucion: {
++        ...ejecucionBase,
++        resultado: {
++          estado: "eliminado",
++          partesDescarga: null,
++          tamanoBytes: null,
++        },
++      },
++    }).texto,
++  ).toBe("Archivos eliminados");
++  expect(
++    evaluarDisponibilidadArchivos({
++      ...base,
++      ejecucion: {
++        ...ejecucionBase,
++        resultado: {
++          estado: "sin_archivos",
++          partesDescarga: 0,
++          tamanoBytes: null,
++        },
++      },
++    }).texto,
++  ).toBe("Sin archivos generados");
++  expect(
++    evaluarDisponibilidadArchivos({
++      ...base,
++      ejecucion: { ...ejecucionBase, estado: "error" },
++    }).texto,
++  ).toBe("Sin archivos");
++  expect(
++    evaluarDisponibilidadArchivos({
++      ...base,
++      ejecucion: {
++        ...ejecucionBase,
++        resultado: {
++          estado: "disponible",
++          partesDescarga: 1,
++          tamanoBytes: "0",
++        },
++      },
++    }),
++  ).toMatchObject({
++    texto: "Disponibilidad no confirmada",
++    puedeVer: false,
++  });
++});
++
+ test("Ver archivos navega a la ejecución cuando está compartida", () => {
+   const vista = montar({
+     id: "reporte-25",
+@@ -211,9 +303,7 @@ test("muestra un error operativo seguro y el detalle técnico solo al autorizado
+   };
+   const operativo = montar({ ejecuciones: [conError] });
+   expandir(operativo);
+-  expect(operativo.textContent).toContain(
+-    "La ejecución no pudo completarse.",
+-  );
++  expect(operativo.textContent).toContain("La ejecución no pudo completarse.");
+   expect(operativo.textContent).not.toContain("HTTP 409");
+ 
+   const tecnico = montar({
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.tsx b/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.tsx
+index a4ba0e3..8a20bd5 100644
+--- a/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.tsx
++++ b/apps/web/src/modulos/reportes/componentes/detalle/historial-auditoria-reporte.tsx
+@@ -1,12 +1,14 @@
+ import { EmptyState } from "@/compartido/componentes/ui/empty-state";
+-import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
+-import { enlaceEjecucionDescarga, enlaceSeguimientoReporte } from "@/modulos/descargas/enlaces";
++import {
++  enlaceEjecucionDescarga,
++  enlaceSeguimientoReporte,
++} from "@/modulos/descargas/enlaces";
+ import { formatearCantidadGrande } from "@/modulos/descargas/presentacion-ejecucion";
+ import type { DetalleEjecucionReporte } from "@qlik/contratos";
+ import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
++import { useNavigate } from "@tanstack/react-router";
+ import { ChevronDown, ChevronRight } from "lucide-react";
+ import { useEffect, useState } from "react";
+-import { useNavigate } from "@tanstack/react-router";
+ import {
+   formatearDuracionMs,
+   presentarEstadoEjecucionReporte,
+@@ -52,6 +54,8 @@ export function HistorialAuditoriaReporte({
+   cargando = false,
+   error,
+   onReintentar,
++  descargasCargando = false,
++  descargasError = false,
+ }: {
+   ejecuciones: DetalleEjecucionReporte[];
+   hashConfiguracionActual?: string;
+@@ -63,6 +67,8 @@ export function HistorialAuditoriaReporte({
+   cargando?: boolean;
+   error?: unknown;
+   onReintentar?: () => void;
++  descargasCargando?: boolean;
++  descargasError?: boolean;
+ }) {
+   const navegar = useNavigate();
+   const [expandidas, setExpandidas] = useState<Record<string, boolean>>({});
+@@ -71,9 +77,7 @@ export function HistorialAuditoriaReporte({
+   if (cargando) {
+     return (
+       <section className="rounded-lg border border-line-200 bg-surface p-5">
+-        <p role="status" className="text-sm text-ink-500">
+-          Cargando historial…
+-        </p>
++        <output className="text-sm text-ink-500">Cargando historial…</output>
+       </section>
+     );
+   }
+@@ -108,17 +112,11 @@ export function HistorialAuditoriaReporte({
+ 
+   return (
+     <section className="overflow-hidden rounded-lg border border-line-200 bg-surface">
+-      <div className="border-b border-line-200 px-4 py-3">
+-        <h2 className="text-base font-semibold text-ink-900">
+-          Historial de ejecuciones
+-        </h2>
+-        <p className="mt-0.5 text-sm text-ink-500">
+-          Consulta cuándo se ejecutó el reporte, quién lo hizo y qué resultado
+-          tuvo.
+-        </p>
+-      </div>
++      <h2 className="sr-only">Historial de ejecuciones</h2>
+       <table className="block w-full border-collapse text-left lg:table lg:table-fixed">
+-        <caption className="sr-only">Historial de ejecuciones del reporte</caption>
++        <caption className="sr-only">
++          Historial de ejecuciones del reporte
++        </caption>
+         <colgroup className="hidden lg:table-column-group">
+           <col className="w-[18%]" />
+           <col className="w-[19%]" />
+@@ -129,7 +127,14 @@ export function HistorialAuditoriaReporte({
+         </colgroup>
+         <thead className="hidden border-b border-line-200 lg:table-header-group">
+           <tr>
+-            {["Fecha", "Ejecutado por", "Estado", "Duración", "Resultado", "Acciones"].map((titulo) => (
++            {[
++              "Fecha",
++              "Ejecutado por",
++              "Estado",
++              "Duración",
++              "Resultado",
++              "Acciones",
++            ].map((titulo) => (
+               <th
+                 key={titulo}
+                 scope="col"
+@@ -145,15 +150,15 @@ export function HistorialAuditoriaReporte({
+             const estado = presentarEstadoEjecucionReporte(ejecucion.estado, {
+               estadoDespacho: ejecucion.estadoDespacho,
+               estadoReconciliacion: ejecucion.estadoReconciliacion,
++              cancelacionSolicitadaEn: ejecucion.cancelacionSolicitadaEn,
++              motivoDetencion: ejecucion.motivoDetencion,
+             });
+             const resumenDescarga = resumenesDescarga?.get(ejecucion.id);
+-            const filas =
+-              resumenDescarga?.filasExportadas ??
+-              resumenDescarga?.resultado?.filasExportadas ??
+-              null;
+-            const partes = resumenDescarga?.resultado?.partesDescarga ?? null;
+-            const tieneArchivos = ejecucionesDescargables?.has(ejecucion.id) ?? false;
+-            const inicio = new Date(ejecucion.iniciadoEn ?? ejecucion.creadoEn).getTime();
++            const descargable =
++              ejecucionesDescargables?.has(ejecucion.id) ?? false;
++            const inicio = new Date(
++              ejecucion.iniciadoEn ?? ejecucion.creadoEn,
++            ).getTime();
+             const final = ejecucion.finalizadoEn
+               ? new Date(ejecucion.finalizadoEn).getTime()
+               : null;
+@@ -162,12 +167,12 @@ export function HistorialAuditoriaReporte({
+               (Number.isFinite(inicio)
+                 ? formatearDuracionMs((final ?? ahora) - inicio)
+                 : "—");
+-            const resultado = textoResultado({
+-              estado: ejecucion.estado,
+-              filas,
+-              partes,
+-              tieneArchivos,
+-              archivosEliminados: ejecucion.resultado?.estado === "eliminado",
++            const disponibilidad = evaluarDisponibilidadArchivos({
++              ejecucion,
++              resumenDescarga,
++              descargable,
++              descargasCargando,
++              descargasError,
+             });
+             const expandida = expandidas[ejecucion.id] ?? false;
+             return (
+@@ -176,9 +181,8 @@ export function HistorialAuditoriaReporte({
+                 ejecucion={ejecucion}
+                 estado={estado}
+                 duracion={duracion}
+-                resultado={resultado}
+-                resumenDescarga={resumenDescarga}
+-                descargable={ejecucionesDescargables?.has(ejecucion.id) ?? false}
++                disponibilidad={disponibilidad}
++                descargable={descargable}
+                 expandida={expandida}
+                 id={id}
+                 hostQlik={hostQlik}
+@@ -204,8 +208,7 @@ function FragmentoEjecucion({
+   ejecucion,
+   estado,
+   duracion,
+-  resultado,
+-  resumenDescarga,
++  disponibilidad,
+   descargable,
+   expandida,
+   id,
+@@ -218,8 +221,7 @@ function FragmentoEjecucion({
+   ejecucion: DetalleEjecucionReporte;
+   estado: ReturnType<typeof presentarEstadoEjecucionReporte>;
+   duracion: string | null;
+-  resultado: string;
+-  resumenDescarga?: ResumenDescargaEjecucion;
++  disponibilidad: DisponibilidadArchivos;
+   descargable: boolean;
+   expandida: boolean;
+   id?: string;
+@@ -229,7 +231,9 @@ function FragmentoEjecucion({
+   onAlternar: () => void;
+   onNavegar: ReturnType<typeof useNavigate>;
+ }) {
+-  const activa = ["preparando", "iniciada", "cancelando"].includes(ejecucion.estado);
++  const activa = ["preparando", "iniciada", "cancelando"].includes(
++    ejecucion.estado,
++  );
+   const tieneArchivos = descargable;
+   return (
+     <>
+@@ -239,7 +243,9 @@ function FragmentoEjecucion({
+           className="flex items-start gap-2 py-0.5 text-sm text-ink-700 before:w-24 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-3 lg:py-2 lg:before:hidden"
+         >
+           <span className="whitespace-nowrap">
+-            {formatearFechaOperativa(ejecucion.iniciadoEn ?? ejecucion.creadoEn)}
++            {formatearFechaOperativa(
++              ejecucion.iniciadoEn ?? ejecucion.creadoEn,
++            )}
+           </span>
+         </td>
+         <td
+@@ -254,13 +260,7 @@ function FragmentoEjecucion({
+           data-etiqueta="Estado"
+           className="flex items-center gap-2 py-0.5 before:w-24 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-3 lg:py-2 lg:before:hidden"
+         >
+-          <StatusBadge
+-            tono={estado.tono}
+-            etiqueta={
+-              estado.etiqueta === "Error de ejecución" ? "Error" : estado.etiqueta
+-            }
+-            className="whitespace-nowrap"
+-          />
++          <IndicadorEstado estado={estado} />
+         </td>
+         <td
+           data-etiqueta="Duración"
+@@ -272,7 +272,7 @@ function FragmentoEjecucion({
+           data-etiqueta="Resultado"
+           className="flex min-w-0 items-start gap-2 py-0.5 text-sm text-ink-700 before:w-24 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-3 lg:py-2 lg:before:hidden"
+         >
+-          <span className="break-words">{resultado}</span>
++          <span className="break-words">{disponibilidad.texto}</span>
+         </td>
+         <td
+           data-etiqueta="Acciones"
+@@ -286,23 +286,31 @@ function FragmentoEjecucion({
+               aria-controls={`detalle-ejecucion-${ejecucion.id}`}
+               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+             >
+-              {expandida ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
++              {expandida ? (
++                <ChevronDown className="h-3.5 w-3.5" />
++              ) : (
++                <ChevronRight className="h-3.5 w-3.5" />
++              )}
+               {expandida ? "Ocultar" : "Ver detalle"}
+             </button>
+             {activa && id && (
+               <button
+                 type="button"
+                 className="rounded-md border border-line-200 px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-hover"
+-                onClick={() => void onNavegar(enlaceSeguimientoReporte(id, ejecucion.id))}
++                onClick={() =>
++                  void onNavegar(enlaceSeguimientoReporte(id, ejecucion.id))
++                }
+               >
+                 Ver progreso
+               </button>
+             )}
+-            {!activa && tieneArchivos && (
++            {!activa && disponibilidad.puedeVer && (
+               <button
+                 type="button"
+                 className="rounded-md border border-line-200 px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-hover"
+-                onClick={() => void onNavegar(enlaceEjecucionDescarga(ejecucion.id))}
++                onClick={() =>
++                  void onNavegar(enlaceEjecucionDescarga(ejecucion.id))
++                }
+               >
+                 {ejecucion.estado === "completada"
+                   ? "Ver archivos"
+@@ -324,7 +332,11 @@ function FragmentoEjecucion({
+               <dl className="grid gap-2 text-sm text-ink-700 sm:grid-cols-2 lg:grid-cols-4">
+                 <div>
+                   <dt className="text-xs text-ink-500">Fecha completa</dt>
+-                  <dd>{formatearFechaOperativa(ejecucion.iniciadoEn ?? ejecucion.creadoEn)}</dd>
++                  <dd>
++                    {formatearFechaOperativa(
++                      ejecucion.iniciadoEn ?? ejecucion.creadoEn,
++                    )}
++                  </dd>
+                 </div>
+                 <div>
+                   <dt className="text-xs text-ink-500">Origen</dt>
+@@ -334,31 +346,18 @@ function FragmentoEjecucion({
+                   <dt className="text-xs text-ink-500">Ejecutado por</dt>
+                   <dd className="break-words">
+                     {ejecucion.ejecutadoPorNombre ?? "Usuario no registrado"}
+-                    {mostrarDetallesTecnicos && ejecucion.ejecutadoPorCorreo ? ` · ${ejecucion.ejecutadoPorCorreo}` : ""}
++                    {mostrarDetallesTecnicos && ejecucion.ejecutadoPorCorreo
++                      ? ` · ${ejecucion.ejecutadoPorCorreo}`
++                      : ""}
+                   </dd>
+                 </div>
+                 <div>
+                   <dt className="text-xs text-ink-500">Resultado</dt>
+-                  <dd className="break-words">{resultado}</dd>
++                  <dd className="break-words">{disponibilidad.texto}</dd>
+                 </div>
+               </dl>
+-              {ejecucion.estado === "completada" &&
+-                (resumenDescarga?.filasExportadas === "0" ||
+-                  resumenDescarga?.resultado?.filasExportadas === "0") && (
+-                  <p className="text-sm text-ink-600">
+-                    El reporte no contiene registros. La ejecución terminó
+-                    correctamente, pero no devolvió datos.
+-                  </p>
+-                )}
+-              {ejecucion.estado === "completada" && !descargable && (
+-                <p className="text-sm text-ink-600">
+-                  No tienes acceso a los archivos de esta ejecución.
+-                </p>
+-              )}
+-              {ejecucion.resultado?.estado === "eliminado" && (
+-                <p className="text-sm text-ink-600">
+-                  Los archivos ya no están disponibles.
+-                </p>
++              {disponibilidad.detalle && (
++                <p className="text-sm text-ink-600">{disponibilidad.detalle}</p>
+               )}
+               {ejecucion.estado === "error" && (
+                 <p className="rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-800">
+@@ -367,9 +366,14 @@ function FragmentoEjecucion({
+                 </p>
+               )}
+               <div className="flex flex-wrap gap-2">
+-                {mostrarDetallesTecnicos && hostQlik && ejecucion.automatizacionIdQlik && (
+-                  <EnlaceAutomatizacionQlik host={hostQlik} automatizacionId={ejecucion.automatizacionIdQlik} />
+-                )}
++                {mostrarDetallesTecnicos &&
++                  hostQlik &&
++                  ejecucion.automatizacionIdQlik && (
++                    <EnlaceAutomatizacionQlik
++                      host={hostQlik}
++                      automatizacionId={ejecucion.automatizacionIdQlik}
++                    />
++                  )}
+               </div>
+               {mostrarDetallesTecnicos && (
+                 <details className="rounded-md border border-line-200 bg-surface">
+@@ -385,9 +389,18 @@ function FragmentoEjecucion({
+                           ? "El reporte fue modificado después de esta ejecución."
+                           : "Configuración preservada en esta ejecución."}
+                     </p>
+-                    <BloqueCodigo titulo="Script Dataflow utilizado" contenido={ejecucion.scriptDataflow} />
+-                    <BloqueCodigo titulo="SQL BigQuery compilado" contenido={ejecucion.sqlBigQueryCompilado} />
+-                    <BloqueCodigo titulo="Script enviado a Talend" contenido={ejecucion.scriptExportacion} />
++                    <BloqueCodigo
++                      titulo="Script Dataflow utilizado"
++                      contenido={ejecucion.scriptDataflow}
++                    />
++                    <BloqueCodigo
++                      titulo="SQL BigQuery compilado"
++                      contenido={ejecucion.sqlBigQueryCompilado}
++                    />
++                    <BloqueCodigo
++                      titulo="Script enviado a Talend"
++                      contenido={ejecucion.scriptExportacion}
++                    />
+                     {ejecucion.mensajeError && (
+                       <div>
+                         <p className="text-xs font-semibold text-ink-600">
+@@ -403,8 +416,12 @@ function FragmentoEjecucion({
+                     </p>
+                     <p className="text-xs text-ink-500">
+                       Compilador: v{ejecucion.versionCompilador}
+-                      {ejecucion.jobIdBigQuery ? ` · Job: ${ejecucion.jobIdBigQuery}` : ""}
+-                      {ejecucion.bigQueryLocation ? ` · ${ejecucion.bigQueryLocation}` : ""}
++                      {ejecucion.jobIdBigQuery
++                        ? ` · Job: ${ejecucion.jobIdBigQuery}`
++                        : ""}
++                      {ejecucion.bigQueryLocation
++                        ? ` · ${ejecucion.bigQueryLocation}`
++                        : ""}
+                     </p>
+                     {ejecucion.metricas && (
+                       <p className="text-xs text-ink-500">
+@@ -427,35 +444,151 @@ function FragmentoEjecucion({
+   );
+ }
+ 
+-function textoResultado({
++export interface DisponibilidadArchivos {
++  texto: string;
++  detalle?: string;
++  puedeVer: boolean;
++}
++
++export function evaluarDisponibilidadArchivos({
++  ejecucion,
++  resumenDescarga,
++  descargable,
++  descargasCargando,
++  descargasError,
++}: {
++  ejecucion: DetalleEjecucionReporte;
++  resumenDescarga?: ResumenDescargaEjecucion;
++  descargable: boolean;
++  descargasCargando: boolean;
++  descargasError: boolean;
++}): DisponibilidadArchivos {
++  const estadoEjecucion = ejecucion.estado;
++  if (["preparando", "iniciada", "cancelando"].includes(estadoEjecucion)) {
++    return { texto: "—", puedeVer: false };
++  }
++
++  const resultado =
++    resumenDescarga?.resultado?.estado ?? ejecucion.resultado?.estado ?? null;
++  const filas =
++    resumenDescarga?.filasExportadas ??
++    resumenDescarga?.resultado?.filasExportadas ??
++    ejecucion.filasExportadas ??
++    null;
++  const partes =
++    resumenDescarga?.resultado?.partesDescarga ??
++    ejecucion.resultado?.partesDescarga ??
++    null;
++  const archivosExistentes = resumenDescarga?.archivosExistentes;
++  const ver =
++    descargable && resultado !== "eliminado" && resultado !== "sin_archivos";
++
++  if (resultado === "eliminado")
++    return {
++      texto: "Archivos eliminados",
++      detalle: "Los archivos ya no están disponibles.",
++      puedeVer: false,
++    };
++  if (filas === "0")
++    return {
++      texto: "Sin registros",
++      detalle: "La ejecución terminó correctamente, pero no devolvió datos.",
++      puedeVer: ver,
++    };
++  if (archivosExistentes === false || resultado === "sin_archivos")
++    return {
++      texto: "Sin archivos generados",
++      detalle: "La ejecución no generó archivos.",
++      puedeVer: false,
++    };
++  if (resultado === "error_parcial")
++    return {
++      texto: "Archivos incompletos",
++      detalle: "La ejecución generó archivos parciales.",
++      puedeVer: ver,
++    };
++  if (resultado === "pendiente")
++    return {
++      texto: "Preparando archivos",
++      puedeVer: false,
++    };
++  if (descargasCargando)
++    return {
++      texto: "Consultando archivos…",
++      detalle: "La disponibilidad de archivos se está consultando.",
++      puedeVer: false,
++    };
++  if (descargasError)
++    return {
++      texto: "Disponibilidad no confirmada",
++      detalle: "No se pudo consultar la disponibilidad de archivos.",
++      puedeVer: false,
++    };
++  if (descargable) {
++    const cantidad = formatearCantidadGrande(filas ?? "") ?? filas;
++    const registros = cantidad
++      ? `${cantidad} ${cantidad === "1" ? "registro" : "registros"}`
++      : null;
++    const archivos =
++      partes != null
++        ? `${partes} ${partes === 1 ? "archivo" : "archivos"}`
++        : null;
++    return {
++      texto:
++        [registros, archivos].filter(Boolean).join(" · ") ||
++        "Archivos disponibles",
++      puedeVer: ver,
++    };
++  }
++  if (estadoEjecucion === "error")
++    return {
++      texto: "Sin archivos",
++      detalle: "La ejecución no generó archivos. Revisa el detalle del error.",
++      puedeVer: false,
++    };
++  if (estadoEjecucion === "detenida")
++    return {
++      texto: "Sin archivos",
++      detalle: "La ejecución se detuvo antes de generar archivos.",
++      puedeVer: false,
++    };
++  return {
++    texto: "Disponibilidad no confirmada",
++    detalle:
++      resultado === "disponible"
++        ? "No se pudo confirmar el acceso a los archivos desde esta vista."
++        : "No fue posible confirmar si esta ejecución generó archivos.",
++    puedeVer: false,
++  };
++}
++
++function IndicadorEstado({
+   estado,
+-  filas,
+-  partes,
+-  tieneArchivos,
+-  archivosEliminados,
+ }: {
+-  estado: string;
+-  filas: string | null;
+-  partes: number | null;
+-  tieneArchivos: boolean;
+-  archivosEliminados: boolean;
+-}): string {
+-  if (estado === "preparando" || estado === "iniciada" || estado === "cancelando")
+-    return "En curso";
+-  if (estado === "detenida") return "Cancelada";
+-  if (estado === "error") return "Sin archivos";
+-  if (["preparando", "iniciada"].includes(estado)) return "En curso";
+-  if (estado === "cancelando") return "Cancelación solicitada";
+-  if (archivosEliminados) return "Archivos no disponibles";
+-  if (filas === "0") return "Sin registros";
+-  if (!tieneArchivos) return "Archivos no compartidos";
+-  const cantidad = formatearCantidadGrande(filas ?? "") ?? filas;
+-  const registros = cantidad ? `${cantidad} ${cantidad === "1" ? "registro" : "registros"}` : null;
+-  const archivos = partes != null ? `${partes} ${partes === 1 ? "archivo" : "archivos"}` : null;
+-  return [registros, archivos].filter(Boolean).join(" · ") || "Archivos disponibles";
++  estado: ReturnType<typeof presentarEstadoEjecucionReporte>;
++}) {
++  const color =
++    estado.tono === "exito"
++      ? "bg-emerald-600"
++      : estado.tono === "error"
++        ? "bg-danger-600"
++        : estado.tono === "progreso"
++          ? "bg-amber-500"
++          : "bg-ink-400";
++  return (
++    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-700">
++      <span
++        aria-hidden="true"
++        className={`h-1.5 w-1.5 rounded-full ${color}`}
++      />
++      {estado.etiqueta}
++    </span>
++  );
+ }
+ 
+-function presentarOrigen(origen: DetalleEjecucionReporte["origenEjecucion"]): string {
++function presentarOrigen(
++  origen: DetalleEjecucionReporte["origenEjecucion"],
++): string {
+   if (origen === "manual") return "Manual";
+   if (origen === "programada") return "Programada";
+   if (origen === "api") return "API";
+@@ -463,7 +596,10 @@ function presentarOrigen(origen: DetalleEjecucionReporte["origenEjecucion"]): st
+   return "No disponible";
+ }
+ 
+-function BloqueCodigo({ titulo, contenido }: { titulo: string; contenido: string }) {
++function BloqueCodigo({
++  titulo,
++  contenido,
++}: { titulo: string; contenido: string }) {
+   if (!contenido) return null;
+   return (
+     <div>
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx b/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx
+index 2ab69ce..b94bb9e 100644
+--- a/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx
++++ b/apps/web/src/modulos/reportes/componentes/detalle/resumen-auditable-reporte.tsx
+@@ -1,4 +1,5 @@
+ import type { ResumenReporteDataflow } from "@qlik/contratos/flujos";
++import { ChevronDown, ChevronRight } from "lucide-react";
+ import { useState } from "react";
+ import { presentarPeriodoCalendario } from "../../utiles-presentacion-reporte";
+ 
+@@ -94,36 +95,44 @@ export function ResumenAuditableReporte({
+       </dl>
+ 
+       <div className="border-t border-line-200 pt-3">
+-        <div className="flex flex-wrap items-start justify-between gap-2">
+-          <div className="min-w-0">
+-            <h3 className="text-sm font-medium text-ink-900">
++        <button
++          type="button"
++          aria-expanded={mostrarFuentes}
++          aria-controls="resumen-fuentes"
++          disabled={fuentes.length === 0}
++          onClick={() => setMostrarFuentes((visible) => !visible)}
++          className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-default"
++        >
++          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
++            <span className="text-sm font-medium text-ink-900">
+               Fuentes de información
+-            </h3>
+-            <p className="mt-0.5 text-sm text-ink-600">
++            </span>
++            <span className="text-sm text-ink-600">
+               {fuentes.length}{" "}
+               {fuentes.length === 1 ? "fuente" : "fuentes combinadas"}
+-            </p>
+-            {fuentePrincipal && (
+-              <p className="mt-0.5 break-words text-sm text-ink-600">
+-                Principal:{" "}
+-                <strong className="font-semibold text-ink-800">
+-                  {fuentePrincipal.nombre}
+-                </strong>
+-              </p>
+-            )}
+-          </div>
+-          {fuentes.length > 0 && (
+-            <button
+-              type="button"
+-              aria-expanded={mostrarFuentes}
+-              aria-controls="resumen-fuentes"
+-              className="shrink-0 text-sm font-semibold text-brand-700 hover:text-brand-800"
+-              onClick={() => setMostrarFuentes((visible) => !visible)}
+-            >
+-              {mostrarFuentes ? "Ocultar fuentes" : "Ver fuentes"}
+-            </button>
+-          )}
+-        </div>
++            </span>
++          </span>
++          {fuentes.length > 0 &&
++            (mostrarFuentes ? (
++              <ChevronDown
++                className="h-4 w-4 shrink-0 text-ink-500"
++                aria-hidden="true"
++              />
++            ) : (
++              <ChevronRight
++                className="h-4 w-4 shrink-0 text-ink-500"
++                aria-hidden="true"
++              />
++            ))}
++        </button>
++        {fuentePrincipal && (
++          <p className="mt-1 break-words text-sm text-ink-600">
++            Principal:{" "}
++            <strong className="font-semibold text-ink-800">
++              {fuentePrincipal.nombre}
++            </strong>
++          </p>
++        )}
+         {mostrarFuentes && (
+           <ol
+             id="resumen-fuentes"
+@@ -154,26 +163,34 @@ export function ResumenAuditableReporte({
+       </div>
+ 
+       <div className="border-t border-line-200 pt-3">
+-        <div className="flex flex-wrap items-center justify-between gap-2">
+-          <div className="flex items-baseline gap-2">
+-            <h3 className="text-sm font-medium text-ink-900">
++        <button
++          type="button"
++          aria-expanded={mostrarCampos}
++          aria-controls="resumen-campos"
++          onClick={() => setMostrarCampos((visible) => !visible)}
++          className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++        >
++          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
++            <span className="text-sm font-medium text-ink-900">
+               Campos incluidos
+-            </h3>
++            </span>
+             <span className="text-sm text-ink-600">
+               {resumen.campos.length}{" "}
+               {resumen.campos.length === 1 ? "campo" : "campos"}
+             </span>
+-          </div>
+-          <button
+-            type="button"
+-            aria-expanded={mostrarCampos}
+-            aria-controls="resumen-campos"
+-            className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+-            onClick={() => setMostrarCampos((visible) => !visible)}
+-          >
+-            {mostrarCampos ? "Ocultar campos" : "Ver campos"}
+-          </button>
+-        </div>
++          </span>
++          {mostrarCampos ? (
++            <ChevronDown
++              className="h-4 w-4 shrink-0 text-ink-500"
++              aria-hidden="true"
++            />
++          ) : (
++            <ChevronRight
++              className="h-4 w-4 shrink-0 text-ink-500"
++              aria-hidden="true"
++            />
++          )}
++        </button>
+         {mostrarCampos && (
+           <ol
+             id="resumen-campos"
+@@ -193,28 +210,35 @@ export function ResumenAuditableReporte({
+       </div>
+ 
+       <div className="border-t border-line-200 pt-3">
+-        <div className="flex flex-wrap items-center justify-between gap-2">
+-          <div className="flex items-baseline gap-2">
+-            <h3 className="text-sm font-medium text-ink-900">
++        <button
++          type="button"
++          aria-expanded={mostrarFiltros}
++          aria-controls="resumen-filtros"
++          disabled={filtros.length === 0}
++          onClick={() => setMostrarFiltros((visible) => !visible)}
++          className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-default"
++        >
++          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
++            <span className="text-sm font-medium text-ink-900">
+               Filtros aplicados
+-            </h3>
++            </span>
+             <span className="text-sm text-ink-600">
+-              {filtros.length}{" "}
+-              {filtros.length === 1 ? "filtro" : "filtros"}
++              {filtros.length} {filtros.length === 1 ? "filtro" : "filtros"}
+             </span>
+-          </div>
+-          {filtros.length > 0 && (
+-            <button
+-              type="button"
+-              aria-expanded={mostrarFiltros}
+-              aria-controls="resumen-filtros"
+-              className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+-              onClick={() => setMostrarFiltros((visible) => !visible)}
+-            >
+-              {mostrarFiltros ? "Ocultar filtros" : "Ver filtros"}
+-            </button>
+-          )}
+-        </div>
++          </span>
++          {filtros.length > 0 &&
++            (mostrarFiltros ? (
++              <ChevronDown
++                className="h-4 w-4 shrink-0 text-ink-500"
++                aria-hidden="true"
++              />
++            ) : (
++              <ChevronRight
++                className="h-4 w-4 shrink-0 text-ink-500"
++                aria-hidden="true"
++              />
++            ))}
++        </button>
+         {filtros.length === 0 ? (
+           <p className="mt-1 text-sm text-ink-600">Sin filtros definidos</p>
+         ) : (
+diff --git a/apps/web/src/modulos/reportes/componentes/detalle/vista-previa-reporte.tsx b/apps/web/src/modulos/reportes/componentes/detalle/vista-previa-reporte.tsx
+index 9b74266..b60f96e 100644
+--- a/apps/web/src/modulos/reportes/componentes/detalle/vista-previa-reporte.tsx
++++ b/apps/web/src/modulos/reportes/componentes/detalle/vista-previa-reporte.tsx
+@@ -129,9 +129,7 @@ export function VistaPreviaReporte({
+     <section className="space-y-3 rounded-lg border border-line-200 bg-surface p-5">
+       <div className="flex flex-wrap items-start justify-between gap-3">
+         <div>
+-          <h3 className="text-base font-semibold text-ink-900">
+-            Vista previa
+-          </h3>
++          <h3 className="text-base font-semibold text-ink-900">Vista previa</h3>
+           <p className="mt-0.5 text-[13px] text-ink-500">
+             {datos.columnas.length} columnas · {filas.length} filas mostradas
+           </p>
+@@ -215,7 +213,6 @@ export function VistaPreviaReporte({
+           </tbody>
+         </table>
+       </div>
+-
+     </section>
+   );
+ }
+diff --git a/apps/web/src/modulos/reportes/componentes/estado-preflight.tsx b/apps/web/src/modulos/reportes/componentes/estado-preflight.tsx
+index 1539ca3..a397673 100644
+--- a/apps/web/src/modulos/reportes/componentes/estado-preflight.tsx
++++ b/apps/web/src/modulos/reportes/componentes/estado-preflight.tsx
+@@ -141,13 +141,17 @@ export function EstadoPreflight({
+           <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+             <dt className="text-sm text-ink-600">Datos estimados a procesar</dt>
+             <dd className="text-sm font-semibold text-ink-900">
+-              {validado ? formatearBytes(preflight.bytesProcesados) : "No disponible"}
++              {validado
++                ? formatearBytes(preflight.bytesProcesados)
++                : "No disponible"}
+             </dd>
+           </div>
+           <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
+             <dt className="text-sm text-ink-600">Costo estimado</dt>
+             <dd className="text-sm font-semibold text-ink-900">
+-              {validado ? formatearCosto(preflight.costoEstimadoUsd) : "No disponible"}
++              {validado
++                ? formatearCosto(preflight.costoEstimadoUsd)
++                : "No disponible"}
+             </dd>
+           </div>
+         </dl>
+@@ -185,8 +189,8 @@ export function EstadoPreflight({
+ 
+       {Boolean(error) && preflight && (
+         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+-          No se pudo actualizar la estimación. Se muestra la última estimación
+-          disponible.
++          No se pudo actualizar la estimación. La estimación mostrada puede
++          estar desactualizada.
+         </div>
+       )}
+ 
+@@ -194,8 +198,8 @@ export function EstadoPreflight({
+         <div className="rounded-lg border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800">
+           <p className="font-semibold">No se pudo validar la consulta</p>
+           <p className="mt-1">
+-            No fue posible verificar el procesamiento en este momento.
+-            Inténtalo nuevamente.
++            No fue posible verificar el procesamiento en este momento. Inténtalo
++            nuevamente.
+           </p>
+         </div>
+       )}
+diff --git a/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx b/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx
+index 2690335..4eb36c0 100644
+--- a/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx
++++ b/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx
+@@ -66,9 +66,7 @@ export function PanelEstadoEjecucion({
+               </span>
+             )}
+           </div>
+-          <span role="status" className="sr-only">
+-            {estado.etiqueta}
+-          </span>
++          <output className="sr-only">{estado.etiqueta}</output>
+           {ejecucion.progreso?.mensaje && (
+             <p className="mt-1 text-sm text-ink-700">
+               {ejecucion.progreso.mensaje}
+@@ -86,9 +84,7 @@ export function PanelEstadoEjecucion({
+       </div>
+ 
+       <div
+-        role="progressbar"
+-        aria-label="Progreso de la ejecución"
+-        aria-valuetext="Progreso indeterminado"
++        aria-hidden="true"
+         className="mt-5 h-1.5 overflow-hidden rounded-full bg-app"
+       >
+         <div
+@@ -99,8 +95,7 @@ export function PanelEstadoEjecucion({
+       <p className="mt-1 text-xs text-ink-500">Progreso indeterminado</p>
+ 
+       <p className="mt-3 text-[13px] text-ink-500">
+-        Puedes salir de esta pantalla. La ejecución continuará en segundo
+-        plano.
++        Puedes salir de esta pantalla. La ejecución continuará en segundo plano.
+       </p>
+ 
+       {(ejecucion.progreso?.tardaMasDeLoHabitual ||
+diff --git a/apps/web/src/modulos/reportes/pagina-detalle-reporte.test.tsx b/apps/web/src/modulos/reportes/pagina-detalle-reporte.test.tsx
+index 8773c33..f9ad9a5 100644
+--- a/apps/web/src/modulos/reportes/pagina-detalle-reporte.test.tsx
++++ b/apps/web/src/modulos/reportes/pagina-detalle-reporte.test.tsx
+@@ -462,3 +462,28 @@ test("no abre la pestaña técnica por hash cuando el perfil no está autorizado
+   expect(container?.textContent).not.toContain("Información técnica");
+   window.location.hash = "";
+ });
++
++test("ofrece iniciar sesión cuando el detalle responde 401", async () => {
++  api.obtenerReporte.mockRejectedValueOnce(
++    new ErrorClienteApi("Sesión expirada", 401, "NO_AUTORIZADO"),
++  );
++  const client = new QueryClient({
++    defaultOptions: { queries: { retry: false } },
++  });
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  await act(async () =>
++    root?.render(
++      <QueryClientProvider client={client}>
++        <PaginaDetalleReporte id="df-1" />
++      </QueryClientProvider>,
++    ),
++  );
++  await vi.waitFor(() =>
++    expect(container?.textContent).toContain("Tu sesión ha caducado"),
++  );
++  expect(container?.textContent).toContain("Iniciar sesión");
++  expect(container?.textContent).not.toContain("Reintentar");
++  expect(container?.textContent).not.toContain("Volver a reportes");
++});
+diff --git a/apps/web/src/modulos/reportes/pagina-detalle-reporte.tsx b/apps/web/src/modulos/reportes/pagina-detalle-reporte.tsx
+index c6741fa..70494e2 100644
+--- a/apps/web/src/modulos/reportes/pagina-detalle-reporte.tsx
++++ b/apps/web/src/modulos/reportes/pagina-detalle-reporte.tsx
+@@ -6,8 +6,8 @@ import { Button } from "@/compartido/componentes/ui/button";
+ import { Icon } from "@/compartido/componentes/ui/icon";
+ import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
+ import { PageHeader } from "@/compartido/componentes/ui/page-header";
+-import { Skeleton } from "@/compartido/componentes/ui/skeleton";
+ import { PageLayout } from "@/compartido/componentes/ui/page-layout";
++import { Skeleton } from "@/compartido/componentes/ui/skeleton";
+ import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+ import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
+ import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
+@@ -60,7 +60,8 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+   const { esAdmin, modoUsuarioFinal } = useContextoVista();
+   const puedeVerInformacionTecnica = esAdmin && !modoUsuarioFinal;
+   const puedeAdministrarDescargas = esAdmin && !modoUsuarioFinal;
+-  const { mostrarError, mostrarExito } = useNotificaciones();
++  const { mostrarAdvertencia, mostrarError, mostrarExito } =
++    useNotificaciones();
+   const client = useQueryClient();
+   const navegar = useNavigate();
+   const [pestana, setPestana] = useState<Pestana>(() =>
+@@ -181,14 +182,14 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+       <PageLayout>
+         <Link
+           to="/reportes"
+-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
++          className="-mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+         >
+-          <Icon name="chev" size="sm" className="rotate-180" />
++          <Icon name="chev" size="sm" />
+           Reportes
+         </Link>
+-        <div role="status" aria-live="polite" className="sr-only">
++        <output aria-live="polite" className="sr-only">
+           Cargando reporte
+-        </div>
++        </output>
+         <div className="space-y-3">
+           <Skeleton className="h-8 w-2/3 max-w-xl" />
+           <Skeleton className="h-4 w-1/2 max-w-md" />
+@@ -201,8 +202,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+   }
+   if (!reporte.data) {
+     const error = reporte.error;
+-    const estado =
+-      error instanceof ErrorClienteApi ? error.estado : undefined;
++    const estado = error instanceof ErrorClienteApi ? error.estado : undefined;
+     const sinConexion =
+       estado === 0 ||
+       (estado === undefined &&
+@@ -229,27 +229,42 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+               ? "Revisa tu conexión e inténtalo nuevamente."
+               : "El servicio no está disponible en este momento. Inténtalo nuevamente.";
+     const recuperable = !estado || estado >= 500 || estado === 0;
++    const tipo =
++      estado === 403
++        ? "acceso"
++        : estado === 401
++          ? "sesion"
++          : estado === 404
++            ? "no-encontrado"
++            : sinConexion
++              ? "conexion"
++              : estado && estado >= 500
++                ? "servidor"
++                : "general";
+     return (
+       <PageLayout>
+         <Link
+           to="/reportes"
+-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
++          className="-mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+         >
+-          <Icon name="chev" size="sm" className="rotate-180" />
++          <Icon name="chev" size="sm" />
+           Reportes
+         </Link>
+         <EstadoError
++          tipo={tipo}
+           titulo={titulo}
+           descripcion={descripcion}
+           mensaje={error?.message}
+           referencia={
+             error instanceof ErrorClienteApi ? error.referencia : undefined
+           }
+-          onReintentar={
+-            recuperable ? () => void reporte.refetch() : undefined
+-          }
++          onReintentar={recuperable ? () => void reporte.refetch() : undefined}
+           accion={
+-            !recuperable ? (
++            estado === 401 ? (
++              <Button asChild>
++                <Link to="/login">Iniciar sesión</Link>
++              </Button>
++            ) : !recuperable ? (
+               <Button asChild variant="outline">
+                 <Link to="/reportes">Volver a reportes</Link>
+               </Button>
+@@ -289,27 +304,54 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+     setSincronizando(true);
+     const consultas: Array<{
+       nombre: string;
++      region: string;
+       refetch: () => Promise<unknown>;
+     }> = [
+-      { nombre: "reporte", refetch: reporte.refetch },
+-      { nombre: "resumen", refetch: resumen.refetch },
+-      { nombre: "estimación", refetch: preflight.refetch },
+-      { nombre: "ejecuciones", refetch: ejecuciones.refetch },
++      {
++        nombre: "reporte",
++        region: "el reporte",
++        refetch: reporte.refetch,
++      },
++      {
++        nombre: "resumen",
++        region: "el contenido del reporte",
++        refetch: resumen.refetch,
++      },
++      {
++        nombre: "estimación",
++        region: "la estimación",
++        refetch: preflight.refetch,
++      },
++      {
++        nombre: "ejecuciones",
++        region: "el historial",
++        refetch: ejecuciones.refetch,
++      },
+       ...(mostrarPreview
+-        ? [{ nombre: "vista previa", refetch: preview.refetch }]
++        ? [
++            {
++              nombre: "vista previa",
++              region: "la vista previa",
++              refetch: preview.refetch,
++            },
++          ]
+         : []),
+     ];
+     try {
+       const resultados = (await Promise.all(
+         consultas.map((consulta) => consulta.refetch()),
+       )) as Array<{ isError?: boolean }>;
+-      const fallidas = consultas
+-        .filter((_, indice) => resultados[indice]?.isError)
+-        .map((consulta) => consulta.nombre);
++      const fallidas = consultas.filter(
++        (_, indice) => resultados[indice]?.isError,
++      );
+       if (fallidas.length === 0) {
+         mostrarExito("Reporte actualizado");
+       } else if (fallidas.length < consultas.length) {
+-        mostrarError("Parte de la información no pudo actualizarse");
++        mostrarAdvertencia(
++          `Actualización parcial: no se pudo actualizar ${fallidas
++            .map((consulta) => consulta.region)
++            .join(", ")}.`,
++        );
+       } else {
+         mostrarError("No se pudo actualizar el reporte");
+       }
+@@ -346,9 +388,9 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+     <PageLayout>
+       <Link
+         to="/reportes"
+-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
++        className="-mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+       >
+-        <Icon name="chev" size="sm" className="rotate-180" />
++        <Icon name="chev" size="sm" />
+         Reportes
+       </Link>
+ 
+@@ -365,34 +407,58 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+           .filter(Boolean)
+           .join(" · ")}
+         actions={
+-          <div className="flex flex-wrap items-center gap-2">
++          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+             {puedeGestionarAcceso && (
+               <Button
+                 variant="outline"
+-                className="h-9"
++                className="order-5 h-9 whitespace-nowrap sm:order-none"
++                aria-label="Gestionar acceso"
+                 onClick={() => setMostrarAcceso(true)}
+               >
+-                <Icon name="users" size="sm" /> Gestionar acceso
++                <Icon name="users" size="sm" />
++                <span className="sm:hidden">Acceso</span>
++                <span className="hidden sm:inline">Gestionar acceso</span>
+               </Button>
+             )}
+-            <div className="flex flex-wrap items-center gap-2">
++            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+               {urlQlik && (
+-                <Button asChild variant="outline" className="h-9">
++                <Button
++                  asChild
++                  variant="outline"
++                  className="order-2 h-9 w-full sm:order-none sm:w-auto"
++                >
+                   <a
+                     href={urlQlik}
+                     target="_blank"
+                     rel="noopener noreferrer"
+-                    title="Abrir el Dataflow para editarlo en Qlik Cloud"
++                    aria-label={
++                      puedeEditarEnQlik
++                        ? "Editar el Dataflow en Qlik Cloud"
++                        : "Consultar el Dataflow en Qlik Cloud"
++                    }
++                    title={
++                      puedeEditarEnQlik
++                        ? "Abrir el Dataflow para editarlo en Qlik Cloud"
++                        : "Consultar el Dataflow en Qlik Cloud"
++                    }
+                   >
+-                    <Icon name="ext" size="sm" />{" "}
+-                    {puedeEditarEnQlik ? "Editar en Qlik Cloud" : "Ver en Qlik Cloud"}
++                    <Icon name="ext" size="sm" />
++                    <span className="sm:hidden">Editar</span>
++                    <span className="hidden sm:inline">
++                      {puedeEditarEnQlik
++                        ? "Editar en Qlik Cloud"
++                        : "Ver en Qlik Cloud"}
++                    </span>
+                   </a>
+                 </Button>
+               )}
+-              <Tooltip contenido="Actualiza el reporte con los cambios realizados en Qlik Cloud.">
++              <Tooltip
++                className="order-3 w-full sm:order-none sm:w-auto"
++                contenido="Actualiza el reporte con los cambios realizados en Qlik Cloud."
++              >
+                 <Button
+                   variant="outline"
+-                  className="h-9"
++                  className="h-9 w-full sm:w-auto"
+                   disabled={sincronizando}
+                   aria-label="Actualizar el reporte con los cambios realizados en Qlik Cloud"
+                   onClick={() => void sincronizar()}
+@@ -401,29 +467,41 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+                     className={`h-4 w-4 ${sincronizando ? "animate-spin motion-reduce:animate-none" : ""}`}
+                     aria-hidden="true"
+                   />
+-                  {sincronizando ? "Actualizando…" : "Actualizar reporte"}
++                  <span className="sm:hidden">
++                    {sincronizando ? "Actualizando…" : "Actualizar"}
++                  </span>
++                  <span className="hidden sm:inline">
++                    {sincronizando ? "Actualizando…" : "Actualizar reporte"}
++                  </span>
+                 </Button>
+               </Tooltip>
+             </div>
+             <Button
+               variant="outline"
+-              className="h-9"
++              className="order-4 h-9 whitespace-nowrap sm:order-none"
++              aria-label="Ver descargas del reporte"
+               onClick={() => void navegar(enlaceDescargasReporte(id))}
+             >
+-              <Icon name="download" size="sm" /> Ver descargas
++              <Icon name="download" size="sm" />
++              <span className="sm:hidden">Descargas</span>
++              <span className="hidden sm:inline">Ver descargas</span>
+             </Button>
+             <Tooltip
++              className="order-1 col-span-2 w-full sm:order-none sm:col-auto sm:w-auto"
+               contenido={
+                 preflight.data?.compatible === false
+                   ? "El reporte requiere cambios antes de poder ejecutarse."
+-                  : "Revisa el alcance, los riesgos y el costo antes de ejecutar."
++                  : sincronizando
++                    ? "Espera a que termine la actualización del reporte."
++                    : "Revisa el alcance, los riesgos y el costo antes de ejecutar."
+               }
+             >
+               <Button
+-                className="h-9"
++                className="h-9 w-full sm:w-auto"
+                 disabled={
+                   ejecucion.ejecutando ||
+                   procesando ||
++                  sincronizando ||
+                   preflight.data?.compatible === false
+                 }
+                 onClick={() => setMostrarConfirmacion(true)}
+@@ -457,64 +535,73 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+       <div
+         role="tablist"
+         aria-label="Secciones del reporte"
+-        className="flex w-full max-w-full gap-1 overflow-x-auto border-b border-line-200 text-sm"
++        className="-mt-2 flex w-full max-w-full gap-1 overflow-x-auto border-b border-line-200 text-sm"
+       >
+-        {pestanas.map((pestanaFicha, indice) => (
++        {pestanas.map((pestanaFicha, indice) =>
+           (() => {
+             const { key, label, corto } = pestanaFicha;
+             return (
+-          <button
+-            key={key}
+-            ref={(element) => {
+-              referenciasTabs.current[indice] = element;
+-            }}
+-            id={`tab-${key}`}
+-            role="tab"
+-            aria-label={label}
+-            aria-selected={pestana === key}
+-            aria-controls={`panel-${key}`}
+-            tabIndex={pestana === key ? 0 : -1}
+-            type="button"
+-            onKeyDown={(evento) => {
+-              if (
+-                !["ArrowRight", "ArrowLeft", "Home", "End"].includes(evento.key)
+-              )
+-                return;
+-              evento.preventDefault();
+-              const total = pestanas.length;
+-              const siguiente =
+-                evento.key === "Home"
+-                  ? 0
+-                  : evento.key === "End"
+-                    ? total - 1
+-                    : (indice +
+-                        (evento.key === "ArrowRight" ? 1 : -1) +
+-                        total) %
+-                      total;
+-              const siguienteKey = pestanas[siguiente]?.key;
+-              if (!siguienteKey) return;
+-              setPestana(siguienteKey);
+-              window.location.hash = siguienteKey;
+-              referenciasTabs.current[siguiente]?.focus();
+-            }}
+-            onClick={() => {
+-              setPestana(key);
+-              window.location.hash = key;
+-            }}
+-            className={`shrink-0 border-b-2 px-3 py-2 font-semibold transition-colors ${
+-              pestana === key
+-                ? "border-brand-600 text-ink-900"
+-                : "border-transparent text-ink-500 hover:text-ink-800"
+-            }`}
+-          >
+-            <span className="sm:hidden">{corto}</span>
+-            <span className="hidden sm:inline">{label}</span>
+-          </button>
++              <button
++                key={key}
++                ref={(element) => {
++                  referenciasTabs.current[indice] = element;
++                }}
++                id={`tab-${key}`}
++                role="tab"
++                aria-label={label}
++                aria-selected={pestana === key}
++                aria-controls={`panel-${key}`}
++                tabIndex={pestana === key ? 0 : -1}
++                type="button"
++                onKeyDown={(evento) => {
++                  if (
++                    !["ArrowRight", "ArrowLeft", "Home", "End"].includes(
++                      evento.key,
++                    )
++                  )
++                    return;
++                  evento.preventDefault();
++                  const total = pestanas.length;
++                  const siguiente =
++                    evento.key === "Home"
++                      ? 0
++                      : evento.key === "End"
++                        ? total - 1
++                        : (indice +
++                            (evento.key === "ArrowRight" ? 1 : -1) +
++                            total) %
++                          total;
++                  const siguienteKey = pestanas[siguiente]?.key;
++                  if (!siguienteKey) return;
++                  setPestana(siguienteKey);
++                  window.location.hash = siguienteKey;
++                  referenciasTabs.current[siguiente]?.focus();
++                }}
++                onClick={() => {
++                  setPestana(key);
++                  window.location.hash = key;
++                }}
++                className={`shrink-0 border-b-2 px-3 py-2 font-semibold transition-colors ${
++                  pestana === key
++                    ? "border-brand-600 text-ink-900"
++                    : "border-transparent text-ink-500 hover:text-ink-800"
++                }`}
++              >
++                <span className="sm:hidden">{corto}</span>
++                <span className="hidden sm:inline">{label}</span>
++              </button>
+             );
+-          })()
+-        ))}
++          })(),
++        )}
+       </div>
+ 
++      {reporte.isError && reporte.data && (
++        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
++          No se pudo actualizar el reporte. Se muestra la última información
++          disponible.
++        </p>
++      )}
++
+       {ejecucionActiva && (
+         <PanelEstadoEjecucion
+           ejecucion={ejecucionActiva}
+@@ -651,6 +738,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
+               hostQlik={tenantActivo?.host}
+               ejecucionesDescargables={idsDescargables}
+               resumenesDescarga={resumenesDescarga}
++              descargasCargando={
++                pestana === "historial" && descargasAccesibles.isLoading
++              }
++              descargasError={
++                pestana === "historial" && descargasAccesibles.isError
++              }
+             />
+           )}
+         </div>
+diff --git a/apps/web/src/modulos/reportes/utiles-ejecucion.ts b/apps/web/src/modulos/reportes/utiles-ejecucion.ts
+index 6221f58..d2a4355 100644
+--- a/apps/web/src/modulos/reportes/utiles-ejecucion.ts
++++ b/apps/web/src/modulos/reportes/utiles-ejecucion.ts
+@@ -13,10 +13,10 @@ export interface EstadoPresentado {
+ 
+ const ESTADOS_REPORTE: Record<EstadoEjecucionReporte, EstadoPresentado> = {
+   preparando: { etiqueta: "Preparando", tono: "progreso", enCurso: true },
+-  iniciada: { etiqueta: "En procesamiento", tono: "progreso", enCurso: true },
++  iniciada: { etiqueta: "En ejecución", tono: "progreso", enCurso: true },
+   cancelando: { etiqueta: "Cancelando", tono: "progreso", enCurso: true },
+   completada: { etiqueta: "Completada", tono: "exito", enCurso: false },
+-  error: { etiqueta: "Error de ejecución", tono: "error", enCurso: false },
++  error: { etiqueta: "Fallida", tono: "error", enCurso: false },
+   detenida: { etiqueta: "Detenida", tono: "neutral", enCurso: false },
+ };
+ 
+@@ -25,6 +25,8 @@ export function presentarEstadoEjecucionReporte(
+   contexto?: {
+     estadoDespacho?: string | null;
+     estadoReconciliacion?: string | null;
++    cancelacionSolicitadaEn?: string | null;
++    motivoDetencion?: "usuario" | null;
+   },
+ ): EstadoPresentado {
+   if (contexto?.estadoReconciliacion === "bloqueado_credenciales")
+@@ -42,6 +44,14 @@ export function presentarEstadoEjecucionReporte(
+     return { etiqueta: "En cola", tono: "progreso", enCurso: true };
+   if (!estado)
+     return { etiqueta: "Sin estado", tono: "neutral", enCurso: false };
++  if (estado === "iniciada" && contexto?.cancelacionSolicitadaEn)
++    return {
++      etiqueta: "Cancelación solicitada",
++      tono: "progreso",
++      enCurso: true,
++    };
++  if (estado === "detenida" && contexto?.motivoDetencion === "usuario")
++    return { etiqueta: "Cancelada", tono: "neutral", enCurso: false };
+   return (
+     ESTADOS_REPORTE[estado as EstadoEjecucionReporte] ?? {
+       etiqueta: "Estado desconocido",
+diff --git a/docs/desarrollo/POLITICA-DIAGNOSTICOS.md b/docs/desarrollo/POLITICA-DIAGNOSTICOS.md
+new file mode 100644
+index 0000000..d747d44
+--- /dev/null
++++ b/docs/desarrollo/POLITICA-DIAGNOSTICOS.md
+@@ -0,0 +1,49 @@
++# Política de diagnósticos técnicos
++
++## Vigente
++
++- El perfil técnico es **administrador con sesión válida fuera del modo usuario final**.
++- No existe todavía un permiso específico «administrador técnico»; la autorización
++  se deriva de `roles`/`esSuperadmin` de la sesión.
++- El modo usuario final es una **preferencia de presentación** enviada por cookie.
++  Reduce privilegios de UI, pero no crea ni sustituye permisos.
++- El backend decide con la sesión. La cookie de modo usuario final solo puede
++  quitar la información técnica; nunca concederla.
++- Un usuario operativo no obtiene campos técnicos modificando el hash de la URL,
++  la cookie o los parámetros: las rutas de reportes redactan la respuesta en el
++  servidor.
++- Un administrador que borra la cookie de modo usuario final recupera el acceso
++  técnico porque su rol de administrador lo autoriza por diseño.
++
++## Datos redactados para perfiles operativos
++
++- `preflight`: SQL, hash, operaciones no soportadas, mensaje interno de
++  validación.
++- `resumen`: tablas, datasets y tabla destino.
++- `ejecuciones`: scripts, SQL, hash, URI de GCS, IDs de automatización/run,
++  correo, job/proyecto/location, métricas de infraestructura, errores del
++  proveedor y detalles de diagnóstico.
++- Las respuestas se construyen con **proyección explícita de campos públicos**;
++  no se propaga el objeto completo para luego borrar una lista de claves.
++
++## Datos operativos conservados
++
++- Identidad y nombre del ejecutor.
++- Estado, fechas, duración total, progreso y mensajes operativos controlados.
++- Resultado y disponibilidad de archivos.
++- IDs mínimos necesarios para aislamiento de tenant y navegación autorizada.
++
++## Pruebas
++
++- `apps/api/src/modulos/reportes/http/rutas-reportes-dataflow.test.ts` comprueba
++  admin, usuario operativo y administrador en modo usuario final, incluyendo
++  propiedades técnicas simuladas y objetos anidados.
++- No se eliminan datos de auditoría almacenados; solo se redactan en la
++  respuesta HTTP.
++
++## Decisión pendiente
++
++Si el negocio requiere separar administración empresarial de administración
++técnica, debe añadirse un permiso específico a la infraestructura de
++autorización existente. No se introduce esa arquitectura mientras no exista una
++necesidad demostrada.

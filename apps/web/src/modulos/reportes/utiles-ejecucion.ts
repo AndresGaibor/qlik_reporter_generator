@@ -13,10 +13,10 @@ export interface EstadoPresentado {
 
 const ESTADOS_REPORTE: Record<EstadoEjecucionReporte, EstadoPresentado> = {
   preparando: { etiqueta: "Preparando", tono: "progreso", enCurso: true },
-  iniciada: { etiqueta: "En procesamiento", tono: "progreso", enCurso: true },
+  iniciada: { etiqueta: "En ejecución", tono: "progreso", enCurso: true },
   cancelando: { etiqueta: "Cancelando", tono: "progreso", enCurso: true },
   completada: { etiqueta: "Completada", tono: "exito", enCurso: false },
-  error: { etiqueta: "Error de ejecución", tono: "error", enCurso: false },
+  error: { etiqueta: "Fallida", tono: "error", enCurso: false },
   detenida: { etiqueta: "Detenida", tono: "neutral", enCurso: false },
 };
 
@@ -25,6 +25,8 @@ export function presentarEstadoEjecucionReporte(
   contexto?: {
     estadoDespacho?: string | null;
     estadoReconciliacion?: string | null;
+    cancelacionSolicitadaEn?: string | null;
+    motivoDetencion?: "usuario" | null;
   },
 ): EstadoPresentado {
   if (contexto?.estadoReconciliacion === "bloqueado_credenciales")
@@ -42,6 +44,14 @@ export function presentarEstadoEjecucionReporte(
     return { etiqueta: "En cola", tono: "progreso", enCurso: true };
   if (!estado)
     return { etiqueta: "Sin estado", tono: "neutral", enCurso: false };
+  if (estado === "iniciada" && contexto?.cancelacionSolicitadaEn)
+    return {
+      etiqueta: "Cancelación solicitada",
+      tono: "progreso",
+      enCurso: true,
+    };
+  if (estado === "detenida" && contexto?.motivoDetencion === "usuario")
+    return { etiqueta: "Cancelada", tono: "neutral", enCurso: false };
   return (
     ESTADOS_REPORTE[estado as EstadoEjecucionReporte] ?? {
       etiqueta: "Estado desconocido",

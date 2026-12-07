@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 
-type TipoAviso = "error" | "exito";
+type TipoAviso = "error" | "exito" | "advertencia";
 
 interface Aviso {
   id: string;
@@ -19,6 +19,7 @@ interface Aviso {
 interface NotificacionesContextValue {
   mostrarError: (mensaje: string) => void;
   mostrarExito: (mensaje: string) => void;
+  mostrarAdvertencia: (mensaje: string) => void;
 }
 
 const NotificacionesContext = createContext<NotificacionesContextValue | null>(
@@ -67,9 +68,15 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
     (mensaje: string) => mostrar(mensaje, "exito"),
     [mostrar],
   );
+  const mostrarAdvertencia = useCallback(
+    (mensaje: string) => mostrar(mensaje, "advertencia"),
+    [mostrar],
+  );
 
   return (
-    <NotificacionesContext.Provider value={{ mostrarError, mostrarExito }}>
+    <NotificacionesContext.Provider
+      value={{ mostrarError, mostrarExito, mostrarAdvertencia }}
+    >
       {children}
       <div
         aria-live="assertive"
@@ -80,7 +87,11 @@ export function NotificacionesProvider({ children }: { children: ReactNode }) {
             key={aviso.id}
             role={aviso.tipo === "error" ? "alert" : "status"}
             className={`${
-              aviso.tipo === "error" ? "bg-red-600" : "bg-emerald-600"
+              aviso.tipo === "error"
+                ? "bg-red-600"
+                : aviso.tipo === "advertencia"
+                  ? "bg-amber-600"
+                  : "bg-emerald-600"
             } flex min-w-72 max-w-96 items-center gap-3 rounded-lg px-4 py-3 text-white shadow-lg`}
           >
             <p className="flex-1 text-sm">{aviso.mensaje}</p>

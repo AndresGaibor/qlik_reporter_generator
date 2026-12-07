@@ -9,7 +9,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navegar,
 }));
 
-import { HistorialAuditoriaReporte } from "./historial-auditoria-reporte";
+import {
+  HistorialAuditoriaReporte,
+  evaluarDisponibilidadArchivos,
+} from "./historial-auditoria-reporte";
 
 const ejecucionBase: DetalleEjecucionReporte = {
   id: "e-1",
@@ -64,10 +67,14 @@ function montar({
   mostrarDetallesTecnicos = false,
   id = undefined as string | undefined,
   ejecucionesDescargables = undefined as ReadonlySet<string> | undefined,
-  resumenesDescarga = undefined as ReadonlyMap<string, ResumenDescargaEjecucion> | undefined,
+  resumenesDescarga = undefined as
+    | ReadonlyMap<string, ResumenDescargaEjecucion>
+    | undefined,
   hostQlik = undefined as string | undefined,
   cargando = false,
   error = undefined as unknown,
+  descargasCargando = false,
+  descargasError = false,
 } = {}) {
   container = document.createElement("div");
   document.body.append(container);
@@ -83,6 +90,8 @@ function montar({
         hostQlik={hostQlik}
         cargando={cargando}
         error={error}
+        descargasCargando={descargasCargando}
+        descargasError={descargasError}
       />,
     );
   });
@@ -141,17 +150,100 @@ test("muestra la información técnica expandida solo al perfil autorizado", () 
   const enlace = [...vista.querySelectorAll("a")].find((item) =>
     item.textContent?.includes("Ver worker en Qlik"),
   );
-  expect(enlace?.getAttribute("href")).toContain("/automations/editor/auto-1/history");
+  expect(enlace?.getAttribute("href")).toContain(
+    "/automations/editor/auto-1/history",
+  );
 });
 
-test("distingue una ejecución sin archivos de una sin acceso", () => {
-  const vista = montar({ id: "reporte-25", ejecucionesDescargables: new Set() });
-  expect(vista.textContent).toContain("Archivos no compartidos");
+test("no infiere falta de permisos cuando la ejecución no aparece en descargas", () => {
+  const vista = montar({
+    id: "reporte-25",
+    ejecucionesDescargables: new Set(),
+  });
+  expect(vista.textContent).toContain("Disponibilidad no confirmada");
+  expect(vista.textContent).not.toContain("Archivos no compartidos");
   expandir(vista);
   expect(vista.textContent).toContain(
-    "No tienes acceso a los archivos de esta ejecución.",
+    "No fue posible confirmar si esta ejecución generó archivos.",
   );
   expect(vista.textContent).not.toContain("Ver archivos");
+});
+
+test("mantiene la ejecución sin descargas en consulta y en error", () => {
+  const cargando = montar({
+    ejecucionesDescargables: undefined,
+    descargasCargando: true,
+  });
+  expect(cargando.textContent).toContain("Consultando archivos…");
+  expect(cargando.textContent).not.toContain("Ver archivos");
+
+  const conError = montar({
+    ejecucionesDescargables: undefined,
+    descargasError: true,
+  });
+  expect(conError.textContent).toContain("Disponibilidad no confirmada");
+  expect(conError.textContent).not.toContain("Ver archivos");
+  expandir(conError);
+  expect(conError.textContent).toContain(
+    "No se pudo consultar la disponibilidad de archivos.",
+  );
+});
+
+test("evalúa los estados de disponibilidad sin inferir causas", () => {
+  const base = {
+    ejecucion: ejecucionBase,
+    descargable: false,
+    descargasCargando: false,
+    descargasError: false,
+  };
+  expect(
+    evaluarDisponibilidadArchivos({
+      ...base,
+      ejecucion: {
+        ...ejecucionBase,
+        resultado: {
+          estado: "eliminado",
+          partesDescarga: null,
+          tamanoBytes: null,
+        },
+      },
+    }).texto,
+  ).toBe("Archivos eliminados");
+  expect(
+    evaluarDisponibilidadArchivos({
+      ...base,
+      ejecucion: {
+        ...ejecucionBase,
+        resultado: {
+          estado: "sin_archivos",
+          partesDescarga: 0,
+          tamanoBytes: null,
+        },
+      },
+    }).texto,
+  ).toBe("Sin archivos generados");
+  expect(
+    evaluarDisponibilidadArchivos({
+      ...base,
+      ejecucion: { ...ejecucionBase, estado: "error" },
+    }).texto,
+  ).toBe("Sin archivos");
+  expect(
+    evaluarDisponibilidadArchivos({
+      ...base,
+      ejecucion: {
+        ...ejecucionBase,
+        resultado: {
+          estado: "disponible",
+          partesDescarga: 1,
+          tamanoBytes: "0",
+        },
+      },
+    }),
+  ).toMatchObject({
+    texto: "Disponibilidad no confirmada",
+    puedeVer: false,
+  });
 });
 
 test("Ver archivos navega a la ejecución cuando está compartida", () => {
@@ -211,9 +303,7 @@ test("muestra un error operativo seguro y el detalle técnico solo al autorizado
   };
   const operativo = montar({ ejecuciones: [conError] });
   expandir(operativo);
-  expect(operativo.textContent).toContain(
-    "La ejecución no pudo completarse.",
-  );
+  expect(operativo.textContent).toContain("La ejecución no pudo completarse.");
   expect(operativo.textContent).not.toContain("HTTP 409");
 
   const tecnico = montar({

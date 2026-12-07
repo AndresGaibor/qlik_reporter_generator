@@ -1,4 +1,5 @@
 import type { ResumenReporteDataflow } from "@qlik/contratos/flujos";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { presentarPeriodoCalendario } from "../../utiles-presentacion-reporte";
 
@@ -94,36 +95,44 @@ export function ResumenAuditableReporte({
       </dl>
 
       <div className="border-t border-line-200 pt-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-sm font-medium text-ink-900">
+        <button
+          type="button"
+          aria-expanded={mostrarFuentes}
+          aria-controls="resumen-fuentes"
+          disabled={fuentes.length === 0}
+          onClick={() => setMostrarFuentes((visible) => !visible)}
+          className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-default"
+        >
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="text-sm font-medium text-ink-900">
               Fuentes de información
-            </h3>
-            <p className="mt-0.5 text-sm text-ink-600">
+            </span>
+            <span className="text-sm text-ink-600">
               {fuentes.length}{" "}
               {fuentes.length === 1 ? "fuente" : "fuentes combinadas"}
-            </p>
-            {fuentePrincipal && (
-              <p className="mt-0.5 break-words text-sm text-ink-600">
-                Principal:{" "}
-                <strong className="font-semibold text-ink-800">
-                  {fuentePrincipal.nombre}
-                </strong>
-              </p>
-            )}
-          </div>
-          {fuentes.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={mostrarFuentes}
-              aria-controls="resumen-fuentes"
-              className="shrink-0 text-sm font-semibold text-brand-700 hover:text-brand-800"
-              onClick={() => setMostrarFuentes((visible) => !visible)}
-            >
-              {mostrarFuentes ? "Ocultar fuentes" : "Ver fuentes"}
-            </button>
-          )}
-        </div>
+            </span>
+          </span>
+          {fuentes.length > 0 &&
+            (mostrarFuentes ? (
+              <ChevronDown
+                className="h-4 w-4 shrink-0 text-ink-500"
+                aria-hidden="true"
+              />
+            ) : (
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-ink-500"
+                aria-hidden="true"
+              />
+            ))}
+        </button>
+        {fuentePrincipal && (
+          <p className="mt-1 break-words text-sm text-ink-600">
+            Principal:{" "}
+            <strong className="font-semibold text-ink-800">
+              {fuentePrincipal.nombre}
+            </strong>
+          </p>
+        )}
         {mostrarFuentes && (
           <ol
             id="resumen-fuentes"
@@ -154,26 +163,34 @@ export function ResumenAuditableReporte({
       </div>
 
       <div className="border-t border-line-200 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <h3 className="text-sm font-medium text-ink-900">
+        <button
+          type="button"
+          aria-expanded={mostrarCampos}
+          aria-controls="resumen-campos"
+          onClick={() => setMostrarCampos((visible) => !visible)}
+          className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        >
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="text-sm font-medium text-ink-900">
               Campos incluidos
-            </h3>
+            </span>
             <span className="text-sm text-ink-600">
               {resumen.campos.length}{" "}
               {resumen.campos.length === 1 ? "campo" : "campos"}
             </span>
-          </div>
-          <button
-            type="button"
-            aria-expanded={mostrarCampos}
-            aria-controls="resumen-campos"
-            className="text-sm font-semibold text-brand-700 hover:text-brand-800"
-            onClick={() => setMostrarCampos((visible) => !visible)}
-          >
-            {mostrarCampos ? "Ocultar campos" : "Ver campos"}
-          </button>
-        </div>
+          </span>
+          {mostrarCampos ? (
+            <ChevronDown
+              className="h-4 w-4 shrink-0 text-ink-500"
+              aria-hidden="true"
+            />
+          ) : (
+            <ChevronRight
+              className="h-4 w-4 shrink-0 text-ink-500"
+              aria-hidden="true"
+            />
+          )}
+        </button>
         {mostrarCampos && (
           <ol
             id="resumen-campos"
@@ -193,28 +210,35 @@ export function ResumenAuditableReporte({
       </div>
 
       <div className="border-t border-line-200 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <h3 className="text-sm font-medium text-ink-900">
+        <button
+          type="button"
+          aria-expanded={mostrarFiltros}
+          aria-controls="resumen-filtros"
+          disabled={filtros.length === 0}
+          onClick={() => setMostrarFiltros((visible) => !visible)}
+          className="flex w-full items-center justify-between gap-3 rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-default"
+        >
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="text-sm font-medium text-ink-900">
               Filtros aplicados
-            </h3>
-            <span className="text-sm text-ink-600">
-              {filtros.length}{" "}
-              {filtros.length === 1 ? "filtro" : "filtros"}
             </span>
-          </div>
-          {filtros.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={mostrarFiltros}
-              aria-controls="resumen-filtros"
-              className="text-sm font-semibold text-brand-700 hover:text-brand-800"
-              onClick={() => setMostrarFiltros((visible) => !visible)}
-            >
-              {mostrarFiltros ? "Ocultar filtros" : "Ver filtros"}
-            </button>
-          )}
-        </div>
+            <span className="text-sm text-ink-600">
+              {filtros.length} {filtros.length === 1 ? "filtro" : "filtros"}
+            </span>
+          </span>
+          {filtros.length > 0 &&
+            (mostrarFiltros ? (
+              <ChevronDown
+                className="h-4 w-4 shrink-0 text-ink-500"
+                aria-hidden="true"
+              />
+            ) : (
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-ink-500"
+                aria-hidden="true"
+              />
+            ))}
+        </button>
         {filtros.length === 0 ? (
           <p className="mt-1 text-sm text-ink-600">Sin filtros definidos</p>
         ) : (

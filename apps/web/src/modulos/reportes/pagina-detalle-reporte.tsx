@@ -6,8 +6,8 @@ import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
 import type { ContextoGestionAcceso } from "@/compartido/componentes/ui/modal-gestionar-acceso";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
-import { Skeleton } from "@/compartido/componentes/ui/skeleton";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
+import { Skeleton } from "@/compartido/componentes/ui/skeleton";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { construirUrlVerFlujoQlik } from "@/compartido/utiles/qlik-urls";
@@ -60,7 +60,8 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   const { esAdmin, modoUsuarioFinal } = useContextoVista();
   const puedeVerInformacionTecnica = esAdmin && !modoUsuarioFinal;
   const puedeAdministrarDescargas = esAdmin && !modoUsuarioFinal;
-  const { mostrarError, mostrarExito } = useNotificaciones();
+  const { mostrarAdvertencia, mostrarError, mostrarExito } =
+    useNotificaciones();
   const client = useQueryClient();
   const navegar = useNavigate();
   const [pestana, setPestana] = useState<Pestana>(() =>
@@ -181,14 +182,14 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       <PageLayout>
         <Link
           to="/reportes"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+          className="-mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
         >
-          <Icon name="chev" size="sm" className="rotate-180" />
+          <Icon name="chev" size="sm" />
           Reportes
         </Link>
-        <div role="status" aria-live="polite" className="sr-only">
+        <output aria-live="polite" className="sr-only">
           Cargando reporte
-        </div>
+        </output>
         <div className="space-y-3">
           <Skeleton className="h-8 w-2/3 max-w-xl" />
           <Skeleton className="h-4 w-1/2 max-w-md" />
@@ -201,8 +202,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   }
   if (!reporte.data) {
     const error = reporte.error;
-    const estado =
-      error instanceof ErrorClienteApi ? error.estado : undefined;
+    const estado = error instanceof ErrorClienteApi ? error.estado : undefined;
     const sinConexion =
       estado === 0 ||
       (estado === undefined &&
@@ -229,27 +229,42 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               ? "Revisa tu conexión e inténtalo nuevamente."
               : "El servicio no está disponible en este momento. Inténtalo nuevamente.";
     const recuperable = !estado || estado >= 500 || estado === 0;
+    const tipo =
+      estado === 403
+        ? "acceso"
+        : estado === 401
+          ? "sesion"
+          : estado === 404
+            ? "no-encontrado"
+            : sinConexion
+              ? "conexion"
+              : estado && estado >= 500
+                ? "servidor"
+                : "general";
     return (
       <PageLayout>
         <Link
           to="/reportes"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+          className="-mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
         >
-          <Icon name="chev" size="sm" className="rotate-180" />
+          <Icon name="chev" size="sm" />
           Reportes
         </Link>
         <EstadoError
+          tipo={tipo}
           titulo={titulo}
           descripcion={descripcion}
           mensaje={error?.message}
           referencia={
             error instanceof ErrorClienteApi ? error.referencia : undefined
           }
-          onReintentar={
-            recuperable ? () => void reporte.refetch() : undefined
-          }
+          onReintentar={recuperable ? () => void reporte.refetch() : undefined}
           accion={
-            !recuperable ? (
+            estado === 401 ? (
+              <Button asChild>
+                <Link to="/login">Iniciar sesión</Link>
+              </Button>
+            ) : !recuperable ? (
               <Button asChild variant="outline">
                 <Link to="/reportes">Volver a reportes</Link>
               </Button>
@@ -289,27 +304,54 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     setSincronizando(true);
     const consultas: Array<{
       nombre: string;
+      region: string;
       refetch: () => Promise<unknown>;
     }> = [
-      { nombre: "reporte", refetch: reporte.refetch },
-      { nombre: "resumen", refetch: resumen.refetch },
-      { nombre: "estimación", refetch: preflight.refetch },
-      { nombre: "ejecuciones", refetch: ejecuciones.refetch },
+      {
+        nombre: "reporte",
+        region: "el reporte",
+        refetch: reporte.refetch,
+      },
+      {
+        nombre: "resumen",
+        region: "el contenido del reporte",
+        refetch: resumen.refetch,
+      },
+      {
+        nombre: "estimación",
+        region: "la estimación",
+        refetch: preflight.refetch,
+      },
+      {
+        nombre: "ejecuciones",
+        region: "el historial",
+        refetch: ejecuciones.refetch,
+      },
       ...(mostrarPreview
-        ? [{ nombre: "vista previa", refetch: preview.refetch }]
+        ? [
+            {
+              nombre: "vista previa",
+              region: "la vista previa",
+              refetch: preview.refetch,
+            },
+          ]
         : []),
     ];
     try {
       const resultados = (await Promise.all(
         consultas.map((consulta) => consulta.refetch()),
       )) as Array<{ isError?: boolean }>;
-      const fallidas = consultas
-        .filter((_, indice) => resultados[indice]?.isError)
-        .map((consulta) => consulta.nombre);
+      const fallidas = consultas.filter(
+        (_, indice) => resultados[indice]?.isError,
+      );
       if (fallidas.length === 0) {
         mostrarExito("Reporte actualizado");
       } else if (fallidas.length < consultas.length) {
-        mostrarError("Parte de la información no pudo actualizarse");
+        mostrarAdvertencia(
+          `Actualización parcial: no se pudo actualizar ${fallidas
+            .map((consulta) => consulta.region)
+            .join(", ")}.`,
+        );
       } else {
         mostrarError("No se pudo actualizar el reporte");
       }
@@ -346,9 +388,9 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     <PageLayout>
       <Link
         to="/reportes"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
+        className="-mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-ink-800"
       >
-        <Icon name="chev" size="sm" className="rotate-180" />
+        <Icon name="chev" size="sm" />
         Reportes
       </Link>
 
@@ -365,34 +407,58 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           .filter(Boolean)
           .join(" · ")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
             {puedeGestionarAcceso && (
               <Button
                 variant="outline"
-                className="h-9"
+                className="order-5 h-9 whitespace-nowrap sm:order-none"
+                aria-label="Gestionar acceso"
                 onClick={() => setMostrarAcceso(true)}
               >
-                <Icon name="users" size="sm" /> Gestionar acceso
+                <Icon name="users" size="sm" />
+                <span className="sm:hidden">Acceso</span>
+                <span className="hidden sm:inline">Gestionar acceso</span>
               </Button>
             )}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
               {urlQlik && (
-                <Button asChild variant="outline" className="h-9">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="order-2 h-9 w-full sm:order-none sm:w-auto"
+                >
                   <a
                     href={urlQlik}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="Abrir el Dataflow para editarlo en Qlik Cloud"
+                    aria-label={
+                      puedeEditarEnQlik
+                        ? "Editar el Dataflow en Qlik Cloud"
+                        : "Consultar el Dataflow en Qlik Cloud"
+                    }
+                    title={
+                      puedeEditarEnQlik
+                        ? "Abrir el Dataflow para editarlo en Qlik Cloud"
+                        : "Consultar el Dataflow en Qlik Cloud"
+                    }
                   >
-                    <Icon name="ext" size="sm" />{" "}
-                    {puedeEditarEnQlik ? "Editar en Qlik Cloud" : "Ver en Qlik Cloud"}
+                    <Icon name="ext" size="sm" />
+                    <span className="sm:hidden">Editar</span>
+                    <span className="hidden sm:inline">
+                      {puedeEditarEnQlik
+                        ? "Editar en Qlik Cloud"
+                        : "Ver en Qlik Cloud"}
+                    </span>
                   </a>
                 </Button>
               )}
-              <Tooltip contenido="Actualiza el reporte con los cambios realizados en Qlik Cloud.">
+              <Tooltip
+                className="order-3 w-full sm:order-none sm:w-auto"
+                contenido="Actualiza el reporte con los cambios realizados en Qlik Cloud."
+              >
                 <Button
                   variant="outline"
-                  className="h-9"
+                  className="h-9 w-full sm:w-auto"
                   disabled={sincronizando}
                   aria-label="Actualizar el reporte con los cambios realizados en Qlik Cloud"
                   onClick={() => void sincronizar()}
@@ -401,29 +467,41 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
                     className={`h-4 w-4 ${sincronizando ? "animate-spin motion-reduce:animate-none" : ""}`}
                     aria-hidden="true"
                   />
-                  {sincronizando ? "Actualizando…" : "Actualizar reporte"}
+                  <span className="sm:hidden">
+                    {sincronizando ? "Actualizando…" : "Actualizar"}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {sincronizando ? "Actualizando…" : "Actualizar reporte"}
+                  </span>
                 </Button>
               </Tooltip>
             </div>
             <Button
               variant="outline"
-              className="h-9"
+              className="order-4 h-9 whitespace-nowrap sm:order-none"
+              aria-label="Ver descargas del reporte"
               onClick={() => void navegar(enlaceDescargasReporte(id))}
             >
-              <Icon name="download" size="sm" /> Ver descargas
+              <Icon name="download" size="sm" />
+              <span className="sm:hidden">Descargas</span>
+              <span className="hidden sm:inline">Ver descargas</span>
             </Button>
             <Tooltip
+              className="order-1 col-span-2 w-full sm:order-none sm:col-auto sm:w-auto"
               contenido={
                 preflight.data?.compatible === false
                   ? "El reporte requiere cambios antes de poder ejecutarse."
-                  : "Revisa el alcance, los riesgos y el costo antes de ejecutar."
+                  : sincronizando
+                    ? "Espera a que termine la actualización del reporte."
+                    : "Revisa el alcance, los riesgos y el costo antes de ejecutar."
               }
             >
               <Button
-                className="h-9"
+                className="h-9 w-full sm:w-auto"
                 disabled={
                   ejecucion.ejecutando ||
                   procesando ||
+                  sincronizando ||
                   preflight.data?.compatible === false
                 }
                 onClick={() => setMostrarConfirmacion(true)}
@@ -457,63 +535,72 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
       <div
         role="tablist"
         aria-label="Secciones del reporte"
-        className="flex w-full max-w-full gap-1 overflow-x-auto border-b border-line-200 text-sm"
+        className="-mt-2 flex w-full max-w-full gap-1 overflow-x-auto border-b border-line-200 text-sm"
       >
-        {pestanas.map((pestanaFicha, indice) => (
+        {pestanas.map((pestanaFicha, indice) =>
           (() => {
             const { key, label, corto } = pestanaFicha;
             return (
-          <button
-            key={key}
-            ref={(element) => {
-              referenciasTabs.current[indice] = element;
-            }}
-            id={`tab-${key}`}
-            role="tab"
-            aria-label={label}
-            aria-selected={pestana === key}
-            aria-controls={`panel-${key}`}
-            tabIndex={pestana === key ? 0 : -1}
-            type="button"
-            onKeyDown={(evento) => {
-              if (
-                !["ArrowRight", "ArrowLeft", "Home", "End"].includes(evento.key)
-              )
-                return;
-              evento.preventDefault();
-              const total = pestanas.length;
-              const siguiente =
-                evento.key === "Home"
-                  ? 0
-                  : evento.key === "End"
-                    ? total - 1
-                    : (indice +
-                        (evento.key === "ArrowRight" ? 1 : -1) +
-                        total) %
-                      total;
-              const siguienteKey = pestanas[siguiente]?.key;
-              if (!siguienteKey) return;
-              setPestana(siguienteKey);
-              window.location.hash = siguienteKey;
-              referenciasTabs.current[siguiente]?.focus();
-            }}
-            onClick={() => {
-              setPestana(key);
-              window.location.hash = key;
-            }}
-            className={`shrink-0 border-b-2 px-3 py-2 font-semibold transition-colors ${
-              pestana === key
-                ? "border-brand-600 text-ink-900"
-                : "border-transparent text-ink-500 hover:text-ink-800"
-            }`}
-          >
-            <span className="sm:hidden">{corto}</span>
-            <span className="hidden sm:inline">{label}</span>
-          </button>
+              <button
+                key={key}
+                ref={(element) => {
+                  referenciasTabs.current[indice] = element;
+                }}
+                id={`tab-${key}`}
+                role="tab"
+                aria-label={label}
+                aria-selected={pestana === key}
+                aria-controls={`panel-${key}`}
+                tabIndex={pestana === key ? 0 : -1}
+                type="button"
+                onKeyDown={(evento) => {
+                  if (
+                    !["ArrowRight", "ArrowLeft", "Home", "End"].includes(
+                      evento.key,
+                    )
+                  )
+                    return;
+                  evento.preventDefault();
+                  const total = pestanas.length;
+                  const siguiente =
+                    evento.key === "Home"
+                      ? 0
+                      : evento.key === "End"
+                        ? total - 1
+                        : (indice +
+                            (evento.key === "ArrowRight" ? 1 : -1) +
+                            total) %
+                          total;
+                  const siguienteKey = pestanas[siguiente]?.key;
+                  if (!siguienteKey) return;
+                  setPestana(siguienteKey);
+                  window.location.hash = siguienteKey;
+                  referenciasTabs.current[siguiente]?.focus();
+                }}
+                onClick={() => {
+                  setPestana(key);
+                  window.location.hash = key;
+                }}
+                className={`shrink-0 border-b-2 px-3 py-2 font-semibold transition-colors ${
+                  pestana === key
+                    ? "border-brand-600 text-ink-900"
+                    : "border-transparent text-ink-500 hover:text-ink-800"
+                }`}
+              >
+                <span className="sm:hidden">{corto}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </button>
             );
-          })()
-        ))}
+          })(),
+        )}
       </div>
+
+      {reporte.isError && reporte.data && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          No se pudo actualizar el reporte. Se muestra la última información
+          disponible.
+        </p>
+      )}
 
       {ejecucionActiva && (
         <PanelEstadoEjecucion
@@ -651,6 +738,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               hostQlik={tenantActivo?.host}
               ejecucionesDescargables={idsDescargables}
               resumenesDescarga={resumenesDescarga}
+              descargasCargando={
+                pestana === "historial" && descargasAccesibles.isLoading
+              }
+              descargasError={
+                pestana === "historial" && descargasAccesibles.isError
+              }
             />
           )}
         </div>

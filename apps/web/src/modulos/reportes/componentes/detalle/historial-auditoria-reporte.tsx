@@ -1,12 +1,14 @@
 import { EmptyState } from "@/compartido/componentes/ui/empty-state";
-import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
-import { enlaceEjecucionDescarga, enlaceSeguimientoReporte } from "@/modulos/descargas/enlaces";
+import {
+  enlaceEjecucionDescarga,
+  enlaceSeguimientoReporte,
+} from "@/modulos/descargas/enlaces";
 import { formatearCantidadGrande } from "@/modulos/descargas/presentacion-ejecucion";
 import type { DetalleEjecucionReporte } from "@qlik/contratos";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import {
   formatearDuracionMs,
   presentarEstadoEjecucionReporte,
@@ -52,6 +54,8 @@ export function HistorialAuditoriaReporte({
   cargando = false,
   error,
   onReintentar,
+  descargasCargando = false,
+  descargasError = false,
 }: {
   ejecuciones: DetalleEjecucionReporte[];
   hashConfiguracionActual?: string;
@@ -63,6 +67,8 @@ export function HistorialAuditoriaReporte({
   cargando?: boolean;
   error?: unknown;
   onReintentar?: () => void;
+  descargasCargando?: boolean;
+  descargasError?: boolean;
 }) {
   const navegar = useNavigate();
   const [expandidas, setExpandidas] = useState<Record<string, boolean>>({});
@@ -71,9 +77,7 @@ export function HistorialAuditoriaReporte({
   if (cargando) {
     return (
       <section className="rounded-lg border border-line-200 bg-surface p-5">
-        <p role="status" className="text-sm text-ink-500">
-          Cargando historial…
-        </p>
+        <output className="text-sm text-ink-500">Cargando historial…</output>
       </section>
     );
   }
@@ -108,17 +112,11 @@ export function HistorialAuditoriaReporte({
 
   return (
     <section className="overflow-hidden rounded-lg border border-line-200 bg-surface">
-      <div className="border-b border-line-200 px-4 py-3">
-        <h2 className="text-base font-semibold text-ink-900">
-          Historial de ejecuciones
-        </h2>
-        <p className="mt-0.5 text-sm text-ink-500">
-          Consulta cuándo se ejecutó el reporte, quién lo hizo y qué resultado
-          tuvo.
-        </p>
-      </div>
+      <h2 className="sr-only">Historial de ejecuciones</h2>
       <table className="block w-full border-collapse text-left lg:table lg:table-fixed">
-        <caption className="sr-only">Historial de ejecuciones del reporte</caption>
+        <caption className="sr-only">
+          Historial de ejecuciones del reporte
+        </caption>
         <colgroup className="hidden lg:table-column-group">
           <col className="w-[18%]" />
           <col className="w-[19%]" />
@@ -129,7 +127,14 @@ export function HistorialAuditoriaReporte({
         </colgroup>
         <thead className="hidden border-b border-line-200 lg:table-header-group">
           <tr>
-            {["Fecha", "Ejecutado por", "Estado", "Duración", "Resultado", "Acciones"].map((titulo) => (
+            {[
+              "Fecha",
+              "Ejecutado por",
+              "Estado",
+              "Duración",
+              "Resultado",
+              "Acciones",
+            ].map((titulo) => (
               <th
                 key={titulo}
                 scope="col"
@@ -145,15 +150,15 @@ export function HistorialAuditoriaReporte({
             const estado = presentarEstadoEjecucionReporte(ejecucion.estado, {
               estadoDespacho: ejecucion.estadoDespacho,
               estadoReconciliacion: ejecucion.estadoReconciliacion,
+              cancelacionSolicitadaEn: ejecucion.cancelacionSolicitadaEn,
+              motivoDetencion: ejecucion.motivoDetencion,
             });
             const resumenDescarga = resumenesDescarga?.get(ejecucion.id);
-            const filas =
-              resumenDescarga?.filasExportadas ??
-              resumenDescarga?.resultado?.filasExportadas ??
-              null;
-            const partes = resumenDescarga?.resultado?.partesDescarga ?? null;
-            const tieneArchivos = ejecucionesDescargables?.has(ejecucion.id) ?? false;
-            const inicio = new Date(ejecucion.iniciadoEn ?? ejecucion.creadoEn).getTime();
+            const descargable =
+              ejecucionesDescargables?.has(ejecucion.id) ?? false;
+            const inicio = new Date(
+              ejecucion.iniciadoEn ?? ejecucion.creadoEn,
+            ).getTime();
             const final = ejecucion.finalizadoEn
               ? new Date(ejecucion.finalizadoEn).getTime()
               : null;
@@ -162,12 +167,12 @@ export function HistorialAuditoriaReporte({
               (Number.isFinite(inicio)
                 ? formatearDuracionMs((final ?? ahora) - inicio)
                 : "—");
-            const resultado = textoResultado({
-              estado: ejecucion.estado,
-              filas,
-              partes,
-              tieneArchivos,
-              archivosEliminados: ejecucion.resultado?.estado === "eliminado",
+            const disponibilidad = evaluarDisponibilidadArchivos({
+              ejecucion,
+              resumenDescarga,
+              descargable,
+              descargasCargando,
+              descargasError,
             });
             const expandida = expandidas[ejecucion.id] ?? false;
             return (
@@ -176,9 +181,8 @@ export function HistorialAuditoriaReporte({
                 ejecucion={ejecucion}
                 estado={estado}
                 duracion={duracion}
-                resultado={resultado}
-                resumenDescarga={resumenDescarga}
-                descargable={ejecucionesDescargables?.has(ejecucion.id) ?? false}
+                disponibilidad={disponibilidad}
+                descargable={descargable}
                 expandida={expandida}
                 id={id}
                 hostQlik={hostQlik}
@@ -204,8 +208,7 @@ function FragmentoEjecucion({
   ejecucion,
   estado,
   duracion,
-  resultado,
-  resumenDescarga,
+  disponibilidad,
   descargable,
   expandida,
   id,
@@ -218,8 +221,7 @@ function FragmentoEjecucion({
   ejecucion: DetalleEjecucionReporte;
   estado: ReturnType<typeof presentarEstadoEjecucionReporte>;
   duracion: string | null;
-  resultado: string;
-  resumenDescarga?: ResumenDescargaEjecucion;
+  disponibilidad: DisponibilidadArchivos;
   descargable: boolean;
   expandida: boolean;
   id?: string;
@@ -229,7 +231,9 @@ function FragmentoEjecucion({
   onAlternar: () => void;
   onNavegar: ReturnType<typeof useNavigate>;
 }) {
-  const activa = ["preparando", "iniciada", "cancelando"].includes(ejecucion.estado);
+  const activa = ["preparando", "iniciada", "cancelando"].includes(
+    ejecucion.estado,
+  );
   const tieneArchivos = descargable;
   return (
     <>
@@ -239,7 +243,9 @@ function FragmentoEjecucion({
           className="flex items-start gap-2 py-0.5 text-sm text-ink-700 before:w-24 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-3 lg:py-2 lg:before:hidden"
         >
           <span className="whitespace-nowrap">
-            {formatearFechaOperativa(ejecucion.iniciadoEn ?? ejecucion.creadoEn)}
+            {formatearFechaOperativa(
+              ejecucion.iniciadoEn ?? ejecucion.creadoEn,
+            )}
           </span>
         </td>
         <td
@@ -254,13 +260,7 @@ function FragmentoEjecucion({
           data-etiqueta="Estado"
           className="flex items-center gap-2 py-0.5 before:w-24 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-3 lg:py-2 lg:before:hidden"
         >
-          <StatusBadge
-            tono={estado.tono}
-            etiqueta={
-              estado.etiqueta === "Error de ejecución" ? "Error" : estado.etiqueta
-            }
-            className="whitespace-nowrap"
-          />
+          <IndicadorEstado estado={estado} />
         </td>
         <td
           data-etiqueta="Duración"
@@ -272,7 +272,7 @@ function FragmentoEjecucion({
           data-etiqueta="Resultado"
           className="flex min-w-0 items-start gap-2 py-0.5 text-sm text-ink-700 before:w-24 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-3 lg:py-2 lg:before:hidden"
         >
-          <span className="break-words">{resultado}</span>
+          <span className="break-words">{disponibilidad.texto}</span>
         </td>
         <td
           data-etiqueta="Acciones"
@@ -286,23 +286,31 @@ function FragmentoEjecucion({
               aria-controls={`detalle-ejecucion-${ejecucion.id}`}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
-              {expandida ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              {expandida ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
+              )}
               {expandida ? "Ocultar" : "Ver detalle"}
             </button>
             {activa && id && (
               <button
                 type="button"
                 className="rounded-md border border-line-200 px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-hover"
-                onClick={() => void onNavegar(enlaceSeguimientoReporte(id, ejecucion.id))}
+                onClick={() =>
+                  void onNavegar(enlaceSeguimientoReporte(id, ejecucion.id))
+                }
               >
                 Ver progreso
               </button>
             )}
-            {!activa && tieneArchivos && (
+            {!activa && disponibilidad.puedeVer && (
               <button
                 type="button"
                 className="rounded-md border border-line-200 px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-hover"
-                onClick={() => void onNavegar(enlaceEjecucionDescarga(ejecucion.id))}
+                onClick={() =>
+                  void onNavegar(enlaceEjecucionDescarga(ejecucion.id))
+                }
               >
                 {ejecucion.estado === "completada"
                   ? "Ver archivos"
@@ -324,7 +332,11 @@ function FragmentoEjecucion({
               <dl className="grid gap-2 text-sm text-ink-700 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <dt className="text-xs text-ink-500">Fecha completa</dt>
-                  <dd>{formatearFechaOperativa(ejecucion.iniciadoEn ?? ejecucion.creadoEn)}</dd>
+                  <dd>
+                    {formatearFechaOperativa(
+                      ejecucion.iniciadoEn ?? ejecucion.creadoEn,
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-ink-500">Origen</dt>
@@ -334,31 +346,18 @@ function FragmentoEjecucion({
                   <dt className="text-xs text-ink-500">Ejecutado por</dt>
                   <dd className="break-words">
                     {ejecucion.ejecutadoPorNombre ?? "Usuario no registrado"}
-                    {mostrarDetallesTecnicos && ejecucion.ejecutadoPorCorreo ? ` · ${ejecucion.ejecutadoPorCorreo}` : ""}
+                    {mostrarDetallesTecnicos && ejecucion.ejecutadoPorCorreo
+                      ? ` · ${ejecucion.ejecutadoPorCorreo}`
+                      : ""}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-ink-500">Resultado</dt>
-                  <dd className="break-words">{resultado}</dd>
+                  <dd className="break-words">{disponibilidad.texto}</dd>
                 </div>
               </dl>
-              {ejecucion.estado === "completada" &&
-                (resumenDescarga?.filasExportadas === "0" ||
-                  resumenDescarga?.resultado?.filasExportadas === "0") && (
-                  <p className="text-sm text-ink-600">
-                    El reporte no contiene registros. La ejecución terminó
-                    correctamente, pero no devolvió datos.
-                  </p>
-                )}
-              {ejecucion.estado === "completada" && !descargable && (
-                <p className="text-sm text-ink-600">
-                  No tienes acceso a los archivos de esta ejecución.
-                </p>
-              )}
-              {ejecucion.resultado?.estado === "eliminado" && (
-                <p className="text-sm text-ink-600">
-                  Los archivos ya no están disponibles.
-                </p>
+              {disponibilidad.detalle && (
+                <p className="text-sm text-ink-600">{disponibilidad.detalle}</p>
               )}
               {ejecucion.estado === "error" && (
                 <p className="rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-800">
@@ -367,9 +366,14 @@ function FragmentoEjecucion({
                 </p>
               )}
               <div className="flex flex-wrap gap-2">
-                {mostrarDetallesTecnicos && hostQlik && ejecucion.automatizacionIdQlik && (
-                  <EnlaceAutomatizacionQlik host={hostQlik} automatizacionId={ejecucion.automatizacionIdQlik} />
-                )}
+                {mostrarDetallesTecnicos &&
+                  hostQlik &&
+                  ejecucion.automatizacionIdQlik && (
+                    <EnlaceAutomatizacionQlik
+                      host={hostQlik}
+                      automatizacionId={ejecucion.automatizacionIdQlik}
+                    />
+                  )}
               </div>
               {mostrarDetallesTecnicos && (
                 <details className="rounded-md border border-line-200 bg-surface">
@@ -385,9 +389,18 @@ function FragmentoEjecucion({
                           ? "El reporte fue modificado después de esta ejecución."
                           : "Configuración preservada en esta ejecución."}
                     </p>
-                    <BloqueCodigo titulo="Script Dataflow utilizado" contenido={ejecucion.scriptDataflow} />
-                    <BloqueCodigo titulo="SQL BigQuery compilado" contenido={ejecucion.sqlBigQueryCompilado} />
-                    <BloqueCodigo titulo="Script enviado a Talend" contenido={ejecucion.scriptExportacion} />
+                    <BloqueCodigo
+                      titulo="Script Dataflow utilizado"
+                      contenido={ejecucion.scriptDataflow}
+                    />
+                    <BloqueCodigo
+                      titulo="SQL BigQuery compilado"
+                      contenido={ejecucion.sqlBigQueryCompilado}
+                    />
+                    <BloqueCodigo
+                      titulo="Script enviado a Talend"
+                      contenido={ejecucion.scriptExportacion}
+                    />
                     {ejecucion.mensajeError && (
                       <div>
                         <p className="text-xs font-semibold text-ink-600">
@@ -403,8 +416,12 @@ function FragmentoEjecucion({
                     </p>
                     <p className="text-xs text-ink-500">
                       Compilador: v{ejecucion.versionCompilador}
-                      {ejecucion.jobIdBigQuery ? ` · Job: ${ejecucion.jobIdBigQuery}` : ""}
-                      {ejecucion.bigQueryLocation ? ` · ${ejecucion.bigQueryLocation}` : ""}
+                      {ejecucion.jobIdBigQuery
+                        ? ` · Job: ${ejecucion.jobIdBigQuery}`
+                        : ""}
+                      {ejecucion.bigQueryLocation
+                        ? ` · ${ejecucion.bigQueryLocation}`
+                        : ""}
                     </p>
                     {ejecucion.metricas && (
                       <p className="text-xs text-ink-500">
@@ -427,35 +444,151 @@ function FragmentoEjecucion({
   );
 }
 
-function textoResultado({
-  estado,
-  filas,
-  partes,
-  tieneArchivos,
-  archivosEliminados,
-}: {
-  estado: string;
-  filas: string | null;
-  partes: number | null;
-  tieneArchivos: boolean;
-  archivosEliminados: boolean;
-}): string {
-  if (estado === "preparando" || estado === "iniciada" || estado === "cancelando")
-    return "En curso";
-  if (estado === "detenida") return "Cancelada";
-  if (estado === "error") return "Sin archivos";
-  if (["preparando", "iniciada"].includes(estado)) return "En curso";
-  if (estado === "cancelando") return "Cancelación solicitada";
-  if (archivosEliminados) return "Archivos no disponibles";
-  if (filas === "0") return "Sin registros";
-  if (!tieneArchivos) return "Archivos no compartidos";
-  const cantidad = formatearCantidadGrande(filas ?? "") ?? filas;
-  const registros = cantidad ? `${cantidad} ${cantidad === "1" ? "registro" : "registros"}` : null;
-  const archivos = partes != null ? `${partes} ${partes === 1 ? "archivo" : "archivos"}` : null;
-  return [registros, archivos].filter(Boolean).join(" · ") || "Archivos disponibles";
+export interface DisponibilidadArchivos {
+  texto: string;
+  detalle?: string;
+  puedeVer: boolean;
 }
 
-function presentarOrigen(origen: DetalleEjecucionReporte["origenEjecucion"]): string {
+export function evaluarDisponibilidadArchivos({
+  ejecucion,
+  resumenDescarga,
+  descargable,
+  descargasCargando,
+  descargasError,
+}: {
+  ejecucion: DetalleEjecucionReporte;
+  resumenDescarga?: ResumenDescargaEjecucion;
+  descargable: boolean;
+  descargasCargando: boolean;
+  descargasError: boolean;
+}): DisponibilidadArchivos {
+  const estadoEjecucion = ejecucion.estado;
+  if (["preparando", "iniciada", "cancelando"].includes(estadoEjecucion)) {
+    return { texto: "—", puedeVer: false };
+  }
+
+  const resultado =
+    resumenDescarga?.resultado?.estado ?? ejecucion.resultado?.estado ?? null;
+  const filas =
+    resumenDescarga?.filasExportadas ??
+    resumenDescarga?.resultado?.filasExportadas ??
+    ejecucion.filasExportadas ??
+    null;
+  const partes =
+    resumenDescarga?.resultado?.partesDescarga ??
+    ejecucion.resultado?.partesDescarga ??
+    null;
+  const archivosExistentes = resumenDescarga?.archivosExistentes;
+  const ver =
+    descargable && resultado !== "eliminado" && resultado !== "sin_archivos";
+
+  if (resultado === "eliminado")
+    return {
+      texto: "Archivos eliminados",
+      detalle: "Los archivos ya no están disponibles.",
+      puedeVer: false,
+    };
+  if (filas === "0")
+    return {
+      texto: "Sin registros",
+      detalle: "La ejecución terminó correctamente, pero no devolvió datos.",
+      puedeVer: ver,
+    };
+  if (archivosExistentes === false || resultado === "sin_archivos")
+    return {
+      texto: "Sin archivos generados",
+      detalle: "La ejecución no generó archivos.",
+      puedeVer: false,
+    };
+  if (resultado === "error_parcial")
+    return {
+      texto: "Archivos incompletos",
+      detalle: "La ejecución generó archivos parciales.",
+      puedeVer: ver,
+    };
+  if (resultado === "pendiente")
+    return {
+      texto: "Preparando archivos",
+      puedeVer: false,
+    };
+  if (descargasCargando)
+    return {
+      texto: "Consultando archivos…",
+      detalle: "La disponibilidad de archivos se está consultando.",
+      puedeVer: false,
+    };
+  if (descargasError)
+    return {
+      texto: "Disponibilidad no confirmada",
+      detalle: "No se pudo consultar la disponibilidad de archivos.",
+      puedeVer: false,
+    };
+  if (descargable) {
+    const cantidad = formatearCantidadGrande(filas ?? "") ?? filas;
+    const registros = cantidad
+      ? `${cantidad} ${cantidad === "1" ? "registro" : "registros"}`
+      : null;
+    const archivos =
+      partes != null
+        ? `${partes} ${partes === 1 ? "archivo" : "archivos"}`
+        : null;
+    return {
+      texto:
+        [registros, archivos].filter(Boolean).join(" · ") ||
+        "Archivos disponibles",
+      puedeVer: ver,
+    };
+  }
+  if (estadoEjecucion === "error")
+    return {
+      texto: "Sin archivos",
+      detalle: "La ejecución no generó archivos. Revisa el detalle del error.",
+      puedeVer: false,
+    };
+  if (estadoEjecucion === "detenida")
+    return {
+      texto: "Sin archivos",
+      detalle: "La ejecución se detuvo antes de generar archivos.",
+      puedeVer: false,
+    };
+  return {
+    texto: "Disponibilidad no confirmada",
+    detalle:
+      resultado === "disponible"
+        ? "No se pudo confirmar el acceso a los archivos desde esta vista."
+        : "No fue posible confirmar si esta ejecución generó archivos.",
+    puedeVer: false,
+  };
+}
+
+function IndicadorEstado({
+  estado,
+}: {
+  estado: ReturnType<typeof presentarEstadoEjecucionReporte>;
+}) {
+  const color =
+    estado.tono === "exito"
+      ? "bg-emerald-600"
+      : estado.tono === "error"
+        ? "bg-danger-600"
+        : estado.tono === "progreso"
+          ? "bg-amber-500"
+          : "bg-ink-400";
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-700">
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 rounded-full ${color}`}
+      />
+      {estado.etiqueta}
+    </span>
+  );
+}
+
+function presentarOrigen(
+  origen: DetalleEjecucionReporte["origenEjecucion"],
+): string {
   if (origen === "manual") return "Manual";
   if (origen === "programada") return "Programada";
   if (origen === "api") return "API";
@@ -463,7 +596,10 @@ function presentarOrigen(origen: DetalleEjecucionReporte["origenEjecucion"]): st
   return "No disponible";
 }
 
-function BloqueCodigo({ titulo, contenido }: { titulo: string; contenido: string }) {
+function BloqueCodigo({
+  titulo,
+  contenido,
+}: { titulo: string; contenido: string }) {
   if (!contenido) return null;
   return (
     <div>

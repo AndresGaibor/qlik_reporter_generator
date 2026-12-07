@@ -129,9 +129,7 @@ export function VistaPreviaReporte({
     <section className="space-y-3 rounded-lg border border-line-200 bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-ink-900">
-            Vista previa
-          </h3>
+          <h3 className="text-base font-semibold text-ink-900">Vista previa</h3>
           <p className="mt-0.5 text-[13px] text-ink-500">
             {datos.columnas.length} columnas · {filas.length} filas mostradas
           </p>
@@ -215,7 +213,6 @@ export function VistaPreviaReporte({
           </tbody>
         </table>
       </div>
-
     </section>
   );
 }

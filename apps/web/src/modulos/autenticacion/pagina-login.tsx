@@ -55,11 +55,18 @@ export function PaginaLogin() {
   const [correo, setCorreo] = useState("");
   const [hostManual, setHostManual] = useState("");
   const [modoAvanzado, setModoAvanzado] = useState(false);
+  const [sesionCaducada, setSesionCaducada] = useState(false);
 
   // Procesar oauth_error de la URL al montar
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get("oauth_error");
+    if (params.get("motivo") === "sesion") {
+      setSesionCaducada(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("motivo");
+      history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
 
     if (oauthError) {
       setErrorOAuth({
@@ -123,6 +130,12 @@ export function PaginaLogin() {
           </p>
         </CardHeader>
         <CardContent>
+          {sesionCaducada && (
+            <output className="mb-4 block rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="font-medium">Tu sesión ha caducado</p>
+              <p>Vuelve a iniciar sesión para continuar.</p>
+            </output>
+          )}
           {errorOAuth && (
             <div
               role="alert"

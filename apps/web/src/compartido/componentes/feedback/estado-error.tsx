@@ -1,8 +1,20 @@
 import { Button } from "@/compartido/componentes/ui/button";
-import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
+import {
+  CircleAlert,
+  FileX2,
+  LockKeyhole,
+  type LucideIcon,
+  WifiOff,
+} from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 
-export type TipoError = "general" | "conexion" | "servidor" | "no-encontrado";
+export type TipoError =
+  | "general"
+  | "conexion"
+  | "servidor"
+  | "acceso"
+  | "sesion"
+  | "no-encontrado";
 
 interface EstadoErrorProps {
   mensaje?: string;
@@ -16,27 +28,36 @@ interface EstadoErrorProps {
 
 const COPIAS_POR_TIPO: Record<
   TipoError,
-  { titulo: string; descripcion: string; icono: IconName }
+  { titulo: string; descripcion?: string; icono: LucideIcon }
 > = {
   general: {
     titulo: "No se pudo cargar la información",
-    descripcion: "Inténtalo nuevamente.",
-    icono: "cloud",
+    icono: CircleAlert,
   },
   conexion: {
     titulo: "No se pudo conectar con el servicio",
     descripcion: "Revisa tu conexión e inténtalo nuevamente.",
-    icono: "cloud",
+    icono: WifiOff,
   },
   servidor: {
     titulo: "Error temporal del servidor",
-    descripcion: "El servicio no está disponible. Inténtalo nuevamente.",
-    icono: "cloud",
+    descripcion: "No se pudo completar la solicitud. Inténtalo nuevamente.",
+    icono: CircleAlert,
+  },
+  acceso: {
+    titulo: "No tienes acceso a esta información",
+    descripcion: "Tu usuario no tiene permisos para consultarla.",
+    icono: LockKeyhole,
+  },
+  sesion: {
+    titulo: "Tu sesión ha caducado",
+    descripcion: "Vuelve a iniciar sesión para continuar.",
+    icono: LockKeyhole,
   },
   "no-encontrado": {
     titulo: "Recurso no encontrado",
     descripcion: "El recurso no existe o ya no está disponible.",
-    icono: "search",
+    icono: FileX2,
   },
 };
 
@@ -121,16 +142,28 @@ export function EstadoError({
       className="mx-auto flex min-h-48 max-w-xl items-center justify-center rounded-lg border border-line-200 bg-surface px-6 py-7"
     >
       <div className="text-center">
-        <Icon
-          name={copia.icono}
+        <copia.icono
           className="mx-auto h-7 w-7 text-danger-600"
+          aria-hidden="true"
         />
         <h2 className="mt-3 text-base font-semibold text-ink-900">
           {titulo ?? copia.titulo}
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
-          {descripcion ?? copia.descripcion}
-        </p>
+        {(descripcion || copia.descripcion) && (
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-ink-500">
+            {descripcion ?? copia.descripcion}
+          </p>
+        )}
+        {(onReintentar || accion) && (
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {onReintentar && (
+              <Button type="button" onClick={onReintentar}>
+                Reintentar
+              </Button>
+            )}
+            {accion}
+          </div>
+        )}
         {referenciaSegura && (
           <p className="mt-2 flex items-center justify-center gap-2 text-xs text-ink-500">
             <span className="font-mono">Referencia: {referenciaSegura}</span>
@@ -156,16 +189,6 @@ export function EstadoError({
                   : ""}
             </output>
           </p>
-        )}
-        {(onReintentar || accion) && (
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {onReintentar && (
-              <Button type="button" onClick={onReintentar}>
-                Reintentar
-              </Button>
-            )}
-            {accion}
-          </div>
         )}
       </div>
     </div>

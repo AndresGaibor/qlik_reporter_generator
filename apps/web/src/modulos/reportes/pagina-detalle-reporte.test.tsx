@@ -462,3 +462,28 @@ test("no abre la pestaña técnica por hash cuando el perfil no está autorizado
   expect(container?.textContent).not.toContain("Información técnica");
   window.location.hash = "";
 });
+
+test("ofrece iniciar sesión cuando el detalle responde 401", async () => {
+  api.obtenerReporte.mockRejectedValueOnce(
+    new ErrorClienteApi("Sesión expirada", 401, "NO_AUTORIZADO"),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaDetalleReporte id="df-1" />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Tu sesión ha caducado"),
+  );
+  expect(container?.textContent).toContain("Iniciar sesión");
+  expect(container?.textContent).not.toContain("Reintentar");
+  expect(container?.textContent).not.toContain("Volver a reportes");
+});

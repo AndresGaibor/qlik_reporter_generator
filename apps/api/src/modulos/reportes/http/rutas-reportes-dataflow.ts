@@ -130,54 +130,124 @@ function sinDetalleTecnicoPreflight<T extends Record<string, unknown>>(
   const validacion = preflight.validacionBigQuery as
     | { exitosa?: boolean }
     | undefined;
+  const resumen = preflight.resumen as
+    | {
+        fuentes?: number;
+        filtros?: number;
+        condicionesFiltro?: number;
+        joins?: number;
+        camposSalida?: number;
+      }
+    | undefined;
+  const riesgos = preflight.riesgosEjecucion as
+    | Array<{
+        codigo: string;
+        severidad: string;
+        titulo: string;
+        mensaje: string;
+      }>
+    | undefined;
   return {
-    ...preflight,
-    sqlBigQuery: "",
+    flujoIdQlik: preflight.flujoIdQlik,
     hashDataflowSha256: "",
+    compatible: Boolean(preflight.compatible),
     operacionesNoSoportadas: [],
+    sqlBigQuery: "",
+    bytesProcesados: Number(preflight.bytesProcesados ?? 0),
+    costoEstimadoUsd: Number(preflight.costoEstimadoUsd ?? 0),
     validacionBigQuery: {
       exitosa: Boolean(validacion?.exitosa),
       mensajeError: null,
     },
-  };
+    resumen: {
+      fuentes: Number(resumen?.fuentes ?? 0),
+      filtros: Number(resumen?.filtros ?? 0),
+      ...(resumen?.condicionesFiltro != null
+        ? { condicionesFiltro: Number(resumen.condicionesFiltro) }
+        : {}),
+      joins: Number(resumen?.joins ?? 0),
+      camposSalida: Number(resumen?.camposSalida ?? 0),
+    },
+    ...(riesgos?.length
+      ? {
+          riesgosEjecucion: riesgos.map((riesgo) => ({
+            codigo: riesgo.codigo,
+            severidad: riesgo.severidad,
+            titulo: riesgo.titulo,
+            mensaje: riesgo.mensaje,
+          })),
+        }
+      : {}),
+  } as unknown as T;
 }
 
 function sinDetalleTecnicoEjecucion<T extends Record<string, unknown>>(
   ejecucion: T,
 ): T {
+  const progreso = ejecucion.progreso as
+    | {
+        fase?: string;
+        mensaje?: string;
+        sigueTrabajando?: boolean;
+        tardaMasDeLoHabitual?: boolean;
+        altaDemanda?: boolean;
+        volumenInusual?: boolean;
+        actualizadoEn?: string | null;
+      }
+    | null
+    | undefined;
+  const resultado = ejecucion.resultado as
+    | {
+        estado?: string;
+        partesDescarga?: number | null;
+        tamanoBytes?: string | null;
+      }
+    | null
+    | undefined;
   const metricas = ejecucion.metricas as
     | { duracionTotalMs?: number | null }
     | null
     | undefined;
   return {
-    ...ejecucion,
-    organizacionId: "",
-    tenantQlikId: "",
-    flujoEspacioIdQlik: null,
-    ejecutadoPorUsuarioId: null,
-    ejecutadoPorCorreo: null,
-    automatizacionPersonalId: null,
-    automatizacionIdQlik: "",
-    runIdQlik: null,
-    hashDataflowSha256: "",
-    scriptDataflow: "",
-    sqlBigQueryCompilado: "",
-    scriptExportacion: "",
-    uriBaseGcs: "",
-    versionCompilador: 0,
-    jobIdBigQuery: null,
-    bigQueryProjectId: null,
-    bigQueryLocation: null,
-    metricas: metricas
+    id: ejecucion.id,
+    tenantQlikId: ejecucion.tenantQlikId,
+    flujoIdQlik: ejecucion.flujoIdQlik,
+    flujoNombreSnapshot: ejecucion.flujoNombreSnapshot,
+    estado: ejecucion.estado,
+    estadoDespacho: ejecucion.estadoDespacho ?? null,
+    estadoReconciliacion: ejecucion.estadoReconciliacion ?? null,
+    ejecutadoPorNombre: ejecucion.ejecutadoPorNombre ?? null,
+    origenEjecucion: ejecucion.origenEjecucion ?? null,
+    cancelacionSolicitadaEn: ejecucion.cancelacionSolicitadaEn ?? null,
+    motivoDetencion: ejecucion.motivoDetencion ?? null,
+    mensajeEstado: ejecucion.mensajeEstado ?? null,
+    progreso: progreso
       ? {
-          duracionTotalMs: metricas.duracionTotalMs ?? null,
-          duracionBigQueryMs: null,
-          totalBytesProcessed: null,
-          totalBytesBilled: null,
-          totalSlotMs: null,
+          fase: progreso.fase,
+          mensaje: progreso.mensaje ?? "",
+          sigueTrabajando: Boolean(progreso.sigueTrabajando),
+          tardaMasDeLoHabitual: Boolean(progreso.tardaMasDeLoHabitual),
+          altaDemanda: Boolean(progreso.altaDemanda),
+          volumenInusual: Boolean(progreso.volumenInusual),
+          actualizadoEn: progreso.actualizadoEn ?? null,
         }
       : null,
-  };
+    resultado: resultado
+      ? {
+          estado: resultado.estado,
+          partesDescarga: resultado.partesDescarga ?? null,
+          tamanoBytes: resultado.tamanoBytes ?? null,
+        }
+      : null,
+    filasExportadas: ejecucion.filasExportadas ?? null,
+    fuenteFilasExportadas: ejecucion.fuenteFilasExportadas ?? null,
+    iniciadoEn: ejecucion.iniciadoEn ?? null,
+    finalizadoEn: ejecucion.finalizadoEn ?? null,
+    creadoEn: ejecucion.creadoEn,
+    metricas: metricas
+      ? { duracionTotalMs: metricas.duracionTotalMs ?? null }
+      : null,
+  } as unknown as T;
 }
 
 export function crearRutasReportesDataflow(

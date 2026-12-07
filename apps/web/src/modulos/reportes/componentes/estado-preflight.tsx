@@ -141,13 +141,17 @@ export function EstadoPreflight({
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
             <dt className="text-sm text-ink-600">Datos estimados a procesar</dt>
             <dd className="text-sm font-semibold text-ink-900">
-              {validado ? formatearBytes(preflight.bytesProcesados) : "No disponible"}
+              {validado
+                ? formatearBytes(preflight.bytesProcesados)
+                : "No disponible"}
             </dd>
           </div>
           <div className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2">
             <dt className="text-sm text-ink-600">Costo estimado</dt>
             <dd className="text-sm font-semibold text-ink-900">
-              {validado ? formatearCosto(preflight.costoEstimadoUsd) : "No disponible"}
+              {validado
+                ? formatearCosto(preflight.costoEstimadoUsd)
+                : "No disponible"}
             </dd>
           </div>
         </dl>
@@ -185,8 +189,8 @@ export function EstadoPreflight({
 
       {Boolean(error) && preflight && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          No se pudo actualizar la estimación. Se muestra la última estimación
-          disponible.
+          No se pudo actualizar la estimación. La estimación mostrada puede
+          estar desactualizada.
         </div>
       )}
 
@@ -194,8 +198,8 @@ export function EstadoPreflight({
         <div className="rounded-lg border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800">
           <p className="font-semibold">No se pudo validar la consulta</p>
           <p className="mt-1">
-            No fue posible verificar el procesamiento en este momento.
-            Inténtalo nuevamente.
+            No fue posible verificar el procesamiento en este momento. Inténtalo
+            nuevamente.
           </p>
         </div>
       )}
