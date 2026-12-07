@@ -23,6 +23,9 @@ export interface PuertoQlik {
   listarEspacios(
     consulta?: Record<string, string | number | boolean | undefined>,
   ): Promise<import("../../dominio/modelos-qlik.js").EspacioQlik[]>;
+  listarItems?(
+    consulta?: Record<string, string | number | boolean | undefined>,
+  ): Promise<import("../../dominio/modelos-qlik.js").ItemQlik[]>;
   obtenerEspacio(
     id: string,
   ): Promise<import("../../dominio/modelos-qlik.js").EspacioQlik>;
@@ -95,7 +98,10 @@ export interface PuertoQlik {
   ): Promise<{
     id: string;
     nombre: string;
+    espacioId?: string;
+    registroPendiente?: boolean;
   }>;
+  moverDataflow(appId: string, espacioId?: string): Promise<void>;
   obtenerScriptApp(
     appId: string,
     scriptId?: string,

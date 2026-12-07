@@ -1,5 +1,20 @@
 import { z } from "zod";
 
+export const esquemaEspacioReporte = z.object({
+  id: z.string(),
+  nombre: z.string(),
+  tipo: z.enum(["personal", "shared"]),
+  puedeCrear: z.boolean().optional(),
+  puedeMover: z.boolean().optional(),
+});
+
+export type EspacioReporte = z.infer<typeof esquemaEspacioReporte>;
+
+export const esquemaCambiarEspacioReporte = z.object({
+  /** null = mover al espacio personal. */
+  espacioId: z.string().min(1).nullable(),
+});
+
 export const esquemaEstadoEjecucionReporte = z.enum([
   "preparando",
   "iniciada",
@@ -242,6 +257,7 @@ export const esquemaResumenReporte = z
     nombre: z.string(),
     espacioId: z.string().nullable(),
     espacioNombre: z.string().nullable(),
+    espacioTipo: z.enum(["personal", "compartido", "desconocido"]).optional(),
     modificadoEn: z.string().datetime().nullable(),
     creadoEn: z.string().datetime().nullable().optional(),
     ultimaEjecucionEn: z.string().datetime().nullable().optional(),

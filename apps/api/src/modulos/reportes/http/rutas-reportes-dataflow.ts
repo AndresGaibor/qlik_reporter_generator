@@ -28,6 +28,7 @@ import {
 import type { PuertoJobsBigQuery } from "../../google-cloud/aplicacion/puerto-jobs-bigquery.js";
 import type { PuertoLecturaBigQuery } from "../../google-cloud/aplicacion/puerto-lectura-bigquery.js";
 import type { PuertoQlik } from "../../qlik/aplicacion/puertos/puerto-qlik.js";
+import { ErrorApiQlik } from "../../qlik/infraestructura/error-api-qlik.js";
 import { analizarProgresoBigQuery } from "../aplicacion/analizar-progreso-bigquery.js";
 import { CancelarEjecucionReporte } from "../aplicacion/cancelar-ejecucion-reporte.js";
 import {
@@ -52,6 +53,97 @@ import type {
 import { SincronizarEjecucionesReporte } from "../aplicacion/sincronizar-ejecuciones-reporte.js";
 import { SincronizarJobsBigQueryEjecucion } from "../aplicacion/sincronizar-jobs-bigquery-ejecucion.js";
 import { VistaPreviaDataflow } from "../aplicacion/vista-previa-dataflow.js";
+
+function esperarMs(ms: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  setTimeout(resolve, ms);
+  return promise;
+}
+
+async function verificarUbicacionDataflow(
+  qlik: PuertoQlik,
+  appId: string,
+  destinoId: string | null,
+  tenantId: string,
+): Promise<boolean> {
+  if (!qlik.listarItems) return false;
+  for (let intento = 0; intento < 3; intento += 1) {
+    try {
+      const items = await qlik.listarItems({
+        resourceId: appId,
+        resourceType: "app",
+        spaceId: destinoId ?? "personal",
+        limit: 1,
+        noActions: true,
+      });
+      const item = items.find((candidato) => candidato.resourceId === appId);
+      if (item) {
+        if (item.tenantId && item.tenantId !== tenantId) return false;
+        if (destinoId) return item.spaceId === destinoId;
+        return !item.spaceId || item.spaceId === "personal";
+      }
+    } catch (error) {
+      if (
+        error instanceof ErrorApiQlik &&
+        (error.estadoHttp === 401 || error.estadoHttp === 403)
+      ) {
+        return false;
+      }
+    }
+    if (intento < 2) await esperarMs(250 * (intento + 1));
+  }
+  return false;
+}
+
+function responderErrorMovimientoDefinitivo(c: Context, error: unknown) {
+  if (!(error instanceof ErrorApiQlik)) return undefined;
+  if (error.estadoHttp === 401) {
+    return responderError(
+      c,
+      "Tu sesión expiró. Inicia sesión nuevamente.",
+      401,
+      {
+        codigo: "SESION_EXPIRADA",
+        mensajeSeguro: true,
+      },
+    );
+  }
+  if (error.estadoHttp === 403) {
+    return responderError(c, "No tienes permiso para mover este reporte", 403, {
+      codigo: "FORBIDDEN",
+      mensajeSeguro: true,
+    });
+  }
+  if (error.estadoHttp === 400 || error.estadoHttp === 422) {
+    return responderError(c, "El espacio de destino no es válido", 400, {
+      codigo: "ESPACIO_INVALIDO",
+      mensajeSeguro: true,
+    });
+  }
+  if (error.estadoHttp === 404) {
+    return responderError(c, "Este espacio ya no está disponible", 404, {
+      codigo: "ESPACIO_NO_DISPONIBLE",
+      mensajeSeguro: true,
+    });
+  }
+  if (error.estadoHttp === 409) {
+    return responderError(
+      c,
+      "El reporte no se pudo mover porque cambió de estado. Actualiza e inténtalo de nuevo.",
+      409,
+      { codigo: "CONFLICTO_MOVIMIENTO", mensajeSeguro: true },
+    );
+  }
+  if (error.estadoHttp === 429) {
+    return responderError(c, "Qlik no está disponible temporalmente", 429, {
+      codigo: "LIMITE_QLIK",
+      mensajeSeguro: true,
+      reintentable: true,
+      retryAfterSeconds: error.retryAfter,
+    });
+  }
+  return undefined;
+}
 
 export type ResolucionBigQueryReporte = AlcanceBigQueryReporte & {
   estimador: EstimadorBigQueryReporte;
@@ -283,6 +375,172 @@ export function crearRutasReportesDataflow(
     );
   });
 
+  rutas.get("/espacios", async (c) => {
+    const sesion = await dependencias.resolverSesion(c);
+    const qlik = await dependencias.resolverQlik(c);
+    const espacios = await qlik.listarEspacios({ limit: 100 });
+    const personales = espacios.filter(
+      (espacio) =>
+        espacio.type === "personal" && espacio.ownerId === sesion.usuarioIdQlik,
+    );
+    const compartidos = espacios
+      .filter((espacio) => espacio.type === "shared")
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    const capacidades = (acciones?: string[]) => ({
+      puedeCrear: acciones?.includes("create") === true,
+      puedeMover: acciones?.includes("update") === true,
+    });
+    return responderExito(c, [
+      ...personales.map((espacio) => ({
+        id: espacio.id,
+        nombre: espacio.name?.trim() || "Personal",
+        tipo: "personal" as const,
+        puedeCrear: true,
+        puedeMover: true,
+      })),
+      ...compartidos.map((espacio) => ({
+        id: espacio.id,
+        nombre: espacio.name?.trim() || "Espacio sin nombre",
+        tipo: "shared" as const,
+        ...capacidades(espacio.meta?.actions),
+      })),
+    ]);
+  });
+
+  rutas.put("/:flujoId/espacio", async (c) => {
+    const flujo = await obtenerFlujo(c);
+    if (!flujo) return noEncontradoDataflow(c);
+    const sesion = await dependencias.resolverSesion(c);
+    let cuerpo: { espacioId?: string | null };
+    try {
+      cuerpo = (await c.req.json()) as { espacioId?: string | null };
+    } catch {
+      return responderError(c, "El espacio de destino no es válido", 400, {
+        codigo: "ESPACIO_INVALIDO",
+      });
+    }
+    if (
+      cuerpo.espacioId !== null &&
+      (typeof cuerpo.espacioId !== "string" ||
+        cuerpo.espacioId.trim().length === 0)
+    ) {
+      return responderError(c, "El espacio de destino no es válido", 400, {
+        codigo: "ESPACIO_INVALIDO",
+      });
+    }
+    const esAdministrador =
+      sesion.esSuperadmin === true || sesion.roles?.includes("admin") === true;
+    if (flujo.propietarioId !== sesion.usuarioIdQlik && !esAdministrador) {
+      return responderError(
+        c,
+        "No tienes permiso para mover este reporte",
+        403,
+        {
+          codigo: "FORBIDDEN",
+          mensajeSeguro: true,
+        },
+      );
+    }
+    const qlik = await dependencias.resolverQlik(c);
+    const espacios = await qlik.listarEspacios({ limit: 100 });
+    if (cuerpo.espacioId === null) {
+      const personal = espacios.find(
+        (espacio) =>
+          espacio.type === "personal" &&
+          espacio.ownerId === sesion.usuarioIdQlik,
+      );
+      if (!personal) {
+        return responderError(
+          c,
+          "No se pudo confirmar el espacio personal del usuario",
+          409,
+          { codigo: "ESPACIO_PERSONAL_NO_CONFIRMADO", mensajeSeguro: true },
+        );
+      }
+    }
+    const destino =
+      cuerpo.espacioId === null
+        ? null
+        : espacios.find(
+            (espacio) =>
+              espacio.id === cuerpo.espacioId && espacio.type === "shared",
+          );
+    if (cuerpo.espacioId !== null && !destino) {
+      return responderError(c, "Este espacio ya no está disponible", 404, {
+        codigo: "ESPACIO_NO_DISPONIBLE",
+        mensajeSeguro: true,
+      });
+    }
+    if (destino && destino.meta?.actions?.includes("update") !== true) {
+      return responderError(
+        c,
+        "No tienes permiso para mover el reporte a este espacio",
+        403,
+        { codigo: "SIN_PERMISO_DESTINO", mensajeSeguro: true },
+      );
+    }
+    if ((flujo.espacioId ?? null) === (destino?.id ?? null)) {
+      return responderError(c, "El reporte ya está en ese espacio", 409, {
+        codigo: "MISMO_ESPACIO",
+        mensajeSeguro: true,
+      });
+    }
+    const ejecuciones =
+      await dependencias.repositorioReportes.listarEjecuciones(
+        flujo.id,
+        sesion.tenantId,
+        sesion.organizacionId,
+        100,
+      );
+    if (
+      ejecuciones.some((ejecucion) =>
+        ["preparando", "iniciada", "cancelando"].includes(ejecucion.estado),
+      )
+    ) {
+      return responderError(
+        c,
+        "No puedes cambiar el espacio mientras hay una ejecución activa",
+        409,
+        { codigo: "EJECUCION_ACTIVA", mensajeSeguro: true },
+      );
+    }
+    if (!qlik.moverDataflow) {
+      return responderError(
+        c,
+        "El movimiento de espacios no está disponible",
+        501,
+        {
+          codigo: "MOVER_ESPACIO_NO_CONFIGURADO",
+          mensajeSeguro: true,
+        },
+      );
+    }
+    const appId = flujo.appId ?? flujo.id;
+    try {
+      await qlik.moverDataflow(appId, destino?.id);
+    } catch (error) {
+      const definitivo = responderErrorMovimientoDefinitivo(c, error);
+      if (definitivo) return definitivo;
+    }
+    const ubicacionConfirmada = await verificarUbicacionDataflow(
+      qlik,
+      appId,
+      destino?.id ?? null,
+      sesion.tenantId,
+    );
+    if (!ubicacionConfirmada) {
+      return responderError(c, "Cambio de espacio sin confirmar", 502, {
+        codigo: "CAMBIO_ESPACIO_NO_CONFIRMADO",
+        mensajeSeguro: true,
+      });
+    }
+    return responderExito(c, {
+      espacioId: destino?.id ?? null,
+      espacioNombre: destino?.name ?? "Personal",
+      verificado: true,
+    });
+  });
+
   rutas.get("/:flujoId/compartido", async (c) => {
     const [sesion, flujo] = await Promise.all([
       dependencias.resolverSesion(c),
@@ -384,6 +642,13 @@ export function crearRutasReportesDataflow(
         nombre: flujo.nombre,
         espacioId: flujo.espacioId ?? null,
         espacioNombre: flujo.espacioNombre ?? null,
+        espacioTipo:
+          flujo.espacioTipo ??
+          (flujo.espacioId
+            ? "compartido"
+            : flujo.espacioNombre === "Personal"
+              ? "personal"
+              : "desconocido"),
         modificadoEn: flujo.modificadoEn ?? null,
         creadoEn: flujo.creadoEn ?? null,
         ultimaEjecucionEn:
@@ -412,6 +677,13 @@ export function crearRutasReportesDataflow(
     const { creadorId, ...detalleFlujo } = flujo;
     return responderExito(c, {
       ...detalleFlujo,
+      espacioTipo:
+        flujo.espacioTipo ??
+        (flujo.espacioId
+          ? "compartido"
+          : flujo.espacioNombre === "Personal"
+            ? "personal"
+            : "desconocido"),
       creadoPorNombre: creadorId
         ? (nombresCreadores.get(creadorId) ?? null)
         : null,

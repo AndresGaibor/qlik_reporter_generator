@@ -9,11 +9,12 @@ import {
 } from "@/compartido/utiles/qlik-urls";
 import {
   crearReporteDesdePlantilla,
+  obtenerEspaciosReporte,
   obtenerPlantillasDataflowReporte,
 } from "@/modulos/reportes/api";
 import type { TenantSesionDisponible } from "@qlik/contratos/autenticacion";
 import { useQuery } from "@tanstack/react-query";
-import { Cloud, ExternalLink, X } from "lucide-react";
+import { ExternalLink, Info, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 interface Props {
@@ -24,7 +25,9 @@ interface Props {
   onCreado: (
     resultado: { id: string; nombre: string },
     tenantId: string,
+    opciones?: { mostrarAviso: boolean },
   ) => void;
+  nombresExistentes?: string[];
   onRefrescarListado?: (tenantId: string) => void;
 }
 
@@ -33,10 +36,12 @@ interface ExitoCreacion {
   nombre: string;
   host: string;
   mensaje?: string;
+  ubicacionVerificada?: boolean;
+  registroPendiente?: boolean;
 }
 
 const MENSAJE_CREACION_DESCONOCIDA =
-  "No pudimos confirmar si el reporte fue creado. Actualiza el listado antes de volver a intentarlo.";
+  "Es posible que el reporte se haya creado. Comprueba el listado antes de volver a intentarlo";
 
 export function ModalCrearReporteDesdePlantilla({
   abierto,
@@ -45,10 +50,10 @@ export function ModalCrearReporteDesdePlantilla({
   onCerrar,
   onCreado,
   onRefrescarListado,
+  nombresExistentes = [],
 }: Props) {
   const tituloId = useId();
   const descripcionId = useId();
-  const ayudaPlantillaId = useId();
   const ayudaNombreId = useId();
   const errorNombreId = useId();
   const dialogoRef = useRef<HTMLDialogElement>(null);
@@ -63,6 +68,7 @@ export function ModalCrearReporteDesdePlantilla({
   onCerrarRef.current = onCerrar;
 
   const [plantillaId, setPlantillaId] = useState("");
+  const [espacioId, setEspacioId] = useState("");
   const [nombre, setNombre] = useState("");
   const [nombrePersonalizado, setNombrePersonalizado] = useState(false);
   const [nombreTocado, setNombreTocado] = useState(false);
@@ -70,6 +76,8 @@ export function ModalCrearReporteDesdePlantilla({
   const [error, setError] = useState<string>();
   const [avisoSeleccion, setAvisoSeleccion] = useState<string>();
   const [resultadoDesconocido, setResultadoDesconocido] = useState(false);
+  const [permisoDenegado, setPermisoDenegado] = useState(false);
+  const [referenciaError, setReferenciaError] = useState<string>();
   const [exito, setExito] = useState<ExitoCreacion | null>(null);
   creandoRef.current = creando;
 
@@ -81,17 +89,32 @@ export function ModalCrearReporteDesdePlantilla({
   });
   const lista = plantillas.data ?? [];
   const plantilla = lista.find((item) => item.id === plantillaId);
+  const espacios = useQuery({
+    queryKey: ["reportes-espacios-disponibles", tenant?.id],
+    queryFn: obtenerEspaciosReporte,
+    enabled: abierto && Boolean(tenant?.id),
+    retry: false,
+  });
+  const espaciosLista = (espacios.data ?? []).filter(
+    (espacio) => espacio.puedeCrear === true,
+  );
+  const espacioSeleccionado = espaciosLista.find(
+    (espacio) => espacio.id === espacioId,
+  );
 
   // Reinicia el formulario al abrir, cerrar o cambiar de entorno.
   // biome-ignore lint/correctness/useExhaustiveDependencies: el reinicio depende solo de estos dos valores.
   useEffect(() => {
     setPlantillaId("");
+    setEspacioId("");
     setNombre("");
     setNombrePersonalizado(false);
     setNombreTocado(false);
     setError(undefined);
     setAvisoSeleccion(undefined);
     setResultadoDesconocido(false);
+    setPermisoDenegado(false);
+    setReferenciaError(undefined);
     setExito(null);
     seleccionInvalidaRef.current = false;
   }, [abierto, tenant?.id]);
@@ -102,9 +125,8 @@ export function ModalCrearReporteDesdePlantilla({
     if (plantillaId && !disponibles.some((item) => item.id === plantillaId)) {
       seleccionInvalidaRef.current = true;
       setPlantillaId("");
-      setAvisoSeleccion(
-        "La plantilla seleccionada ya no está disponible. Selecciona una nueva.",
-      );
+      setAvisoSeleccion("Esta plantilla ya no está disponible");
+      setError(undefined);
       return;
     }
     if (
@@ -114,7 +136,7 @@ export function ModalCrearReporteDesdePlantilla({
     ) {
       setPlantillaId(disponibles[0].id);
       setNombre((previo) =>
-        nombrePersonalizado ? previo : `Copia de ${disponibles[0].nombre}`,
+        nombrePersonalizado ? previo : nombreSugerido(disponibles[0].nombre),
       );
     }
   }, [
@@ -125,6 +147,24 @@ export function ModalCrearReporteDesdePlantilla({
     nombrePersonalizado,
     tenant?.id,
   ]);
+
+  useEffect(() => {
+    if (!abierto || !espacios.isSuccess) return;
+    const disponibles = (espacios.data ?? []).filter(
+      (espacio) => espacio.puedeCrear === true,
+    );
+    if (espacioId && !disponibles.some((espacio) => espacio.id === espacioId)) {
+      setEspacioId("");
+      return;
+    }
+    if (espacioId) return;
+    const personal = disponibles.find((espacio) => espacio.tipo === "personal");
+    if (personal) {
+      setEspacioId(personal.id);
+    } else if (disponibles.length === 1) {
+      setEspacioId(disponibles[0].id);
+    }
+  }, [abierto, espacios.isSuccess, espacios.data, espacioId]);
 
   // Foco inicial: espera a que el primer campo esté disponible.
   useEffect(() => {
@@ -180,19 +220,29 @@ export function ModalCrearReporteDesdePlantilla({
 
   const nombreLimpio = nombre.trim();
   const errorNombre = !nombreLimpio
-    ? "El nombre es obligatorio."
+    ? "Introduce un nombre."
     : nombreLimpio.length > 255
-      ? "El nombre no puede superar los 255 caracteres."
+      ? "Utiliza un máximo de 255 caracteres."
       : undefined;
+  const mostrarContadorNombre = nombre.length >= 220;
+  const nombreNormalizado = nombreLimpio.toLocaleLowerCase();
+  const nombreDuplicado =
+    Boolean(nombreNormalizado) &&
+    nombresExistentes.some(
+      (nombreExistente) =>
+        nombreExistente.trim().toLocaleLowerCase() === nombreNormalizado,
+    );
   const mostrarErrorNombre =
     Boolean(errorNombre) && (nombreTocado || nombre.length > 0);
   const puedeCrear =
     Boolean(tenant?.id) &&
     Boolean(plantilla) &&
+    Boolean(espacioSeleccionado) &&
     !errorNombre &&
     !creando &&
     !exito &&
-    !resultadoDesconocido;
+    !resultadoDesconocido &&
+    !permisoDenegado;
 
   const seleccionarPlantilla = (id: string) => {
     if (creando) return;
@@ -202,7 +252,7 @@ export function ModalCrearReporteDesdePlantilla({
     setAvisoSeleccion(undefined);
     setError(undefined);
     if (seleccionada && !nombrePersonalizado) {
-      setNombre(`Copia de ${seleccionada.nombre}`);
+      setNombre(nombreSugerido(seleccionada.nombre));
     }
   };
 
@@ -215,7 +265,9 @@ export function ModalCrearReporteDesdePlantilla({
     setNombreTocado(true);
     if (enviandoRef.current || exito || resultadoDesconocido) return;
     if (!tenant?.id || !tenant.host) {
-      setError("No hay un entorno activo. Activa un entorno de Qlik Cloud.");
+      setError(
+        "No hay un entorno activo. Selecciona un entorno de Qlik Cloud.",
+      );
       return;
     }
     const plantillaSeleccionada = lista.find((item) => item.id === plantillaId);
@@ -232,21 +284,24 @@ export function ModalCrearReporteDesdePlantilla({
     if (ventana) ventana.opener = null;
     setCreando(true);
     setError(undefined);
+    setReferenciaError(undefined);
     setResultadoDesconocido(false);
 
     try {
       const resultado = await crearReporteDesdePlantilla(
         nombreLimpio,
         plantillaSeleccionada.id,
+        espacioSeleccionado?.tipo === "personal"
+          ? null
+          : espacioSeleccionado?.id,
       );
-      onCreado(resultado, tenantId);
       let mensaje: string | undefined;
       if (!ventana) {
         mensaje =
-          "El navegador bloqueó la ventana del editor. Puedes abrirlo manualmente.";
+          "El navegador bloqueó la apertura del editor. Puedes abrirlo desde aquí.";
       } else if (ventana.closed) {
         mensaje =
-          "La ventana del editor se cerró durante la creación. Puedes abrirlo manualmente.";
+          "La ventana del editor se cerró durante la creación. Puedes abrirlo desde aquí.";
       } else {
         try {
           ventana.location.href = construirUrlVerFlujoQlik(host, resultado.id);
@@ -261,9 +316,28 @@ export function ModalCrearReporteDesdePlantilla({
         }
       }
 
-      if (mensaje || !ventana) {
+      const requiereRevision =
+        resultado.ubicacionVerificada === false ||
+        resultado.registroPendiente === true;
+      if (requiereRevision) {
+        try {
+          ventana?.close();
+        } catch {
+          // La ventana ya no está accesible.
+        }
+      }
+      const avisoRevision = resultado.registroPendiente
+        ? "La copia se creó, pero el registro del catálogo quedó pendiente. Verifica el reporte en Qlik antes de volver a intentarlo."
+        : "La copia se creó, pero no se pudo confirmar su ubicación. Verifica el Dataflow en Qlik antes de volver a intentarlo.";
+      const mostrarAviso = !requiereRevision && !mensaje && Boolean(ventana);
+      onCreado(resultado, tenantId, { mostrarAviso });
+      if (requiereRevision || mensaje || !ventana) {
         if (tenantActualRef.current === tenantId) {
-          setExito({ ...resultado, host, mensaje });
+          setExito({
+            ...resultado,
+            host,
+            mensaje: mensaje ?? (requiereRevision ? avisoRevision : undefined),
+          });
         } else {
           onCerrar();
         }
@@ -282,13 +356,25 @@ export function ModalCrearReporteDesdePlantilla({
       ) {
         setResultadoDesconocido(true);
       } else {
-        setError(mensajeErrorCreacion(causa));
+        const codigo =
+          causa instanceof ErrorClienteApi ? causa.codigo : undefined;
         if (
-          causa instanceof ErrorClienteApi &&
-          (causa.codigo === "SIN_DATAFLOW_BASE" ||
-            causa.codigo === "DATAFLOW_BASE_NO_DISPONIBLE_EN_TENANT")
+          codigo === "SIN_DATAFLOW_BASE" ||
+          codigo === "DATAFLOW_BASE_NO_DISPONIBLE_EN_TENANT"
         ) {
+          seleccionInvalidaRef.current = true;
+          setPlantillaId("");
+          setAvisoSeleccion("Esta plantilla ya no está disponible");
+          setError(undefined);
           void plantillas.refetch();
+        } else {
+          setError(mensajeErrorCreacion(causa));
+          if (causa instanceof ErrorClienteApi && causa.estado === 403) {
+            setPermisoDenegado(true);
+          }
+          if (causa instanceof ErrorClienteApi && causa.referencia) {
+            setReferenciaError(causa.referencia);
+          }
         }
       }
     } finally {
@@ -306,6 +392,9 @@ export function ModalCrearReporteDesdePlantilla({
       hostEntorno.toLowerCase();
   const nombreEntorno = nombreEsHost ? hostEntorno : nombreConfigurado;
   const mostrarHost = !nombreEsHost && Boolean(hostEntorno);
+  const referenciaSegura = referenciaError?.match(/^[A-Za-z0-9._-]{4,64}$/)
+    ? referenciaError
+    : null;
 
   return (
     <div
@@ -326,13 +415,15 @@ export function ModalCrearReporteDesdePlantilla({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
-              {exito ? "Reporte creado correctamente" : "Crear reporte"}
+            <h2
+              id={tituloId}
+              className="text-[22px] font-semibold text-ink-900"
+            >
+              {exito ? "Reporte creado" : "Crear reporte"}
             </h2>
-            <p id={descripcionId} className="mt-1 text-sm text-ink-600">
-              {exito
-                ? "Tu nueva copia está disponible en Qlik Cloud."
-                : "Crea un reporte a partir de una plantilla de Dataflow disponible en Qlik Cloud."}
+            <p id={descripcionId} className="sr-only">
+              Crea una copia de una plantilla de Dataflow para editarla en Qlik
+              Cloud.
             </p>
           </div>
           <button
@@ -347,57 +438,71 @@ export function ModalCrearReporteDesdePlantilla({
           </button>
         </div>
 
-        <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-line-200 bg-app/40 p-3">
-          <Cloud
-            className="mt-0.5 h-4 w-4 shrink-0 text-brand-700"
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
-              Entorno activo
-            </p>
+        {!exito && (
+          <div className="mt-4 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+            <span className="shrink-0 text-ink-500">Entorno</span>
             {nombreEntorno ? (
               <>
-                <p className="truncate text-sm font-medium text-ink-900">
+                <span className="min-w-0 break-words font-medium text-ink-900">
                   {nombreEntorno}
-                </p>
+                </span>
                 {mostrarHost && (
-                  <p className="truncate font-mono text-xs text-ink-500">
+                  <span className="min-w-0 break-all font-mono text-xs text-ink-500">
                     {tenant?.host}
-                  </p>
+                  </span>
                 )}
               </>
             ) : (
-              <p className="text-sm text-ink-500">Sin entorno activo</p>
+              <span className="text-ink-500">Sin entorno activo</span>
             )}
           </div>
-        </div>
+        )}
 
         {exito ? (
           <>
-            <div className="mt-6 rounded-lg border border-brand-100 bg-brand-50/60 p-4">
-              <p className="text-sm font-semibold text-ink-900">
+            <div className="mt-6 border-t border-line-200 pt-5">
+              <p className="text-base font-semibold text-ink-900">
                 {exito.nombre}
               </p>
-              <p className="mt-1 text-[13px] text-ink-600">
-                {exito.mensaje ??
-                  "Tu nueva copia está disponible en Qlik Cloud."}
-              </p>
+              {exito.mensaje && (
+                <p className="mt-1 text-[13px] text-ink-600">{exito.mensaje}</p>
+              )}
+              {exito.registroPendiente && (
+                <p className="mt-2 text-[13px] text-amber-800">
+                  El Dataflow existe, pero su registro en el catálogo quedó
+                  pendiente.
+                </p>
+              )}
+              {!exito.ubicacionVerificada && (
+                <p className="mt-2 text-[13px] text-amber-800">
+                  No se pudo confirmar la ubicación final. Compruébala en Qlik
+                  Cloud.
+                </p>
+              )}
             </div>
-            <div className="mt-6 flex justify-end gap-2">
-              <Button variant="outline" onClick={onCerrar}>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                variant="outline"
+                className="min-h-11 w-full sm:h-9 sm:min-h-9 sm:w-auto"
+                onClick={onCerrar}
+              >
                 Cerrar
               </Button>
-              <Button onClick={() => abrirEnQlik(exito.host, exito.id)}>
+              <Button
+                className="min-h-11 w-full sm:h-9 sm:min-h-9 sm:w-auto"
+                onClick={() => abrirEnQlik(exito.host, exito.id)}
+              >
                 <ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />
                 Abrir en Qlik
               </Button>
             </div>
           </>
-        ) : plantillas.isLoading ? (
+        ) : plantillas.isLoading || espacios.isLoading ? (
           <div className="mt-6 space-y-4" aria-busy="true">
             <output className="block text-[13px] text-ink-500">
-              Consultando plantillas de Dataflow…
+              {plantillas.isLoading
+                ? "Cargando plantillas…"
+                : "Cargando espacios…"}
             </output>
             <div className="space-y-2" aria-hidden="true">
               <div className="h-4 w-40 animate-pulse rounded bg-app" />
@@ -417,7 +522,7 @@ export function ModalCrearReporteDesdePlantilla({
           <>
             <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4">
               <p className="text-sm font-semibold text-red-800">
-                No se pudieron consultar las plantillas
+                No se pudieron cargar las plantillas
               </p>
               <p className="mt-1 text-[13px] text-red-700">
                 {mensajeErrorConsulta(plantillas.error)}
@@ -436,6 +541,29 @@ export function ModalCrearReporteDesdePlantilla({
               </Button>
             </div>
           </>
+        ) : espacios.isError ? (
+          <>
+            <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4">
+              <p className="text-sm font-semibold text-red-800">
+                No se pudieron cargar los espacios
+              </p>
+              <p className="mt-1 text-[13px] text-red-700">
+                {mensajeErrorConsulta(espacios.error)}
+              </p>
+              <button
+                type="button"
+                className="mt-2 text-sm font-semibold underline"
+                onClick={() => void espacios.refetch()}
+              >
+                Reintentar
+              </button>
+            </div>
+            <div className="mt-6 flex justify-end">
+              <Button variant="outline" onClick={onCerrar}>
+                Cerrar
+              </Button>
+            </div>
+          </>
         ) : !tenant?.id ? (
           <>
             <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
@@ -443,8 +571,7 @@ export function ModalCrearReporteDesdePlantilla({
                 No hay un entorno activo
               </p>
               <p className="mt-1 text-[13px] text-amber-800">
-                Activa un entorno de Qlik Cloud para consultar sus plantillas y
-                crear reportes.
+                Selecciona un entorno de Qlik Cloud para continuar.
               </p>
             </div>
             <div className="mt-6 flex justify-end">
@@ -460,27 +587,37 @@ export function ModalCrearReporteDesdePlantilla({
                 No hay plantillas disponibles
               </p>
               <p className="mt-1 text-[13px] text-ink-600">
-                No encontramos plantillas de Dataflow disponibles para este
-                entorno.
+                {puedeConfigurarPlantillas
+                  ? "Configura una plantilla para este entorno."
+                  : "Contacta al administrador para solicitar una plantilla."}
               </p>
-              {puedeConfigurarPlantillas ? (
+              {puedeConfigurarPlantillas && (
                 <p className="mt-2 text-[13px] text-ink-600">
-                  Revisa las plantillas de Dataflow configuradas para este
-                  entorno en{" "}
                   <a
                     href="/configuracion"
                     className="font-semibold text-brand-700 underline"
                   >
-                    Configuración
+                    Ir a Configuración
                   </a>
-                  .
-                </p>
-              ) : (
-                <p className="mt-2 text-[13px] text-ink-600">
-                  Contacta al administrador para revisar las plantillas
-                  configuradas y tus permisos de acceso.
                 </p>
               )}
+            </div>
+            <div className="mt-6 flex justify-end">
+              <Button variant="outline" onClick={onCerrar}>
+                Cerrar
+              </Button>
+            </div>
+          </>
+        ) : espaciosLista.length === 0 ? (
+          <>
+            <div className="mt-6 rounded-lg border border-line-200 bg-app/30 p-4">
+              <p className="text-sm font-semibold text-ink-900">
+                No hay espacios disponibles
+              </p>
+              <p className="mt-1 text-[13px] text-ink-600">
+                No hay un espacio personal ni espacios compartidos habilitados
+                para crear reportes en este entorno.
+              </p>
             </div>
             <div className="mt-6 flex justify-end">
               <Button variant="outline" onClick={onCerrar}>
@@ -498,23 +635,30 @@ export function ModalCrearReporteDesdePlantilla({
                 <SelectBuscable
                   etiqueta="Plantilla de Dataflow"
                   placeholder="Selecciona una plantilla"
-                  searchPlaceholder="Buscar por nombre…"
-                  emptyText="No encontramos una plantilla con ese nombre."
+                  searchPlaceholder="Buscar por nombre"
+                  textoBusquedaSinResultados="No hay coincidencias"
                   opciones={lista}
                   valorSeleccionado={plantillaId}
                   onSeleccionar={seleccionarPlantilla}
+                  multilinea
+                  pesoSeleccion="normal"
+                  anunciarValorSeleccionado
                 />
               </div>
-              <p
-                id={ayudaPlantillaId}
-                className="mt-1 text-[13px] text-ink-500"
-              >
-                Selecciona la plantilla que utilizarás como punto de partida.
-              </p>
               {avisoSeleccion && (
-                <p className="mt-1 text-[13px] font-medium text-amber-700">
-                  {avisoSeleccion}
-                </p>
+                <output className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+                  <span>{avisoSeleccion}</span>
+                  <button
+                    type="button"
+                    disabled={plantillas.isFetching}
+                    className="font-semibold underline disabled:opacity-50"
+                    onClick={() => void plantillas.refetch()}
+                  >
+                    {plantillas.isFetching
+                      ? "Actualizando…"
+                      : "Actualizar plantillas"}
+                  </button>
+                </output>
               )}
             </div>
 
@@ -523,22 +667,24 @@ export function ModalCrearReporteDesdePlantilla({
                 <Label htmlFor="nombre-reporte-dataflow">
                   Nombre del reporte
                 </Label>
-                <span
-                  className={`text-xs ${
-                    nombreLimpio.length > 255
-                      ? "font-semibold text-red-700"
-                      : "text-ink-400"
-                  }`}
-                >
-                  {nombre.length}/255
-                </span>
+                {mostrarContadorNombre && (
+                  <span
+                    className={`text-xs ${
+                      nombreLimpio.length > 255
+                        ? "font-semibold text-red-700"
+                        : "text-ink-400"
+                    }`}
+                  >
+                    {nombre.length}/255
+                  </span>
+                )}
               </div>
               <Input
                 id="nombre-reporte-dataflow"
                 data-foco-inicial
                 value={nombre}
                 disabled={creando}
-                placeholder="Ej. Consolidado de ventas diciembre"
+                placeholder="Ej. Ventas diciembre"
                 onChange={(evento) => {
                   setNombre(evento.target.value);
                   setNombrePersonalizado(true);
@@ -558,30 +704,63 @@ export function ModalCrearReporteDesdePlantilla({
                   {errorNombre}
                 </p>
               )}
+              {nombreDuplicado && (
+                <output className="mt-1 block text-[13px] text-amber-800">
+                  Ya existe un reporte con este nombre. Puedes utilizar otro
+                  para distinguirlos.
+                </output>
+              )}
             </div>
 
-            <div className="rounded-lg border border-line-200 bg-app/30 p-3">
-              <p className="text-[13px] font-semibold text-ink-900">
-                ¿Qué sucederá después?
-              </p>
-              <p className="mt-1 text-[13px] text-ink-600">
-                Se creará una copia independiente de la plantilla y se abrirá el
-                editor de Qlik Cloud. La plantilla original no será modificada.
-              </p>
+            <div>
+              <SelectBuscable
+                etiqueta="Espacio de destino"
+                placeholder="Selecciona un espacio"
+                searchPlaceholder="Buscar espacio"
+                textoBusquedaSinResultados="No hay coincidencias"
+                opciones={espaciosLista.map((espacio) => ({
+                  id: espacio.id,
+                  nombre: espacio.nombre,
+                  tipo: espacio.tipo === "personal" ? "Personal" : "Compartido",
+                }))}
+                valorSeleccionado={espacioId}
+                onSeleccionar={setEspacioId}
+                cargando={espacios.isFetching}
+                multilinea
+                pesoSeleccion="normal"
+                anunciarValorSeleccionado
+              />
             </div>
+
+            <p className="flex items-start gap-2 text-[13px] text-ink-600">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Se creará una copia en el espacio seleccionado para editarla en
+                Qlik Cloud. La plantilla original no cambiará.
+              </span>
+            </p>
 
             {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+              >
                 <p className="font-semibold">No se pudo crear el reporte</p>
                 <p className="mt-1 text-[13px]">{error}</p>
+                <p className="mt-1 text-[13px]">
+                  Se conservaron los datos del formulario.
+                </p>
+                {referenciaSegura && (
+                  <p className="mt-1 font-mono text-xs">
+                    Referencia: {referenciaSegura}
+                  </p>
+                )}
               </div>
             )}
 
             {resultadoDesconocido && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                <p className="font-semibold">
-                  No pudimos confirmar la creación del reporte
-                </p>
+                <p className="font-semibold">Creación sin confirmar</p>
                 <p className="mt-1 text-[13px]">
                   {MENSAJE_CREACION_DESCONOCIDA}
                 </p>
@@ -591,22 +770,27 @@ export function ModalCrearReporteDesdePlantilla({
                     className="mt-2 text-sm font-semibold underline"
                     onClick={() => onRefrescarListado(tenant.id)}
                   >
-                    Actualizar reportes
+                    Actualizar listado
                   </button>
                 )}
               </div>
             )}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 type="button"
                 variant="outline"
+                className="min-h-11 w-full sm:h-9 sm:min-h-9 sm:w-auto"
                 disabled={creando}
                 onClick={onCerrar}
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={!puedeCrear}>
+              <Button
+                type="submit"
+                className="min-h-11 w-full sm:h-9 sm:min-h-9 sm:w-auto"
+                disabled={!puedeCrear}
+              >
                 {creando ? (
                   <>
                     <span
@@ -637,17 +821,31 @@ export function ModalCrearReporteDesdePlantilla({
   );
 }
 
+function nombreSugerido(nombrePlantilla: string): string {
+  const sugerido = `Copia de ${nombrePlantilla}`;
+  return sugerido.length > 255 ? `${sugerido.slice(0, 254)}…` : sugerido;
+}
+
 function mensajeErrorCreacion(causa: unknown): string {
   if (!(causa instanceof ErrorClienteApi)) {
-    return "No se pudo crear el reporte. Inténtalo nuevamente.";
+    return "Inténtalo nuevamente.";
+  }
+  if (causa.estado === 401) {
+    return "Tu sesión ha caducado. Vuelve a iniciar sesión para continuar.";
+  }
+  if (causa.estado === 403) {
+    return "No tienes permiso para crear reportes en este entorno.";
+  }
+  if (causa.estado === 429) {
+    return "Has realizado demasiadas solicitudes. Espera un momento.";
   }
   if (causa.codigo === "SIN_DATAFLOW_BASE") {
     return "No hay una plantilla de Dataflow configurada para este entorno.";
   }
   if (causa.codigo === "DATAFLOW_BASE_NO_DISPONIBLE_EN_TENANT") {
-    return "La plantilla seleccionada ya no está disponible en este entorno. Actualiza la lista y selecciona otra.";
+    return "Esta plantilla ya no está disponible.";
   }
-  return causa.message;
+  return "Inténtalo nuevamente.";
 }
 
 function mensajeErrorConsulta(error: unknown): string {
@@ -658,7 +856,8 @@ function mensajeErrorConsulta(error: unknown): string {
     if (error.estado === 403) {
       return "No tienes permisos para consultar las plantillas de este entorno.";
     }
-    if (error.estado === 429) return error.message;
+    if (error.estado === 429)
+      return "Has realizado demasiadas solicitudes. Espera un momento.";
   }
-  return "No pudimos consultar las plantillas de Dataflow para este entorno. Revisa tu conexión e inténtalo nuevamente.";
+  return "Inténtalo nuevamente. Si el problema continúa, contacta al administrador.";
 }

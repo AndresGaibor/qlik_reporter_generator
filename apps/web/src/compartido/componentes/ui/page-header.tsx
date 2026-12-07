@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 interface PageHeaderProps {
   title: string;
-  description?: string;
+  description?: ReactNode;
   actions?: ReactNode;
   /** Sin separador inferior ni margen propio; el título baja a 24 px. */
   compacto?: boolean;

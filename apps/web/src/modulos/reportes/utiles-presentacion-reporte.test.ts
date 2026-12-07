@@ -3,6 +3,7 @@ import {
   abreviarIdEjecucion,
   calcularDuracion,
   extraerMensajeError,
+  nombreEspacioVisible,
   presentarEstadoEjecucion,
   presentarPeriodoCalendario,
 } from "./utiles-presentacion-reporte";
@@ -98,4 +99,20 @@ describe("fechas de calendario", () => {
     );
     expect(presentarPeriodoCalendario(undefined, undefined)).toBeNull();
   });
+});
+
+test("presenta el espacio sin exponer identificadores técnicos", () => {
+  expect(nombreEspacioVisible("Operación comercial", "sp-1")).toBe(
+    "Operación comercial",
+  );
+  expect(nombreEspacioVisible(null)).toBe("Espacio no disponible");
+  expect(nombreEspacioVisible("", "sp-1")).toBe("Espacio no disponible");
+  expect(
+    nombreEspacioVisible("11111111-1111-4111-8111-111111111111", "sp-1"),
+  ).toBe("Espacio no disponible");
+  expect(nombreEspacioVisible(null, null, "personal")).toBe("Personal");
+  expect(nombreEspacioVisible("Personal", null)).toBe("Personal");
+  expect(nombreEspacioVisible(null, null, "desconocido")).toBe(
+    "Espacio no disponible",
+  );
 });

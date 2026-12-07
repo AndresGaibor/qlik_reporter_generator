@@ -30,6 +30,15 @@ const api = vi.hoisted(() => ({
   obtenerPlantillasDataflowReporte: vi.fn(async () => [
     { id: "base", nombre: "Base" },
   ]),
+  obtenerEspaciosReporte: vi.fn(async () => [
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]),
 }));
 
 vi.mock("./api", () => api);
@@ -148,7 +157,7 @@ vi.mock("@/compartido/hooks/use-tenant-activo", () => ({
   useTenantActivo: () => ({ tenant: undefined }),
 }));
 
-import { filtrarReportes } from "./filtrar-reportes";
+import { FILTRO_ESPACIO_PERSONAL, filtrarReportes } from "./filtrar-reportes";
 import { PaginaReportes } from "./pagina-reportes";
 
 let root: Root | undefined;
@@ -431,9 +440,7 @@ test("abre el modal desde el encabezado", async () => {
     crear?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   await vi.waitFor(() =>
-    expect(container?.textContent).toContain(
-      "Crea un reporte a partir de una plantilla de Dataflow",
-    ),
+    expect(container?.textContent).toContain("No hay un entorno activo"),
   );
 });
 
@@ -543,3 +550,39 @@ function claveEnviada(indice: number): unknown {
   };
   return espia.mock.calls[indice]?.[1];
 }
+
+test("el filtro Personal excluye ubicaciones desconocidas", () => {
+  const base = {
+    nombre: "Reporte",
+    modificadoEn: null,
+    espacioNombre: null,
+  };
+  const filtrados = filtrarReportes(
+    [
+      {
+        ...base,
+        id: "personal",
+        espacioId: null,
+        espacioNombre: "Personal",
+        espacioTipo: "personal",
+      },
+      {
+        ...base,
+        id: "desconocido",
+        espacioId: null,
+        espacioNombre: "Espacio no disponible",
+        espacioTipo: "desconocido",
+      },
+      {
+        ...base,
+        id: "shared",
+        espacioId: "sp-1",
+        espacioNombre: "Ventas",
+        espacioTipo: "compartido",
+      },
+    ],
+    "",
+    FILTRO_ESPACIO_PERSONAL,
+  );
+  expect(filtrados.map((reporte) => reporte.id)).toEqual(["personal"]);
+});

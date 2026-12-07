@@ -13,6 +13,7 @@ import { usePaginacion } from "@/compartido/hooks/use-paginacion";
 import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
 import { obtenerReportes } from "@/modulos/reportes/api";
+import { nombreEspacioVisible } from "@/modulos/reportes/utiles-presentacion-reporte";
 import type { ResumenReporte } from "@qlik/contratos";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -23,7 +24,7 @@ import { ModalCompartirReporte } from "./componentes/modal-compartir-reporte";
 import { ModalConfirmarEjecucion } from "./componentes/modal-confirmar-ejecucion";
 import { ModalCrearReporteDesdePlantilla } from "./componentes/modal-crear-reporte-desde-plantilla";
 import { PaginacionLista } from "./componentes/paginacion-lista";
-import { filtrarReportes } from "./filtrar-reportes";
+import { FILTRO_ESPACIO_PERSONAL, filtrarReportes } from "./filtrar-reportes";
 import { useEjecutarReporte } from "./hooks/use-ejecutar-reporte";
 
 export function PaginaReportes() {
@@ -64,7 +65,7 @@ export function PaginaReportes() {
     [consulta.data, busquedaActiva, espacioId],
   );
   const espacios = useMemo(() => {
-    return Array.from(
+    const compartidos = Array.from(
       new Map(
         (consulta.data ?? [])
           .filter((reporte) => reporte.espacioId)
@@ -72,11 +73,22 @@ export function PaginaReportes() {
             const espacioId = reporte.espacioId as string;
             return [
               espacioId,
-              { id: espacioId, nombre: reporte.espacioNombre ?? espacioId },
+              {
+                id: espacioId,
+                nombre: nombreEspacioVisible(
+                  reporte.espacioNombre,
+                  espacioId,
+                  reporte.espacioTipo,
+                ),
+              },
             ] as const;
           }),
       ).values(),
     );
+    return [
+      { id: FILTRO_ESPACIO_PERSONAL, nombre: "Personal" },
+      ...compartidos,
+    ];
   }, [consulta.data]);
   const contextoAcceso: ContextoGestionAcceso = {
     tenantId: tenantActivo?.id,
@@ -181,9 +193,16 @@ export function PaginaReportes() {
             abierto
             tenant={tenantActivo}
             puedeConfigurarPlantillas={esAdmin && !modoUsuarioFinal}
+            nombresExistentes={consulta.data?.map((reporte) => reporte.nombre)}
             onCerrar={() => setModalAbierto(false)}
-            onCreado={(resultado, tenantId) => {
-              mostrarExito(`Reporte «${resultado.nombre}» creado`);
+            onCreado={(resultado, tenantId, opciones) => {
+              if (opciones?.mostrarAviso !== false) {
+                mostrarExito(
+                  busquedaActiva || espacioId
+                    ? `Reporte «${resultado.nombre}» creado. Revisa los filtros activos si no aparece.`
+                    : `Reporte «${resultado.nombre}» creado`,
+                );
+              }
               void queryClient.invalidateQueries({
                 queryKey: ["reportes", tenantId],
               });

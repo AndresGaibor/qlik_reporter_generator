@@ -4,6 +4,7 @@ export interface Flujo {
   nombre: string;
   espacioId?: string;
   espacioNombre: string;
+  espacioTipo?: "personal" | "compartido" | "desconocido";
   propietarioId?: string;
   creadorId?: string;
   creadoEn?: string;

@@ -28,6 +28,7 @@ import {
 } from "@/modulos/reportes/api";
 import { EstimacionEjecucionReporte } from "@/modulos/reportes/componentes/detalle/estimacion-ejecucion-reporte";
 import { HistorialAuditoriaReporte } from "@/modulos/reportes/componentes/detalle/historial-auditoria-reporte";
+import { ModalCambiarEspacio } from "@/modulos/reportes/componentes/detalle/modal-cambiar-espacio";
 import { ResumenAuditableReporte } from "@/modulos/reportes/componentes/detalle/resumen-auditable-reporte";
 import { VistaPreviaReporte } from "@/modulos/reportes/componentes/detalle/vista-previa-reporte";
 import { DialogoCancelarEjecucion } from "@/modulos/reportes/componentes/dialogo-cancelar-ejecucion";
@@ -36,9 +37,10 @@ import { ModalCompartirReporte } from "@/modulos/reportes/componentes/modal-comp
 import { ModalConfirmarEjecucion } from "@/modulos/reportes/componentes/modal-confirmar-ejecucion";
 import { PanelEstadoEjecucion } from "@/modulos/reportes/componentes/panel-estado-ejecucion";
 import { useEjecutarReporte } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
+import { nombreEspacioVisible } from "@/modulos/reportes/utiles-presentacion-reporte";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { Pencil, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type Pestana = "resumen" | "tecnico" | "historial";
@@ -69,6 +71,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
   );
   const [mostrarPreview, setMostrarPreview] = useState(false);
   const [mostrarAcceso, setMostrarAcceso] = useState(false);
+  const [mostrarCambioEspacio, setMostrarCambioEspacio] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
   const [mostrarConfirmacionCancelacion, setMostrarConfirmacionCancelacion] =
     useState(false);
@@ -299,6 +302,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     : null;
   const puedeEditarEnQlik =
     dataflow.esPropietario === true || (esAdmin && !modoUsuarioFinal);
+  const puedeCambiarEspacio = puedeEditarEnQlik;
   const sincronizar = async () => {
     if (sincronizando) return;
     setSincronizando(true);
@@ -363,7 +367,11 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
     id,
     nombre: dataflow.nombre,
     espacioId: dataflow.espacioId ?? undefined,
-    espacioNombre: dataflow.espacioNombre ?? "Personal",
+    espacioNombre: nombreEspacioVisible(
+      dataflow.espacioNombre,
+      dataflow.espacioId,
+      dataflow.espacioTipo,
+    ),
     modificadoEn: dataflow.modificadoEn ?? undefined,
   };
   const pestanas: Array<{ key: Pestana; label: string; corto: string }> = [
@@ -398,14 +406,43 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
         compacto
         accionesEnSegundaLinea
         title={dataflow.nombre}
-        description={[
-          `Espacio: ${dataflow.espacioNombre ?? "Personal"}`,
-          dataflow.modificadoEn
-            ? `Última modificación: ${formatearFechaActividad(dataflow.modificadoEn)}`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              Espacio:{" "}
+              {puedeCambiarEspacio ? (
+                <button
+                  type="button"
+                  aria-label="Cambiar espacio del reporte"
+                  className="inline-flex items-center gap-1 rounded-sm font-medium text-ink-800 underline-offset-2 hover:text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  onClick={() => setMostrarCambioEspacio(true)}
+                >
+                  {nombreEspacioVisible(
+                    dataflow.espacioNombre,
+                    dataflow.espacioId,
+                  )}
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ) : (
+                <span className="font-medium text-ink-800">
+                  {nombreEspacioVisible(
+                    dataflow.espacioNombre,
+                    dataflow.espacioId,
+                  )}
+                </span>
+              )}
+            </span>
+            {dataflow.modificadoEn && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Última modificación:{" "}
+                  {formatearFechaActividad(dataflow.modificadoEn)}
+                </span>
+              </>
+            )}
+          </span>
+        }
         actions={
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
             {puedeGestionarAcceso && (
@@ -517,6 +554,34 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           </div>
         }
       />
+
+      {mostrarCambioEspacio && (
+        <ModalCambiarEspacio
+          abierto
+          reporte={dataflow}
+          tenantId={tenantActivo?.id}
+          onCerrar={() => setMostrarCambioEspacio(false)}
+          onActualizado={() => {
+            mostrarExito("Espacio actualizado");
+            void client.invalidateQueries({
+              queryKey: ["reporte", tenantActivo?.id, id],
+            });
+            void client.invalidateQueries({ queryKey: ["reportes"] });
+            void client.invalidateQueries({
+              queryKey: ["resumen-reporte", tenantActivo?.id, id],
+            });
+            void client.invalidateQueries({
+              queryKey: ["preflight-reporte", tenantActivo?.id, id],
+            });
+            void client.invalidateQueries({
+              queryKey: ["descargas-accesibles"],
+            });
+            void client.invalidateQueries({
+              queryKey: ["reportes-espacios-disponibles"],
+            });
+          }}
+        />
+      )}
 
       {mostrarAcceso && (
         <ModalCompartirReporte

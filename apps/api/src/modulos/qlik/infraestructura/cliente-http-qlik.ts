@@ -11,6 +11,7 @@ import type {
   EjecucionQlik,
   EspacioQlik,
   FlujoQlik,
+  ItemQlik,
   UsuarioQlik,
 } from "../dominio/modelos-qlik.js";
 import { ErrorApiQlik } from "./error-api-qlik.js";
@@ -112,12 +113,19 @@ export class ClienteHttpQlik implements ServicioQlik {
   async listarEspacios(
     consulta: Record<string, string | number | boolean | undefined> = {},
   ) {
-    const respuesta = await this.solicitarJson<ListaQlik<EspacioQlik>>({
-      metodo: "GET",
-      ruta: "/api/v1/spaces",
-      consulta,
-    });
-    return respuesta.data ?? [];
+    const espacios: EspacioQlik[] = [];
+    let siguiente: string | undefined;
+    for (let pagina = 0; pagina < 50; pagina += 1) {
+      const respuesta = await this.solicitarJson<ListaQlik<EspacioQlik>>({
+        metodo: "GET",
+        ruta: siguiente ?? "/api/v1/spaces",
+        ...(siguiente ? {} : { consulta }),
+      });
+      espacios.push(...(respuesta.data ?? []));
+      siguiente = hrefSiguiente(respuesta.links);
+      if (!siguiente) break;
+    }
+    return espacios;
   }
 
   obtenerEspacio(id: string) {
@@ -307,8 +315,8 @@ export class ClienteHttpQlik implements ServicioQlik {
       .filter((item) => {
         const subtipo = String(item.resourceSubType ?? "").toLowerCase();
         const uso = String(
-          (item.resourceAttributes as Record<string, unknown>)?.usage ??
-            (item.resourceCustomAttributes as Record<string, unknown>)?.usage ??
+          item.resourceAttributes?.usage ??
+            item.resourceCustomAttributes?.usage ??
             "",
         ).toLowerCase();
         return (
@@ -340,15 +348,13 @@ export class ClienteHttpQlik implements ServicioQlik {
   }
 
   // La API de items pagina de a 100: sin seguir `next`, los reportes nuevos quedan fuera.
-  private async listarItems(
-    consulta: Record<string, string | number | boolean | undefined>,
-  ): Promise<Array<Record<string, unknown>>> {
-    const items: Array<Record<string, unknown>> = [];
+  async listarItems(
+    consulta: Record<string, string | number | boolean | undefined> = {},
+  ): Promise<ItemQlik[]> {
+    const items: ItemQlik[] = [];
     let siguiente: string | undefined;
     for (let pagina = 0; pagina < 50; pagina += 1) {
-      const respuesta = await this.solicitarJson<
-        ListaQlik<Record<string, unknown>>
-      >({
+      const respuesta = await this.solicitarJson<ListaQlik<ItemQlik>>({
         metodo: "GET",
         ruta: siguiente ?? "/api/v1/items",
         ...(siguiente ? {} : { consulta }),
@@ -387,28 +393,52 @@ export class ClienteHttpQlik implements ServicioQlik {
     }
     const { custom: atributosPersonalizados = {}, ...atributosRecurso } =
       atributosCopia;
-    await this.solicitarJson<unknown>({
-      metodo: "POST",
-      ruta: "/api/v1/items",
-      cuerpo: {
-        name: atributosCopia.name || nombre,
-        resourceId: atributosCopia.id,
-        resourceType: "app",
-        description: String(
-          atributosCopia.description ?? atributos.descripcion ?? "",
-        ).slice(0, 200),
-        resourceAttributes: atributosRecurso,
-        resourceCustomAttributes: atributosPersonalizados,
-        resourceCreatedAt:
-          atributosCopia.createdDate ?? new Date().toISOString(),
-        resourceCreatedBySubject: atributosCopia.owner,
-        spaceId: atributosCopia.spaceId ?? atributos.espacioId,
-      },
-    });
+    let registroPendiente = false;
+    try {
+      await this.solicitarJson<unknown>({
+        metodo: "POST",
+        ruta: "/api/v1/items",
+        cuerpo: {
+          name: atributosCopia.name || nombre,
+          resourceId: atributosCopia.id,
+          resourceType: "app",
+          description: String(
+            atributosCopia.description ?? atributos.descripcion ?? "",
+          ).slice(0, 200),
+          resourceAttributes: atributosRecurso,
+          resourceCustomAttributes: atributosPersonalizados,
+          resourceCreatedAt:
+            atributosCopia.createdDate ?? new Date().toISOString(),
+          resourceCreatedBySubject: atributosCopia.owner,
+          spaceId: atributosCopia.spaceId ?? atributos.espacioId,
+        },
+      });
+    } catch {
+      registroPendiente = true;
+    }
     return {
       id: atributosCopia.id,
       nombre: atributosCopia.name || nombre,
+      ...(typeof atributosCopia.spaceId === "string"
+        ? { espacioId: atributosCopia.spaceId }
+        : {}),
+      registroPendiente,
     };
+  }
+
+  async moverDataflow(appId: string, espacioId?: string): Promise<void> {
+    if (espacioId) {
+      await this.solicitarJson<unknown>({
+        metodo: "PUT",
+        ruta: `/api/v1/apps/${encodeURIComponent(appId)}/space`,
+        cuerpo: { spaceId: espacioId },
+      });
+      return;
+    }
+    await this.solicitarJson<unknown>({
+      metodo: "DELETE",
+      ruta: `/api/v1/apps/${encodeURIComponent(appId)}/space`,
+    });
   }
 
   obtenerScriptApp(
@@ -444,10 +474,8 @@ export class ClienteHttpQlik implements ServicioQlik {
   }
 }
 
-function obtenerAppIdDataflow(item: Record<string, unknown>): string {
-  const atributos = item.resourceAttributes as
-    | Record<string, unknown>
-    | undefined;
+function obtenerAppIdDataflow(item: ItemQlik): string {
+  const atributos = item.resourceAttributes;
   const appId = atributos?.appId ?? atributos?.id;
   if (typeof appId === "string" && appId.trim()) return appId.trim();
 
@@ -466,13 +494,11 @@ function hrefSiguiente(links: unknown): string | undefined {
   return `${url.pathname}${url.search}`;
 }
 
-function obtenerDescripcionItem(item: Record<string, unknown>): string {
+function obtenerDescripcionItem(item: ItemQlik): string {
   const descripcion = item.description;
   if (typeof descripcion === "string") return descripcion;
 
-  const descripcionRecurso = (
-    item.resourceAttributes as Record<string, unknown> | undefined
-  )?.description;
+  const descripcionRecurso = item.resourceAttributes?.description;
   return typeof descripcionRecurso === "string" ? descripcionRecurso : "";
 }
 

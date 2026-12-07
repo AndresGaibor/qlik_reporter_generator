@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
     espacioNombre: "Analítica",
     modificadoEn: "2026-08-18T12:00:00Z",
     carpetaDescargas: "ventas/",
+    esPropietario: true,
   })),
   obtenerResumenReporte: vi.fn(async () => ({
     flujoId: "df-1",
@@ -36,6 +37,26 @@ const api = vi.hoisted(() => ({
     resumen: { fuentes: 1, filtros: 0, joins: 0, camposSalida: 1 },
   })),
   obtenerEjecucionesReporte: vi.fn(async () => []),
+  obtenerEspaciosReporte: vi.fn(async () => [
+    {
+      id: "sp-1",
+      nombre: "Analítica",
+      tipo: "shared",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]),
+  cambiarEspacioReporte: vi.fn(async () => ({
+    espacioId: "personal-1",
+    espacioNombre: "Personal",
+  })),
   ejecutarReporte: vi.fn(async () => ({
     runId: "run-1",
     ejecucionReporteId: "exec-1",
@@ -486,4 +507,39 @@ test("ofrece iniciar sesión cuando el detalle responde 401", async () => {
   expect(container?.textContent).toContain("Iniciar sesión");
   expect(container?.textContent).not.toContain("Reintentar");
   expect(container?.textContent).not.toContain("Volver a reportes");
+});
+
+test("permite cambiar el espacio desde el detalle del propietario", async () => {
+  api.obtenerReporte.mockResolvedValueOnce({
+    id: "df-1",
+    nombre: "Ventas",
+    espacioId: "sp-1",
+    espacioNombre: "Analítica",
+    modificadoEn: "2026-08-18T12:00:00Z",
+    carpetaDescargas: "ventas/",
+    esPropietario: true,
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={client}>
+        <PaginaDetalleReporte id="df-1" />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() => expect(container?.textContent).toContain("Analítica"));
+  const control = container?.querySelector<HTMLButtonElement>(
+    '[aria-label="Cambiar espacio del reporte"]',
+  );
+  expect(control).not.toBeNull();
+  await act(async () => control?.click());
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Cambiar espacio"),
+  );
+  await vi.waitFor(() => expect(container?.textContent).toContain("Personal"));
 });

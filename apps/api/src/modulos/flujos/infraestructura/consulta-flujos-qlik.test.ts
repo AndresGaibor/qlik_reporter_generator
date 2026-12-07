@@ -25,6 +25,51 @@ describe("ConsultaFlujosQlik", () => {
       }),
     ]);
   });
+
+  it("distingue personal, compartido y ubicación desconocida con Items", async () => {
+    const consulta = new ConsultaFlujosQlik({
+      listarFlujos: async () => [
+        { id: "df-personal", appId: "app-personal", name: "Personal" },
+        {
+          id: "df-shared",
+          appId: "app-shared",
+          name: "Compartido",
+          spaceId: "space-1",
+        },
+        { id: "df-unknown", appId: "app-unknown", name: "Desconocido" },
+      ],
+      listarEspacios: async () => [
+        { id: "space-1", name: "Ventas", type: "shared" },
+      ],
+      listarItems: async (filtro?: Record<string, string | number>) =>
+        filtro?.spaceId === "personal"
+          ? [{ id: "item-personal", resourceId: "app-personal" }]
+          : [
+              {
+                id: "item-shared",
+                resourceId: "app-shared",
+                spaceId: "space-1",
+              },
+            ],
+    } as never);
+
+    const flujos = await consulta.listar();
+
+    expect(flujos.find((flujo) => flujo.id === "df-personal")).toMatchObject({
+      espacioTipo: "personal",
+      espacioNombre: "Personal",
+    });
+    expect(flujos.find((flujo) => flujo.id === "df-shared")).toMatchObject({
+      espacioTipo: "compartido",
+      espacioId: "space-1",
+      espacioNombre: "Ventas",
+    });
+    expect(flujos.find((flujo) => flujo.id === "df-unknown")).toMatchObject({
+      espacioTipo: "desconocido",
+      espacioNombre: "Espacio no disponible",
+    });
+  });
+
   it("conserva el identificador del creador entregado por Qlik", async () => {
     const consulta = new ConsultaFlujosQlik({
       listarFlujos: async () => [

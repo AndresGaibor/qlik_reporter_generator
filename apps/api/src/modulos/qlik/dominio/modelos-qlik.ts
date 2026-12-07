@@ -6,7 +6,7 @@ export interface EnlacesPaginacionQlik {
 export interface EspacioQlik {
   id: string;
   name: string;
-  type: "shared" | "managed" | "data" | string;
+  type: "shared" | "managed" | "data" | "personal" | string;
   ownerId?: string;
   tenantId?: string;
   description?: string;
@@ -17,6 +17,24 @@ export interface EspacioQlik {
     actions?: string[];
     assignableRoles?: string[];
   };
+}
+
+export interface ItemQlik {
+  id: string;
+  name?: string;
+  description?: string;
+  resourceId?: string;
+  resourceType?: string;
+  spaceId?: string;
+  ownerId?: string;
+  tenantId?: string;
+  creatorId?: string;
+  actions?: string[];
+  resourceSubType?: string;
+  resourceAttributes?: Record<string, unknown>;
+  resourceCustomAttributes?: Record<string, unknown>;
+  resourceCreatedAt?: string;
+  resourceUpdatedAt?: string;
 }
 
 export interface FlujoQlik {

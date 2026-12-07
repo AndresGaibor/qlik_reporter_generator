@@ -1,5 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Icon } from "@/compartido/componentes/ui/icon";
+import { nombreEspacioVisible } from "@/modulos/reportes/utiles-presentacion-reporte";
 import type { ResumenReporte } from "@qlik/contratos";
 import {
   type KeyboardEvent,
@@ -154,7 +155,11 @@ export function ListaReportes({
                   className="flex min-w-0 items-start gap-2 px-0 py-1 text-base text-ink-700 before:w-20 before:shrink-0 before:text-xs before:font-medium before:text-ink-500 before:content-[attr(data-etiqueta)] lg:table-cell lg:px-4 lg:py-2 lg:before:hidden"
                 >
                   <span className="min-w-0 break-words">
-                    {reporte.espacioNombre ?? "Personal"}
+                    {nombreEspacioVisible(
+                      reporte.espacioNombre,
+                      reporte.espacioId,
+                      reporte.espacioTipo,
+                    )}
                   </span>
                 </td>
                 <td

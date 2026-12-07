@@ -19,11 +19,35 @@ export interface DependenciasClonadoDataflow {
         description?: string;
       }>
     >;
+    listarEspacios?: (
+      consulta?: Record<string, string | number | boolean>,
+    ) => Promise<
+      Array<{
+        id: string;
+        name: string;
+        type: string;
+        meta?: { actions?: string[] };
+      }>
+    >;
     copiarDataflow(
       appId: string,
       nombre: string,
       opciones?: { espacioId?: string; descripcion?: string },
-    ): Promise<unknown>;
+    ): Promise<{
+      id: string;
+      nombre: string;
+      espacioId?: string;
+      registroPendiente?: boolean;
+    }>;
+    listarItems?(
+      consulta?: Record<string, string | number | boolean | undefined>,
+    ): Promise<
+      Array<{
+        resourceId?: string;
+        spaceId?: string;
+        tenantId?: string;
+      }>
+    >;
   }>;
 }
 
@@ -110,16 +134,97 @@ export function crearRutasClonadoDataflow(
     );
     if (!plantillaDisponible) return respuestaPlantillaNoDisponible(c);
     const qlik = await dependencias.resolverQlik(c);
+    let nombreEspacioDestino: string | undefined =
+      entrada.espacioId === null ? "Personal" : undefined;
+    let espacioDestino: string | undefined =
+      entrada.espacioId === undefined
+        ? plantillaDisponible.spaceId
+        : entrada.espacioId === null
+          ? undefined
+          : entrada.espacioId;
+    if (entrada.espacioId !== undefined && entrada.espacioId !== null) {
+      if (!qlik.listarEspacios) {
+        return c.json(
+          {
+            exito: false,
+            error: {
+              codigo: "ESPACIOS_NO_CONFIGURADOS",
+              mensaje: "No se pudo validar el espacio de destino",
+            },
+          },
+          501,
+        );
+      }
+      const espacios = await qlik.listarEspacios({ limit: 100 });
+      const destino = espacios.find(
+        (espacio) =>
+          espacio.id === entrada.espacioId &&
+          espacio.type === "shared" &&
+          espacio.meta?.actions?.includes("create") === true,
+      );
+      if (!destino) {
+        return c.json(
+          {
+            exito: false,
+            error: {
+              codigo: "ESPACIO_NO_DISPONIBLE",
+              mensaje: "Este espacio ya no está disponible",
+            },
+          },
+          404,
+        );
+      }
+      espacioDestino = destino.id;
+      nombreEspacioDestino = destino.name?.trim() || "Espacio compartido";
+    }
+    const copia = await qlik.copiarDataflow(
+      plantillaDisponible.appId ?? plantillaDisponible.id,
+      entrada.nombre,
+      {
+        espacioId: espacioDestino,
+        descripcion: plantillaDisponible.description,
+      },
+    );
+    let ubicacionVerificada = false;
+    if (qlik.listarItems) {
+      for (let intento = 0; intento < 3 && !ubicacionVerificada; intento += 1) {
+        try {
+          const items = await qlik.listarItems({
+            resourceId: copia.id,
+            resourceType: "app",
+            spaceId: espacioDestino ?? "personal",
+            limit: 1,
+            noActions: true,
+          });
+          ubicacionVerificada = items.some(
+            (item) =>
+              item.resourceId === copia.id &&
+              (espacioDestino
+                ? item.spaceId === espacioDestino
+                : !item.spaceId || item.spaceId === "personal"),
+          );
+        } catch {
+          // La copia existe, pero la ubicación no pudo confirmarse.
+        }
+        if (!ubicacionVerificada && intento < 2) {
+          const { promise, resolve } = Promise.withResolvers<void>();
+          setTimeout(resolve, 250 * (intento + 1));
+          await promise;
+        }
+      }
+    }
     return responderExito(
       c,
-      await qlik.copiarDataflow(
-        plantillaDisponible.appId ?? plantillaDisponible.id,
-        entrada.nombre,
-        {
-          espacioId: plantillaDisponible.spaceId,
-          descripcion: plantillaDisponible.description,
-        },
-      ),
+      {
+        ...copia,
+        espacioId: espacioDestino ?? null,
+        ...(nombreEspacioDestino
+          ? { espacioNombre: nombreEspacioDestino }
+          : {}),
+        ubicacionVerificada,
+        registroPendiente:
+          copia.registroPendiente === true && !ubicacionVerificada,
+      },
       201,
     );
   });

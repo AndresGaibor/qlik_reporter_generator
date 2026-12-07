@@ -308,6 +308,66 @@ describe("ClienteHttpQlik", () => {
     );
   });
 
+  it("conserva la copia cuando falla el registro del catálogo", async () => {
+    const fetchFn: FetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        respuestaJson(
+          {
+            details: {
+              attributes: {
+                id: "copia-1",
+                name: "Copia ventas",
+                usage: "DATAFLOW_PREP",
+                spaceId: "space-1",
+                custom: {},
+              },
+            },
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(respuestaJson({ error: "fallo" }, 500));
+    const cliente = new ClienteHttpQlik(
+      "tenant.eu.qlikcloud.com",
+      "token",
+      fetchFn as unknown as typeof fetch,
+    );
+
+    await expect(
+      cliente.copiarDataflow("app-1", "Copia ventas", {
+        espacioId: "space-1",
+      }),
+    ).resolves.toMatchObject({
+      id: "copia-1",
+      espacioId: "space-1",
+      registroPendiente: true,
+    });
+  });
+
+  it("consulta Items con spaceId=personal", async () => {
+    const fetchFn: FetchMock = vi.fn(async () =>
+      respuestaJson({ data: [{ id: "item-1", resourceId: "app-1" }] }),
+    );
+    const cliente = new ClienteHttpQlik(
+      "tenant.eu.qlikcloud.com",
+      "token",
+      fetchFn as unknown as typeof fetch,
+    );
+
+    await cliente.listarItems({
+      resourceId: "app-1",
+      resourceType: "app",
+      spaceId: "personal",
+      limit: 1,
+    });
+
+    const url = new URL(String((fetchFn.mock.calls[0] as unknown[])[0]));
+    expect(url.pathname).toBe("/api/v1/items");
+    expect(url.searchParams.get("spaceId")).toBe("personal");
+    expect(url.searchParams.get("resourceType")).toBe("app");
+  });
+
   it("propaga estado, cuerpo y trace id de Qlik", async () => {
     const fetchFn: FetchMock = vi.fn(
       async () =>
@@ -343,5 +403,64 @@ describe("ClienteHttpQlik", () => {
     expect(
       () => new ClienteHttpQlik("http://tenant.example.com", "token"),
     ).toThrow("HTTPS");
+  });
+});
+
+describe("ClienteHttpQlik · espacios", () => {
+  it("sigue la paginación de espacios", async () => {
+    const fetchFn: FetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        respuestaJson({
+          data: [{ id: "space-1", name: "Uno", type: "shared" }],
+          links: {
+            next: {
+              href: "https://tenant.eu.qlikcloud.com/api/v1/spaces?next=cursor-2",
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        respuestaJson({
+          data: [{ id: "space-2", name: "Dos", type: "shared" }],
+        }),
+      );
+    const cliente = new ClienteHttpQlik(
+      "tenant.eu.qlikcloud.com",
+      "token",
+      fetchFn as unknown as typeof fetch,
+    );
+    const espacios = await cliente.listarEspacios({ limit: 1 });
+    expect(espacios.map((espacio) => espacio.id)).toEqual([
+      "space-1",
+      "space-2",
+    ]);
+    expect(
+      new URL(String((fetchFn.mock.calls[1] as unknown[])[0])).pathname,
+    ).toBe("/api/v1/spaces");
+  });
+
+  it("mueve Dataflows con los endpoints oficiales de Apps", async () => {
+    const fetchFn: FetchMock = vi.fn(async () => respuestaJson({}, 200));
+    const cliente = new ClienteHttpQlik(
+      "tenant.eu.qlikcloud.com",
+      "token",
+      fetchFn as unknown as typeof fetch,
+    );
+    await cliente.moverDataflow("app-1", "space-2");
+    await cliente.moverDataflow("app-1");
+    const primera = fetchFn.mock.calls[0] as unknown[];
+    const segunda = fetchFn.mock.calls[1] as unknown[];
+    expect(new URL(String(primera[0])).pathname).toBe(
+      "/api/v1/apps/app-1/space",
+    );
+    expect((primera[1] as RequestInit).method).toBe("PUT");
+    expect(JSON.parse(String((primera[1] as RequestInit).body))).toEqual({
+      spaceId: "space-2",
+    });
+    expect(new URL(String(segunda[0])).pathname).toBe(
+      "/api/v1/apps/app-1/space",
+    );
+    expect((segunda[1] as RequestInit).method).toBe("DELETE");
   });
 });

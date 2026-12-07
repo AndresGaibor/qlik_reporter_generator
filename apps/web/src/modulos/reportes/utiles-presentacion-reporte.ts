@@ -164,3 +164,22 @@ export function presentarPeriodoCalendario(
   const unico = inicial ?? final;
   return unico ? `${presentarDiaCalendario(unico)} ${unico.anio}` : null;
 }
+
+const PATRON_ID_TECNICO =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{24,})$/i;
+
+/** Nombre de espacio apto para UI: evita IDs técnicos y valores vacíos. */
+export function nombreEspacioVisible(
+  nombre: string | null | undefined,
+  espacioId?: string | null,
+  tipo?: "personal" | "compartido" | "desconocido",
+): string {
+  if (tipo === "personal") return "Personal";
+  if (tipo === "desconocido") return "Espacio no disponible";
+  const valor = nombre?.trim();
+  if (valor && valor !== "Personal" && !PATRON_ID_TECNICO.test(valor)) {
+    return valor;
+  }
+  if (valor === "Personal" && !espacioId) return "Personal";
+  return "Espacio no disponible";
+}

@@ -3,6 +3,7 @@ import type {
   CompartirReporte,
   DetalleEjecucionReporte,
   DetalleReporte,
+  EspacioReporte,
   PreflightDataflowReporte,
   ResumenReporte,
   VistaPreviaReporte,
@@ -27,6 +28,20 @@ const RUTA_AUTOMATIZACIONES_QLIK = "/qlik/automatizaciones";
 
 function idUrl(id: string) {
   return `${RUTA}/${encodeURIComponent(id)}`;
+}
+
+export function obtenerEspaciosReporte() {
+  return clienteApi.get<EspacioReporte[]>(`${RUTA}/espacios`);
+}
+
+export function cambiarEspacioReporte(
+  flujoId: string,
+  espacioId: string | null,
+) {
+  return clienteApi.put<{
+    espacioId: string | null;
+    espacioNombre: string;
+  }>(`${idUrl(flujoId)}/espacio`, { espacioId });
 }
 
 export function obtenerReportes(
@@ -79,10 +94,11 @@ export function obtenerPlantillasDataflowReporte() {
 export function crearReporteDesdePlantilla(
   nombre: string,
   plantillaId?: string,
+  espacioId?: string | null,
 ) {
   return clienteApi.post<ResultadoClonarDataflowBase>(
     `${RUTA}/desde-plantilla`,
-    { nombre, plantillaId },
+    { nombre, plantillaId, ...(espacioId !== undefined ? { espacioId } : {}) },
   );
 }
 

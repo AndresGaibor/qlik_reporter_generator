@@ -7,6 +7,7 @@ import { ModalCrearReporteDesdePlantilla } from "./modal-crear-reporte-desde-pla
 
 const api = vi.hoisted(() => ({
   crearReporteDesdePlantilla: vi.fn(),
+  obtenerEspaciosReporte: vi.fn(),
   obtenerPlantillasDataflowReporte: vi.fn(),
 }));
 vi.mock("@/modulos/reportes/api", () => api);
@@ -48,7 +49,16 @@ interface PropsExtra {
   onCreado?: (
     resultado: { id: string; nombre: string },
     tenantId: string,
+    opciones?: { mostrarAviso: boolean },
   ) => void;
+  espacios?: Array<{
+    id: string;
+    nombre: string;
+    tipo: "personal" | "shared";
+    puedeCrear?: boolean;
+    puedeMover?: boolean;
+  }>;
+  nombresExistentes?: string[];
   onRefrescarListado?: (tenantId: string) => void;
   puedeConfigurarPlantillas?: boolean;
 }
@@ -64,6 +74,7 @@ async function montar(extra: PropsExtra = {}) {
           onCerrar={extra.onCerrar ?? vi.fn()}
           onCreado={extra.onCreado ?? vi.fn()}
           onRefrescarListado={extra.onRefrescarListado}
+          nombresExistentes={extra.nombresExistentes}
         />
       </QueryClientProvider>,
     );
@@ -117,7 +128,17 @@ beforeEach(() => {
   root = createRoot(container);
   client = nuevoCliente();
   api.crearReporteDesdePlantilla.mockReset();
+  api.obtenerEspaciosReporte.mockReset();
   api.obtenerPlantillasDataflowReporte.mockReset();
+  api.obtenerEspaciosReporte.mockResolvedValue([
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]);
   api.obtenerPlantillasDataflowReporte.mockResolvedValue([plantillaBase]);
 });
 
@@ -147,6 +168,7 @@ test("preselecciona la única plantilla, sugiere el nombre y crea con el payload
   expect(api.crearReporteDesdePlantilla).toHaveBeenCalledWith(
     "Copia de Base Ventas",
     "base-1",
+    null,
   );
   expect(ventana.opener).toBeNull();
   expect(ventana.location.href).toBe(
@@ -155,6 +177,7 @@ test("preselecciona la única plantilla, sugiere el nombre y crea con el payload
   expect(onCreado).toHaveBeenCalledWith(
     { id: "copia-1", nombre: "Copia de Base Ventas" },
     "tenant-1",
+    { mostrarAviso: true },
   );
   expect(onCerrar).toHaveBeenCalledOnce();
 });
@@ -208,7 +231,7 @@ test("valida nombre vacío, solo espacios, 255 y más de 255 caracteres", async 
   expect(boton("Crear y editar en Qlik")?.hasAttribute("disabled")).toBe(false);
 
   escribirNombre("   ");
-  expect(container.textContent).toContain("El nombre es obligatorio.");
+  expect(container.textContent).toContain("Introduce un nombre.");
   expect(boton("Crear y editar en Qlik")?.hasAttribute("disabled")).toBe(true);
 
   escribirNombre("a".repeat(255));
@@ -217,7 +240,7 @@ test("valida nombre vacío, solo espacios, 255 y más de 255 caracteres", async 
 
   escribirNombre("a".repeat(256));
   expect(container.textContent).toContain(
-    "El nombre no puede superar los 255 caracteres.",
+    "Utiliza un máximo de 255 caracteres.",
   );
   expect(boton("Crear y editar en Qlik")?.hasAttribute("disabled")).toBe(true);
 });
@@ -258,9 +281,7 @@ test("muestra carga, error de consulta y permite reintentar", async () => {
     .mockResolvedValueOnce([plantillaBase]);
 
   await montar();
-  expect(container.textContent).toContain(
-    "Consultando plantillas de Dataflow…",
-  );
+  expect(container.textContent).toContain("Cargando plantillas…");
   await act(async () => pendiente.resolve([]));
 
   await montar({ abierto: false });
@@ -268,7 +289,7 @@ test("muestra carga, error de consulta y permite reintentar", async () => {
 
   await vi.waitFor(() =>
     expect(container.textContent).toContain(
-      "No se pudieron consultar las plantillas",
+      "No se pudieron cargar las plantillas",
     ),
   );
   expect(container.textContent).toContain("Tu sesión expiró");
@@ -285,7 +306,9 @@ test("distingue lista vacía y muestra la ruta administrativa solo a administrad
   await vi.waitFor(() =>
     expect(container.textContent).toContain("No hay plantillas disponibles"),
   );
-  expect(container.textContent).toContain("No encontramos plantillas");
+  expect(container.textContent).toContain(
+    "Configura una plantilla para este entorno.",
+  );
   expect(
     container.querySelector<HTMLAnchorElement>('a[href="/configuracion"]'),
   ).not.toBeNull();
@@ -313,14 +336,47 @@ test("si el navegador bloquea la ventana muestra el éxito y permite abrir Qlik 
   await act(async () => boton("Crear y editar en Qlik")?.click());
 
   await vi.waitFor(() =>
-    expect(container.textContent).toContain("Reporte creado correctamente"),
+    expect(container.textContent).toContain("Reporte creado"),
   );
   expect(container.textContent).toContain(
-    "El navegador bloqueó la ventana del editor",
+    "El navegador bloqueó la apertura del editor",
   );
   expect(onCreado).toHaveBeenCalledOnce();
   expect(api.crearReporteDesdePlantilla).toHaveBeenCalledOnce();
 
+  await act(async () => boton("Abrir en Qlik")?.click());
+  expect(abrir).toHaveBeenLastCalledWith(
+    "https://tenant.qlikcloud.com/dataflow/copia-1/editor",
+    "_blank",
+    "noopener",
+  );
+  expect(api.crearReporteDesdePlantilla).toHaveBeenCalledOnce();
+});
+
+test("conserva la copia y advierte si el catálogo o la ubicación no se confirman", async () => {
+  api.crearReporteDesdePlantilla.mockResolvedValue({
+    id: "copia-1",
+    nombre: "Copia de Base Ventas",
+    ubicacionVerificada: false,
+    registroPendiente: true,
+  });
+  const abrir = vi.spyOn(window, "open").mockReturnValue(null);
+  const onCreado = vi.fn();
+
+  await montar({ onCreado });
+  await esperarFormulario();
+  await act(async () => boton("Crear y editar en Qlik")?.click());
+
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain(
+      "No se pudo confirmar la ubicación final",
+    ),
+  );
+  expect(container.textContent).toContain(
+    "registro en el catálogo quedó pendiente",
+  );
+  expect(onCreado).toHaveBeenCalledOnce();
+  expect(api.crearReporteDesdePlantilla).toHaveBeenCalledOnce();
   await act(async () => boton("Abrir en Qlik")?.click());
   expect(abrir).toHaveBeenLastCalledWith(
     "https://tenant.qlikcloud.com/dataflow/copia-1/editor",
@@ -343,7 +399,7 @@ test("si la ventana se cierra durante la creación muestra el éxito local", asy
   await act(async () => boton("Crear y editar en Qlik")?.click());
 
   await vi.waitFor(() =>
-    expect(container.textContent).toContain("Reporte creado correctamente"),
+    expect(container.textContent).toContain("Reporte creado"),
   );
   expect(container.textContent).toContain(
     "La ventana del editor se cerró durante la creación",
@@ -371,7 +427,7 @@ test("si falla la redirección informa que el reporte sí se creó", async () =>
   await act(async () => boton("Crear y editar en Qlik")?.click());
 
   await vi.waitFor(() =>
-    expect(container.textContent).toContain("Reporte creado correctamente"),
+    expect(container.textContent).toContain("Reporte creado"),
   );
   expect(container.textContent).toContain(
     "no pudimos abrir el editor automáticamente",
@@ -382,7 +438,7 @@ test("si falla la redirección informa que el reporte sí se creó", async () =>
 test("un error de autorización conserva nombre y selección", async () => {
   api.crearReporteDesdePlantilla.mockRejectedValue(
     new ErrorClienteApi(
-      "No tienes permisos para realizar esta acción.",
+      "No tienes permiso para realizar esta acción.",
       403,
       "SIN_PERMISOS",
     ),
@@ -398,7 +454,7 @@ test("un error de autorización conserva nombre y selección", async () => {
   await vi.waitFor(() =>
     expect(container.textContent).toContain("No se pudo crear el reporte"),
   );
-  expect(container.textContent).toContain("No tienes permisos");
+  expect(container.textContent).toContain("No tienes permiso");
   expect(inputNombre().value).toBe("Mi reporte");
   expect(ventana.close).toHaveBeenCalledOnce();
 });
@@ -423,7 +479,7 @@ test("si la plantilla dejó de estar disponible actualiza la lista y pide una nu
 
   await vi.waitFor(() =>
     expect(container.textContent).toContain(
-      "La plantilla seleccionada ya no está disponible. Selecciona una nueva.",
+      "Esta plantilla ya no está disponible",
     ),
   );
   expect(api.obtenerPlantillasDataflowReporte).toHaveBeenCalledTimes(2);
@@ -443,16 +499,14 @@ test("un resultado desconocido no reintenta y ofrece actualizar el listado", asy
   await act(async () => boton("Crear y editar en Qlik")?.click());
 
   await vi.waitFor(() =>
-    expect(container.textContent).toContain(
-      "No pudimos confirmar la creación del reporte",
-    ),
+    expect(container.textContent).toContain("Creación sin confirmar"),
   );
   expect(container.textContent).toContain(
-    "No pudimos confirmar si el reporte fue creado",
+    "Es posible que el reporte se haya creado",
   );
   expect(api.crearReporteDesdePlantilla).toHaveBeenCalledOnce();
 
-  await act(async () => boton("Actualizar reportes")?.click());
+  await act(async () => boton("Actualizar listado")?.click());
   expect(onRefrescarListado).toHaveBeenCalledWith("tenant-1");
   expect(api.crearReporteDesdePlantilla).toHaveBeenCalledOnce();
 });
@@ -544,4 +598,146 @@ test("muestra el host una sola vez cuando el nombre del tenant es su URL", async
   const texto = container.textContent ?? "";
   expect(texto.match(/tenant\.qlikcloud\.com/g)).toHaveLength(1);
   expect(texto).not.toContain("https://");
+});
+
+test("usa Personal por defecto y permite crear en un espacio compartido", async () => {
+  api.obtenerPlantillasDataflowReporte.mockResolvedValue([plantillaBase]);
+  api.obtenerEspaciosReporte.mockResolvedValue([
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+    {
+      id: "shared-1",
+      nombre: "Operación comercial",
+      tipo: "shared",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]);
+  api.crearReporteDesdePlantilla.mockResolvedValue({
+    id: "copia-1",
+    nombre: "Copia de Base Ventas",
+  });
+  vi.spyOn(window, "open").mockReturnValue(ventanaProvisional() as never);
+
+  await montar();
+  await esperarFormulario();
+  const selectorEspacio = [
+    ...container.querySelectorAll<HTMLButtonElement>(
+      '[aria-haspopup="dialog"]',
+    ),
+  ].at(-1);
+  expect(selectorEspacio?.textContent).toContain("Personal");
+
+  await act(async () => selectorEspacio?.click());
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((item) => item.textContent?.includes("Operación comercial"))
+      ?.click(),
+  );
+  await act(async () => boton("Crear y editar en Qlik")?.click());
+  expect(api.crearReporteDesdePlantilla).toHaveBeenCalledWith(
+    "Copia de Base Ventas",
+    "base-1",
+    "shared-1",
+  );
+});
+
+test("exige selección cuando hay varios espacios y ninguno es personal", async () => {
+  api.obtenerPlantillasDataflowReporte.mockResolvedValue([plantillaBase]);
+  api.obtenerEspaciosReporte.mockResolvedValue([
+    {
+      id: "shared-1",
+      nombre: "Operación",
+      tipo: "shared",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+    {
+      id: "shared-2",
+      nombre: "Finanzas",
+      tipo: "shared",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]);
+  await montar();
+  await esperarFormulario();
+  expect(boton("Crear y editar en Qlik")?.hasAttribute("disabled")).toBe(true);
+});
+
+test("muestra error de espacios y ausencia de destinos", async () => {
+  api.obtenerPlantillasDataflowReporte.mockResolvedValue([plantillaBase]);
+  api.obtenerEspaciosReporte.mockRejectedValueOnce(
+    new ErrorClienteApi("No disponible", 500, "ERROR"),
+  );
+  await montar();
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain(
+      "No se pudieron cargar los espacios",
+    ),
+  );
+  expect(container.textContent).toContain("Reintentar");
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  client = nuevoCliente();
+  api.obtenerEspaciosReporte.mockResolvedValueOnce([]);
+  await montar();
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain("No hay espacios disponibles"),
+  );
+});
+
+test("advierte un nombre duplicado sin bloquear la creación", async () => {
+  api.obtenerPlantillasDataflowReporte.mockResolvedValue([plantillaBase]);
+  api.obtenerEspaciosReporte.mockResolvedValue([
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]);
+  await montar({
+    nombresExistentes: ["Copia de Base Ventas"],
+  });
+  await esperarFormulario();
+  expect(container.textContent).toContain(
+    "Ya existe un reporte con este nombre",
+  );
+  expect(boton("Crear y editar en Qlik")?.hasAttribute("disabled")).toBe(false);
+});
+
+test("tras un 403 conserva los datos y bloquea un nuevo envío", async () => {
+  api.obtenerPlantillasDataflowReporte.mockResolvedValue([plantillaBase]);
+  api.obtenerEspaciosReporte.mockResolvedValue([
+    {
+      id: "personal-1",
+      nombre: "Personal",
+      tipo: "personal",
+      puedeCrear: true,
+      puedeMover: true,
+    },
+  ]);
+  api.crearReporteDesdePlantilla.mockRejectedValue(
+    new ErrorClienteApi("Sin permisos", 403, "FORBIDDEN", undefined, "REF-1"),
+  );
+  vi.spyOn(window, "open").mockReturnValue(null);
+  await montar();
+  await esperarFormulario();
+  await act(async () => boton("Crear y editar en Qlik")?.click());
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain(
+      "No tienes permiso para crear reportes en este entorno",
+    ),
+  );
+  expect(inputNombre().value).toBe("Copia de Base Ventas");
+  expect(boton("Crear y editar en Qlik")?.hasAttribute("disabled")).toBe(true);
+  expect(container.textContent).toContain("Se conservaron los datos");
 });

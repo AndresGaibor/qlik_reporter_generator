@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "bun:test";
 import { Readable, Writable } from "node:stream";
 import { Hono } from "hono";
+import { ErrorApiQlik } from "../../qlik/infraestructura/error-api-qlik.js";
 import type { EntradaSolicitarEjecucionReporte } from "../aplicacion/motor/solicitar-ejecucion-reporte.js";
 import {
   crearRutasReportesDataflow,
@@ -72,7 +73,7 @@ function appCon(qlik: Record<string, unknown>, extras = {}) {
             ...(f.appId ? { appId: f.appId } : {}),
             nombre: f.name,
             espacioId: f.spaceId,
-            espacioNombre: f.spaceId ?? "Espacio personal",
+            espacioNombre: f.spaceId ?? "Personal",
             ...(f.createdAt ? { creadoEn: f.createdAt } : {}),
             ...(f.updatedAt ? { modificadoEn: f.updatedAt } : {}),
             ...(f.creatorId ? { creadorId: f.creatorId } : {}),
@@ -1559,5 +1560,345 @@ describe("motor persistente de reportes", () => {
     expect(cuerpo.datos.runId).toBeNull();
     expect(recibida?.claveIdempotencia).toBe("clave-prueba-123");
     expect(recibida?.hashSolicitud).toMatch(/^[a-f0-9]{64}$/);
+  });
+});
+
+describe("espacios de Dataflows", () => {
+  it("lista solo el espacio personal del usuario y espacios compartidos habilitados", async () => {
+    const app = appCon({
+      listarFlujos: vi.fn(async () => []),
+      listarEspacios: vi.fn(async () => [
+        { id: "personal-1", name: "", type: "personal", ownerId: "qlik-1" },
+        {
+          id: "shared-1",
+          name: "Ventas",
+          type: "shared",
+          meta: { actions: ["create", "read"] },
+        },
+        {
+          id: "shared-2",
+          name: "Solo lectura",
+          type: "shared",
+          meta: { actions: ["read"] },
+        },
+        {
+          id: "managed-1",
+          name: "Administrado",
+          type: "managed",
+          meta: { actions: ["create"] },
+        },
+      ]),
+    });
+    const respuesta = await app.request("/api/reportes/espacios");
+    expect(respuesta.status).toBe(200);
+    expect((await respuesta.json()).datos).toEqual([
+      {
+        id: "personal-1",
+        nombre: "Personal",
+        tipo: "personal",
+        puedeCrear: true,
+        puedeMover: true,
+      },
+      {
+        id: "shared-2",
+        nombre: "Solo lectura",
+        tipo: "shared",
+        puedeCrear: false,
+        puedeMover: false,
+      },
+      {
+        id: "shared-1",
+        nombre: "Ventas",
+        tipo: "shared",
+        puedeCrear: true,
+        puedeMover: false,
+      },
+    ]);
+  });
+
+  it("mueve un Dataflow validando el destino del tenant activo", async () => {
+    const moverDataflow = vi.fn(async () => undefined);
+    const listarEspacios = vi.fn(async () => [
+      { id: "shared-1", name: "Ventas", type: "shared" },
+      {
+        id: "shared-2",
+        name: "Operaciones",
+        type: "shared",
+        meta: { actions: ["update"] },
+      },
+    ]);
+    const app = appCon({
+      listarFlujos: vi.fn(async () => [
+        { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+      ]),
+      listarEspacios,
+      moverDataflow,
+      listarItems: vi.fn(async () => [
+        { resourceId: "app-1", spaceId: "shared-2", tenantId: "tenant-1" },
+      ]),
+    });
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(200);
+    expect(await respuesta.json()).toMatchObject({
+      datos: { espacioId: "shared-2", espacioNombre: "Operaciones" },
+    });
+    expect(moverDataflow).toHaveBeenCalledWith("app-1", "shared-2");
+  });
+
+  it("impide mover mientras hay una ejecución activa", async () => {
+    const moverDataflow = vi.fn(async () => undefined);
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+        ]),
+        listarEspacios: vi.fn(async () => [
+          {
+            id: "shared-2",
+            name: "Operaciones",
+            type: "shared",
+            meta: { actions: ["update"] },
+          },
+        ]),
+        moverDataflow,
+      },
+      {
+        repositorioReportes: {
+          listarEjecuciones: vi.fn(async () => [{ estado: "iniciada" }]),
+          listarUltimasEjecucionesPorFlujo: vi.fn(async () => []),
+        } as never,
+      },
+    );
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(409);
+    expect((await respuesta.json()).error.codigo).toBe("EJECUCION_ACTIVA");
+    expect(moverDataflow).not.toHaveBeenCalled();
+  });
+
+  it("crea una copia directamente en el espacio compartido validado", async () => {
+    const copiarDataflow = vi.fn(async () => ({
+      id: "copia-1",
+      nombre: "Copia",
+    }));
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          {
+            id: "base-1",
+            appId: "app-base",
+            name: "Base",
+            spaceId: "shared-1",
+          },
+        ]),
+        listarEspacios: vi.fn(async () => [
+          {
+            id: "shared-2",
+            name: "Operaciones",
+            type: "shared",
+            meta: { actions: ["create"] },
+          },
+        ]),
+        copiarDataflow,
+      },
+      {
+        dependenciasClonado: {
+          resolverSesion: async () => ({ tenantId: "tenant-1" }),
+          obtenerTenant: async () => ({ dataflowBaseIdQlik: "base-1" }),
+          resolverQlik: async () =>
+            ({
+              listarFlujos: async () => [
+                {
+                  id: "base-1",
+                  appId: "app-base",
+                  name: "Base",
+                  spaceId: "shared-1",
+                },
+              ],
+              listarEspacios: async () => [
+                {
+                  id: "shared-2",
+                  name: "Operaciones",
+                  type: "shared",
+                  meta: { actions: ["create"] },
+                },
+              ],
+              copiarDataflow,
+            }) as never,
+        },
+      },
+    );
+    const respuesta = await app.request("/api/reportes/desde-plantilla", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nombre: "Copia",
+        plantillaId: "base-1",
+        espacioId: "shared-2",
+      }),
+    });
+    expect(respuesta.status).toBe(201);
+    expect(copiarDataflow).toHaveBeenCalledWith("app-base", "Copia", {
+      espacioId: "shared-2",
+      descripcion: undefined,
+    });
+  });
+
+  it("bloquea el endpoint directo a un usuario operativo sin propiedad", async () => {
+    const moverDataflow = vi.fn(async () => undefined);
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          {
+            id: "df-1",
+            appId: "app-1",
+            name: "Ventas",
+            spaceId: "shared-1",
+            propietarioId: "qlik-2",
+          },
+        ]),
+        listarEspacios: vi.fn(async () => [
+          {
+            id: "shared-2",
+            name: "Operaciones",
+            type: "shared",
+            meta: { actions: ["update"] },
+          },
+        ]),
+        moverDataflow,
+      },
+      {
+        resolverSesion: async () => ({ ...sesion, roles: ["usuario"] }),
+      },
+    );
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(403);
+    expect((await respuesta.json()).error.codigo).toBe("FORBIDDEN");
+    expect(moverDataflow).not.toHaveBeenCalled();
+  });
+
+  it("no declara éxito si el recurso sigue en el espacio original", async () => {
+    const moverDataflow = vi.fn(async () => undefined);
+    const app = appCon({
+      listarFlujos: vi.fn(async () => [
+        { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+      ]),
+      listarEspacios: vi.fn(async () => [
+        {
+          id: "shared-2",
+          name: "Operaciones",
+          type: "shared",
+          meta: { actions: ["update"] },
+        },
+      ]),
+      moverDataflow,
+      listarItems: vi.fn(async () => [
+        { resourceId: "app-1", spaceId: "shared-1", tenantId: "tenant-1" },
+      ]),
+    });
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(502);
+    expect((await respuesta.json()).error.codigo).toBe(
+      "CAMBIO_ESPACIO_NO_CONFIRMADO",
+    );
+    expect(moverDataflow).toHaveBeenCalledTimes(1);
+  });
+
+  it("verifica el destino personal con Items y no con el listado general", async () => {
+    const moverDataflow = vi.fn(async () => undefined);
+    const listarItems = vi.fn(async () => [
+      { resourceId: "app-1", tenantId: "tenant-1" },
+    ]);
+    const app = appCon({
+      listarFlujos: vi.fn(async () => [
+        { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+      ]),
+      listarEspacios: vi.fn(async () => [
+        { id: "personal-1", name: "", type: "personal", ownerId: "qlik-1" },
+      ]),
+      moverDataflow,
+      listarItems,
+    });
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: null }),
+    });
+    expect(respuesta.status).toBe(200);
+    expect(await respuesta.json()).toMatchObject({
+      datos: { espacioId: null, espacioNombre: "Personal" },
+    });
+    expect(listarItems).toHaveBeenCalledWith(
+      expect.objectContaining({ spaceId: "personal", resourceId: "app-1" }),
+    );
+  });
+
+  it("conserva un 403 del proveedor como permiso denegado", async () => {
+    const app = appCon({
+      listarFlujos: vi.fn(async () => [
+        { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+      ]),
+      listarEspacios: vi.fn(async () => [
+        {
+          id: "shared-2",
+          name: "Operaciones",
+          type: "shared",
+          meta: { actions: ["update"] },
+        },
+      ]),
+      moverDataflow: vi.fn(async () => {
+        throw new ErrorApiQlik(403, "Forbidden", "/api/v1/apps/app-1/space");
+      }),
+    });
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(403);
+    expect((await respuesta.json()).error.codigo).toBe("FORBIDDEN");
+  });
+
+  it("reconcilia un error ambiguo si Items confirma el destino", async () => {
+    const app = appCon({
+      listarFlujos: vi.fn(async () => [
+        { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+      ]),
+      listarEspacios: vi.fn(async () => [
+        {
+          id: "shared-2",
+          name: "Operaciones",
+          type: "shared",
+          meta: { actions: ["update"] },
+        },
+      ]),
+      moverDataflow: vi.fn(async () => {
+        throw new Error("timeout");
+      }),
+      listarItems: vi.fn(async () => [
+        { resourceId: "app-1", spaceId: "shared-2", tenantId: "tenant-1" },
+      ]),
+    });
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(200);
   });
 });
