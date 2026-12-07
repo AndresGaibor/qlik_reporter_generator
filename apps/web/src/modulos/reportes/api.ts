@@ -50,6 +50,7 @@ export function obtenerCapacidadesEspacios() {
 }
 
 export interface MovimientoEspacioPendiente {
+  operacionId: string;
   estado: "enviando" | "desconocido";
   appId: string;
   espacioOrigenId: string | null;
@@ -63,10 +64,14 @@ export function obtenerMovimientoEspacioPendiente(id: string) {
   );
 }
 
-export function limpiarMovimientoEspacioPendiente(id: string) {
-  return clienteApi.delete<{ eliminado: boolean }>(
-    `${idUrl(id)}/espacio/pendiente`,
-  );
+export function reconciliarMovimientoEspacioPendiente(id: string) {
+  return clienteApi.post<{
+    resultado: "confirmado" | "pendiente" | "sin_pendiente";
+    espacioId?: string | null;
+    espacioNombre?: string;
+    espacioTipo?: "personal" | "compartido";
+    mensaje?: string;
+  }>(`${idUrl(id)}/espacio/reconciliar`);
 }
 
 export function obtenerReportes(

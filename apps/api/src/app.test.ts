@@ -4,6 +4,7 @@ import type { PuertoBloqueoEjecucion } from "./modulos/automatizaciones/aplicaci
 import type { PuertoConsultaTenantQlik } from "./modulos/automatizaciones/aplicacion/puertos/puerto-consulta-tenant-qlik.js";
 import type { PuertoLecturaBigQuery } from "./modulos/google-cloud/aplicacion/puerto-lectura-bigquery.js";
 import type { PuertoRepositorioAutomatizacionesPersonales } from "./modulos/reportes/aplicacion/puertos/puerto-repositorio-automatizaciones-personales.js";
+import { cargarConfiguracion } from "./plataforma/configuracion/entorno.js";
 import type { Registrador } from "./plataforma/observabilidad/registrador.js";
 
 process.env.CIFRADO_CLAVE_PRINCIPAL ??= Buffer.alloc(32).toString("base64");
@@ -422,6 +423,9 @@ describe("API", () => {
         usuarioIdQlik: "usuario-qlik-1",
       }),
       resolverQlik,
+      idempotencia: {
+        obtener: async () => null,
+      } as never,
       consultaTenantQlik: { obtenerTenant } satisfies PuertoConsultaTenantQlik,
       repositorioAutomatizacionesPersonales: {
         obtener,
@@ -556,6 +560,7 @@ describe("API", () => {
       consultaTenantQlik: { obtenerTenant: tenant },
       repositorioAutomatizacionesPersonales: workerRepo as never,
       bloqueoEjecucion: { ejecutarExclusivo: lock },
+      idempotencia: { obtener: async () => null } as never,
       repositorioReportes: ejecucionRepo as never,
     });
 
@@ -641,5 +646,43 @@ describe("API", () => {
     expect(
       repositorioReportes.listarUltimasEjecucionesPorFlujo,
     ).toHaveBeenCalledWith("tenant-1", "org-1");
+  });
+});
+
+describe("capacidades de espacios desde el entorno", () => {
+  it("interpreta false como apagado y true como habilitado", async () => {
+    for (const [valor, esperado] of [
+      ["false", false],
+      ["true", true],
+      ["1", false],
+      ["0", false],
+      [undefined, false],
+    ] as const) {
+      const configuracion = cargarConfiguracion({
+        DATABASE_URL: "postgres://usuario:clave@localhost:5432/app",
+        ...(valor === undefined
+          ? {}
+          : {
+              ESPACIOS_CREACION_HABILITADA: valor,
+              ESPACIOS_MOVIMIENTO_HABILITADO: valor,
+            }),
+      });
+      const app = await crearAplicacion({
+        configuracion,
+        registrador: crearRegistradorPrueba(),
+        resolverSesion: async () => ({
+          tenantId: "tenant-1",
+          usuarioId: "user-1",
+          organizacionId: "org-1",
+          usuarioIdQlik: "qlik-1",
+        }),
+        repositorioReportes: {} as never,
+      });
+      const respuesta = await app.request("/api/reportes/capacidades");
+      expect((await respuesta.json()).datos).toEqual({
+        creacion: esperado,
+        movimiento: esperado,
+      });
+    }
   });
 });

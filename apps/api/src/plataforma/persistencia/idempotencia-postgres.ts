@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type {
   PuertoIdempotencia,
   RegistroIdempotencia,
@@ -90,6 +90,57 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
           eq(solicitudesIdempotentes.clave, clave),
         ),
       );
+  }
+
+  async reservar(
+    registro: Omit<RegistroIdempotencia, "estado">,
+    expiraEn: Date,
+    respuesta: unknown,
+  ): Promise<"iniciada" | "existente"> {
+    const filas = await db
+      .insert(solicitudesIdempotentes)
+      .values({ ...registro, estado: "procesando", respuesta, expiraEn })
+      .onConflictDoUpdate({
+        target: [
+          solicitudesIdempotentes.organizacionId,
+          solicitudesIdempotentes.alcance,
+          solicitudesIdempotentes.clave,
+        ],
+        set: {
+          hashSolicitud: registro.hashSolicitud,
+          estado: "procesando",
+          respuesta,
+          expiraEn,
+          actualizadoEn: new Date(),
+        },
+        setWhere: sql`${solicitudesIdempotentes.estado} IN ('completada', 'fallida')
+          AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') NOT IN ('desconocido', 'enviando')`,
+      })
+      .returning({ id: solicitudesIdempotentes.id });
+    return filas.length > 0 ? "iniciada" : "existente";
+  }
+
+  async actualizarSiOperacion(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+    operacionId: string,
+    estado: "completada" | "fallida",
+    respuesta: unknown,
+  ): Promise<boolean> {
+    const filas = await db
+      .update(solicitudesIdempotentes)
+      .set({ estado, respuesta, actualizadoEn: new Date() })
+      .where(
+        and(
+          eq(solicitudesIdempotentes.organizacionId, organizacionId),
+          eq(solicitudesIdempotentes.alcance, alcance),
+          eq(solicitudesIdempotentes.clave, clave),
+          sql`${solicitudesIdempotentes.respuesta}->>'operacionId' = ${operacionId}`,
+        ),
+      )
+      .returning({ id: solicitudesIdempotentes.id });
+    return filas.length > 0;
   }
 
   async eliminar(

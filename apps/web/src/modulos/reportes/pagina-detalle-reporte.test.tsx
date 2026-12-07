@@ -12,7 +12,9 @@ const api = vi.hoisted(() => ({
     movimiento: true,
   })),
   obtenerMovimientoEspacioPendiente: vi.fn(async () => ({ pendiente: null })),
-  limpiarMovimientoEspacioPendiente: vi.fn(async () => ({ eliminado: true })),
+  reconciliarMovimientoEspacioPendiente: vi.fn(async () => ({
+    resultado: "sin_pendiente" as const,
+  })),
   obtenerReporte: vi.fn(async () => ({
     id: "df-1",
     nombre: "Ventas",

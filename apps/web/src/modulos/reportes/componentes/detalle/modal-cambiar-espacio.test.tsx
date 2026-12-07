@@ -11,7 +11,12 @@ const api = vi.hoisted(() => ({
   obtenerEspaciosReporte: vi.fn(),
   obtenerReporte: vi.fn(),
   obtenerMovimientoEspacioPendiente: vi.fn(async () => ({ pendiente: null })),
-  limpiarMovimientoEspacioPendiente: vi.fn(async () => ({ eliminado: true })),
+  reconciliarMovimientoEspacioPendiente: vi.fn(async () => ({
+    resultado: "confirmado",
+    espacioId: null,
+    espacioNombre: "Personal",
+    espacioTipo: "personal",
+  })),
 }));
 vi.mock("../../api", () => api);
 
@@ -63,8 +68,13 @@ beforeEach(() => {
   });
   api.obtenerMovimientoEspacioPendiente.mockReset();
   api.obtenerMovimientoEspacioPendiente.mockResolvedValue({ pendiente: null });
-  api.limpiarMovimientoEspacioPendiente.mockReset();
-  api.limpiarMovimientoEspacioPendiente.mockResolvedValue({ eliminado: true });
+  api.reconciliarMovimientoEspacioPendiente.mockReset();
+  api.reconciliarMovimientoEspacioPendiente.mockResolvedValue({
+    resultado: "confirmado",
+    espacioId: null,
+    espacioNombre: "Personal",
+    espacioTipo: "personal",
+  });
   api.obtenerReporte.mockReset();
   api.obtenerReporte.mockResolvedValue({
     ...reporte,
@@ -295,6 +305,7 @@ test("conserva la incertidumbre al cerrar y reabrir, y reconcilia con Comprobar 
 
   api.obtenerMovimientoEspacioPendiente.mockResolvedValueOnce({
     pendiente: {
+      operacionId: "operacion-1",
       estado: "desconocido",
       appId: "app-1",
       espacioOrigenId: "shared-1",

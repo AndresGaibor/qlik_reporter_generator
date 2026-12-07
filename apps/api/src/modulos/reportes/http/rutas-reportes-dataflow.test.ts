@@ -48,6 +48,16 @@ it("usuario final solo ve Dataflows propios o compartidos", () => {
 });
 
 function appCon(qlik: Record<string, unknown>, extras = {}) {
+  const idempotencia = {
+    iniciar: vi.fn(async () => "iniciada" as const),
+    reservar: vi.fn(async () => "iniciada" as const),
+    obtener: vi.fn(async () => null),
+    actualizar: vi.fn(async () => undefined),
+    completar: vi.fn(async () => undefined),
+    fallar: vi.fn(async () => undefined),
+    eliminar: vi.fn(async () => undefined),
+    actualizarSiOperacion: vi.fn(async () => true),
+  };
   return new Hono().route(
     "/api/reportes",
     crearRutasReportesDataflow({
@@ -92,7 +102,9 @@ function appCon(qlik: Record<string, unknown>, extras = {}) {
         dataset: "d",
       }),
       resolverSesion: async () => sesion,
+      capacidadesEspacios: { creacion: true, movimiento: true },
       dependenciasClonado: {
+        creacionEspacioHabilitada: true,
         resolverSesion: async () => ({ tenantId: sesion.tenantId }),
         obtenerTenant: async () => null,
         resolverQlik: async () => qlik as never,
@@ -101,6 +113,7 @@ function appCon(qlik: Record<string, unknown>, extras = {}) {
         listarEjecuciones: vi.fn(async () => []),
         listarUltimasEjecucionesPorFlujo: vi.fn(async () => []),
       } as never,
+      idempotencia,
       ...extras,
     }),
   );
@@ -116,6 +129,7 @@ describe("fachada /api/reportes para Dataflows", () => {
       },
       {
         dependenciasClonado: {
+          creacionEspacioHabilitada: true,
           resolverSesion: async () => ({ tenantId: "tenant-1" }),
           obtenerTenant: async () => ({
             dataflowBaseIdQlik: "base-1",
@@ -147,6 +161,7 @@ describe("fachada /api/reportes para Dataflows", () => {
       },
       {
         dependenciasClonado: {
+          creacionEspacioHabilitada: true,
           resolverSesion: async () => ({ tenantId: "tenant-1" }),
           obtenerTenant: async () => ({
             dataflowBaseIdQlik: "base-1",
@@ -188,6 +203,7 @@ describe("fachada /api/reportes para Dataflows", () => {
       },
       {
         dependenciasClonado: {
+          creacionEspacioHabilitada: true,
           resolverSesion: async () => ({ tenantId: "tenant-1" }),
           obtenerTenant: async () => ({ dataflowBaseIdQlik: "item-1" }),
           resolverQlik: async () =>
@@ -1712,6 +1728,7 @@ describe("espacios de Dataflows", () => {
       },
       {
         dependenciasClonado: {
+          creacionEspacioHabilitada: true,
           resolverSesion: async () => ({ tenantId: "tenant-1" }),
           obtenerTenant: async () => ({ dataflowBaseIdQlik: "base-1" }),
           resolverQlik: async () =>
@@ -1899,11 +1916,13 @@ describe("espacios de Dataflows", () => {
   it("registra la operación antes del movimiento y la recupera entre sesiones", async () => {
     const operaciones = {
       iniciar: vi.fn(async () => "iniciada" as const),
+      reservar: vi.fn(async () => "iniciada" as const),
       obtener: vi.fn(async () => null),
       actualizar: vi.fn(async () => undefined),
       completar: vi.fn(async () => undefined),
       fallar: vi.fn(async () => undefined),
       eliminar: vi.fn(async () => undefined),
+      actualizarSiOperacion: vi.fn(async () => true),
     };
     const app = appCon(
       {
@@ -1931,21 +1950,24 @@ describe("espacios de Dataflows", () => {
       body: JSON.stringify({ espacioId: "shared-2" }),
     });
     expect(respuesta.status).toBe(200);
-    expect(operaciones.iniciar).toHaveBeenCalledTimes(1);
-    expect(operaciones.actualizar).toHaveBeenCalledWith(
-      "org-1",
-      "movimiento-espacio",
-      "app-1",
+    expect(operaciones.reservar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizacionId: "org-1",
+        alcance: "movimiento-espacio",
+        clave: "app-1",
+      }),
+      expect.any(Date),
       expect.objectContaining({
         estado: "enviando",
         espacioDestinoId: "shared-2",
       }),
     );
-    expect(operaciones.completar).toHaveBeenCalledWith(
+    expect(operaciones.actualizarSiOperacion).toHaveBeenCalledWith(
       "org-1",
       "movimiento-espacio",
       "app-1",
-      200,
+      expect.any(String),
+      "completada",
       expect.objectContaining({ estado: "confirmado" }),
     );
 

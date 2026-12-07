@@ -149,7 +149,7 @@ export function crearRutasClonadoDataflow(
           : entrada.espacioId;
     if (
       entrada.espacioId !== undefined &&
-      dependencias.creacionEspacioHabilitada === false
+      dependencias.creacionEspacioHabilitada !== true
     ) {
       return c.json(
         {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { esquemaCompartirReporte } from "@qlik/contratos";
 import { type Context, Hono } from "hono";
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
@@ -64,6 +64,7 @@ function esperarMs(ms: number): Promise<void> {
 const ALCANCE_MOVIMIENTO_ESPACIO = "movimiento-espacio";
 
 type DetalleOperacionEspacio = {
+  operacionId: string;
   estado: "enviando" | "desconocido" | "confirmado" | "rechazado";
   appId: string;
   tenantId?: string;
@@ -104,25 +105,8 @@ async function registrarOperacionEspacio(
   if (!idempotencia) return null;
   const clave = entrada.appId;
   if (iniciar) {
-    const previa = await idempotencia.obtener(
-      entrada.organizacionId,
-      ALCANCE_MOVIMIENTO_ESPACIO,
-      clave,
-    );
-    if (previa) {
-      const detalle = respuestaOperacion(previa);
-      const pendiente =
-        previa.estado === "procesando" || detalle?.estado === "desconocido";
-      if (pendiente) return "existente";
-      if (idempotencia.eliminar) {
-        await idempotencia.eliminar(
-          entrada.organizacionId,
-          ALCANCE_MOVIMIENTO_ESPACIO,
-          clave,
-        );
-      }
-    }
-    const resultado = await idempotencia.iniciar(
+    if (!idempotencia.reservar) return "existente";
+    const resultado = await idempotencia.reservar(
       {
         organizacionId: entrada.organizacionId,
         alcance: ALCANCE_MOVIMIENTO_ESPACIO,
@@ -132,8 +116,9 @@ async function registrarOperacionEspacio(
           .digest("hex"),
       },
       new Date(Date.now() + 24 * 60 * 60 * 1000),
+      entrada.detalle,
     );
-    if (resultado === "existente") return "existente";
+    return resultado;
   }
   if (idempotencia.actualizar) {
     await idempotencia.actualizar(
@@ -154,6 +139,18 @@ async function finalizarOperacionEspacio(
   estadoHttp: number,
 ): Promise<void> {
   if (!idempotencia) return;
+  const estado = detalle.estado === "confirmado" ? "completada" : "fallida";
+  if (idempotencia.actualizarSiOperacion) {
+    const actualizado = await idempotencia.actualizarSiOperacion(
+      organizacionId,
+      ALCANCE_MOVIMIENTO_ESPACIO,
+      appId,
+      detalle.operacionId,
+      estado,
+      detalle,
+    );
+    if (actualizado) return;
+  }
   if (detalle.estado === "confirmado") {
     await idempotencia.completar(
       organizacionId,
@@ -561,7 +558,10 @@ export function crearRutasReportesDataflow(
     await dependencias.resolverSesion(c);
     return responderExito(
       c,
-      dependencias.capacidadesEspacios ?? { creacion: true, movimiento: true },
+      dependencias.capacidadesEspacios ?? {
+        creacion: false,
+        movimiento: false,
+      },
     );
   });
 
@@ -598,6 +598,7 @@ export function crearRutasReportesDataflow(
     }
     return responderExito(c, {
       pendiente: {
+        operacionId: detalle?.operacionId ?? "",
         estado: detalle?.estado ?? "enviando",
         appId: detalle?.appId ?? flujo.appId ?? flujo.id,
         espacioOrigenId: detalle?.espacioOrigenId ?? flujo.espacioId ?? null,
@@ -608,7 +609,7 @@ export function crearRutasReportesDataflow(
     });
   });
 
-  rutas.delete("/:flujoId/espacio/pendiente", async (c) => {
+  rutas.post("/:flujoId/espacio/reconciliar", async (c) => {
     const [flujo, sesion] = await Promise.all([
       obtenerFlujo(c),
       dependencias.resolverSesion(c),
@@ -627,40 +628,84 @@ export function crearRutasReportesDataflow(
         },
       );
     }
-    if (dependencias.idempotencia?.obtener) {
-      const registro = await dependencias.idempotencia.obtener(
-        sesion.organizacionId,
-        ALCANCE_MOVIMIENTO_ESPACIO,
-        flujo.appId ?? flujo.id,
-      );
-      const detalle = registro ? respuestaOperacion(registro) : null;
-      if (
-        registro?.estado === "procesando" &&
-        detalle?.estado !== "desconocido"
-      ) {
-        return responderError(
-          c,
-          "Ya hay un cambio de espacio en curso para este reporte",
-          409,
-          { codigo: "MOVIMIENTO_EN_CURSO", mensajeSeguro: true },
-        );
-      }
-    }
-    if (dependencias.idempotencia?.eliminar) {
-      await dependencias.idempotencia.eliminar(
-        sesion.organizacionId,
-        ALCANCE_MOVIMIENTO_ESPACIO,
-        flujo.appId ?? flujo.id,
+    if (!dependencias.idempotencia) {
+      return responderError(
+        c,
+        "No se pudo comprobar el estado del reporte. Inténtalo nuevamente",
+        503,
+        { codigo: "RECONCILIACION_NO_DISPONIBLE", mensajeSeguro: true },
       );
     }
-    return responderExito(c, { eliminado: true });
+    const appId = flujo.appId ?? flujo.id;
+    const registro = await dependencias.idempotencia.obtener(
+      sesion.organizacionId,
+      ALCANCE_MOVIMIENTO_ESPACIO,
+      appId,
+    );
+    if (!registro) return responderExito(c, { resultado: "sin_pendiente" });
+    const detalle = respuestaOperacion(registro);
+    if (
+      !detalle ||
+      detalle.estado === "confirmado" ||
+      detalle.estado === "rechazado"
+    ) {
+      return responderExito(c, { resultado: "sin_pendiente" });
+    }
+    let confirmado = false;
+    try {
+      const qlik = await dependencias.resolverQlik(c);
+      confirmado = await verificarUbicacionDataflow(
+        qlik,
+        appId,
+        detalle.espacioDestinoId,
+        sesion.tenantId,
+      );
+    } catch {
+      return responderError(
+        c,
+        "No se pudo comprobar el estado del reporte. Inténtalo nuevamente",
+        503,
+        { codigo: "RECONCILIACION_NO_DISPONIBLE", mensajeSeguro: true },
+      );
+    }
+    if (!confirmado) {
+      return responderExito(c, {
+        resultado: "pendiente",
+        mensaje:
+          "La ubicación real sigue sin confirmarse. No se realizará otro movimiento automáticamente.",
+      });
+    }
+    const actualizado = dependencias.idempotencia.actualizarSiOperacion
+      ? await dependencias.idempotencia.actualizarSiOperacion(
+          sesion.organizacionId,
+          ALCANCE_MOVIMIENTO_ESPACIO,
+          appId,
+          detalle.operacionId,
+          "completada",
+          { ...detalle, estado: "confirmado" },
+        )
+      : true;
+    if (!actualizado) {
+      return responderError(
+        c,
+        "El estado del reporte cambió durante la comprobación. Actualiza e inténtalo nuevamente",
+        409,
+        { codigo: "OPERACION_CAMBIADA", mensajeSeguro: true },
+      );
+    }
+    return responderExito(c, {
+      resultado: "confirmado",
+      espacioId: detalle.espacioDestinoId,
+      espacioNombre: detalle.espacioDestinoNombre,
+      espacioTipo: detalle.espacioDestinoId ? "compartido" : "personal",
+    });
   });
 
   rutas.put("/:flujoId/espacio", async (c) => {
     const flujo = await obtenerFlujo(c);
     if (!flujo) return noEncontradoDataflow(c);
     const sesion = await dependencias.resolverSesion(c);
-    if (dependencias.capacidadesEspacios?.movimiento === false) {
+    if (dependencias.capacidadesEspacios?.movimiento !== true) {
       return responderError(
         c,
         "El cambio de espacio no está habilitado para este entorno",
@@ -830,7 +875,16 @@ export function crearRutasReportesDataflow(
       );
     }
     const appId = flujo.appId ?? flujo.id;
+    if (!dependencias.idempotencia?.reservar) {
+      return responderError(
+        c,
+        "No se pudo comprobar el estado del reporte. Inténtalo nuevamente",
+        503,
+        { codigo: "OPERACION_DURABLE_NO_DISPONIBLE", mensajeSeguro: true },
+      );
+    }
     const detalleOperacion: DetalleOperacionEspacio = {
+      operacionId: randomUUID(),
       estado: "enviando",
       appId,
       tenantId: sesion.tenantId,
@@ -1429,7 +1483,15 @@ export function crearRutasReportesDataflow(
           );
         }
       } catch {
-        // Sin acceso al registro durable no se bloquea la ejecución existente.
+        return responderError(
+          c,
+          "No se pudo comprobar el estado del reporte. Inténtalo nuevamente",
+          503,
+          {
+            codigo: "ESTADO_REPORTE_NO_DISPONIBLE",
+            mensajeSeguro: true,
+          },
+        );
       }
     }
     let cuerpo: { confirmacionRiesgo?: { hashDataflowSha256: string } } = {};

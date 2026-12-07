@@ -43,4 +43,17 @@ export interface PuertoIdempotencia {
     alcance: string,
     clave: string,
   ): Promise<void>;
+  reservar?(
+    registro: Omit<RegistroIdempotencia, "estado">,
+    expiraEn: Date,
+    respuesta: unknown,
+  ): Promise<"iniciada" | "existente">;
+  actualizarSiOperacion?(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+    operacionId: string,
+    estado: "completada" | "fallida",
+    respuesta: unknown,
+  ): Promise<boolean>;
 }

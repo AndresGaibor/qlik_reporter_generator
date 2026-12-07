@@ -8,10 +8,9 @@ import { Info, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import {
   cambiarEspacioReporte,
-  limpiarMovimientoEspacioPendiente,
   obtenerEspaciosReporte,
   obtenerMovimientoEspacioPendiente,
-  obtenerReporte,
+  reconciliarMovimientoEspacioPendiente,
 } from "../../api";
 
 interface Props {
@@ -187,7 +186,6 @@ export function ModalCambiarEspacio({
       ),
     onSuccess: (datos) => {
       limpiarPendiente(tenantId, reporte.id);
-      void limpiarMovimientoEspacioPendiente(reporte.id).catch(() => undefined);
       onActualizado({
         espacioId: datos.espacioId,
         espacioNombre: datos.espacioNombre,
@@ -292,43 +290,25 @@ export function ModalCambiarEspacio({
     setComprobando(true);
     setMensajeComprobacion(undefined);
     try {
-      const actual = await obtenerReporte(reporte.id);
-      const tipo = tipoDesdeReporte(actual);
-      const coincide =
-        pendiente.tipo === "personal"
-          ? tipo === "personal"
-          : actual.espacioId === pendiente.espacioId;
-      if (coincide) {
+      const resultado = await reconciliarMovimientoEspacioPendiente(reporte.id);
+      if (resultado.resultado === "confirmado") {
         limpiarPendiente(tenantId, reporte.id);
-        void limpiarMovimientoEspacioPendiente(reporte.id).catch(
-          () => undefined,
-        );
         setPendiente(null);
         onActualizado({
-          espacioId: actual.espacioId,
-          espacioNombre: actual.espacioNombre ?? pendiente.espacioNombre,
-          espacioTipo: tipo,
+          espacioId: resultado.espacioId ?? null,
+          espacioNombre: resultado.espacioNombre ?? pendiente.espacioNombre,
+          espacioTipo: resultado.espacioTipo,
         });
         onCerrar();
         return;
       }
-      if (tipo !== "desconocido") {
-        limpiarPendiente(tenantId, reporte.id);
-        void limpiarMovimientoEspacioPendiente(reporte.id).catch(
-          () => undefined,
-        );
-        setPendiente(null);
-        setError(
-          "La ubicación actual no coincide con el destino solicitado. No se realizará otro movimiento automáticamente.",
-        );
-        return;
-      }
       setMensajeComprobacion(
-        "No se pudo confirmar el cambio. Comprueba la ubicación del reporte antes de volver a intentarlo",
+        resultado.mensaje ??
+          "No se pudo confirmar el cambio. Comprueba la ubicación del reporte antes de volver a intentarlo",
       );
     } catch {
       setMensajeComprobacion(
-        "No se pudo confirmar el cambio. Comprueba la ubicación del reporte antes de volver a intentarlo",
+        "No se pudo comprobar el estado del reporte. Inténtalo nuevamente",
       );
     } finally {
       setComprobando(false);
