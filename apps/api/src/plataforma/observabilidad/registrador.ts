@@ -14,7 +14,7 @@ export function conTrazaLog<T>(trazaId: string, ejecutar: () => T): T {
 // Provider messages may contain SQL, bearer tokens or personal data. Only emit known safe
 // structured fields; technical messages remain in the existing restricted diagnostics flow.
 const clavesTexto =
-  /^(trazaId|ejecucionReporteId|trabajoId|flujoIdQlik|hashDataflowSha256|hashMetadataSha256|organizacionId|tenantQlikId|codigo|codigoError|tipo|etapa|estrategia|metodo|estado|modo|propietario|servicio|senal|versionCompilador|resultado|operacion)$/;
+  /^(trazaId|ejecucionReporteId|trabajoId|flujoIdQlik|hashDataflowSha256|hashMetadataSha256|hashEsquemasSha256|organizacionId|tenantQlikId|codigo|codigoError|tipo|etapa|estrategia|metodo|estado|modo|propietario|servicio|senal|versionCompilador|resultado|operacion)$/;
 const valorTexto = /^[A-Za-z0-9_.:-]{1,128}$/;
 const clavesNumericas =
   /^(versionCompilador|diagnosticos|duracionMs|fuentes|tablasConMetadata|camposSalida|bytesProcesados|costoEstimadoUsd|intentos|maxIntentosAlcanzado|estado|estadoQlik|retryAfter|concurrencia|enVuelo|pendientes|reservados|finalizados|fallidos|bloqueados|antiguedad.*|.*Ms|.*Total|trabajosPendientes|trabajosReservados|leasesExpirados|ejecucionesActivas|resultadosDesconocidos|ejecucionesBloqueadas|erroresReconciliacion|cancelacionesPendientes|segundosDesdeUltimaVerificacionExitosa)$/;

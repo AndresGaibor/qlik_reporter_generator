@@ -60,6 +60,7 @@ export interface PreparacionDataflowActual {
   sqlBigQuery: string;
   camposSalida: string[];
   esquemaSalidaConocido?: boolean;
+  firmaEsquemaNativo?: string;
   resumen: PreflightDataflowReporte["resumen"];
   riesgosEjecucion: PreflightDataflowReporte["riesgosEjecucion"];
 }
@@ -315,6 +316,9 @@ export async function prepararDataflowActual(
       sqlBigQuery: compilacion.sql,
       camposSalida,
       esquemaSalidaConocido: compilacion.esquemaSalidaConocido,
+      ...(compilacion.firmaEsquemaNativo
+        ? { firmaEsquemaNativo: compilacion.firmaEsquemaNativo }
+        : {}),
       resumen,
       riesgosEjecucion,
     };

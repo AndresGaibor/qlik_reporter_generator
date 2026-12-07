@@ -1,4 +1,5 @@
 import type { CatalogoMetadataBigQuery } from "../../../google-cloud/dominio/metadata-bigquery.js";
+import { firmaCampos } from "./huella-esquema.js";
 import type { RelacionVNext } from "./ir.js";
 
 /** Attach provenance only for a bare, fully qualified SELECT * with a matching schema. */
@@ -23,12 +24,15 @@ export function enriquecerProcedenciaFisica(
   if (
     physicalFields.length !== relation.fields.length ||
     relation.fields.some(
-      (name, i) =>
-        name !== physicalFields[i] ||
-        !Object.hasOwn(fields, name) ||
-        fields[name]?.type !== table.fields[name]?.type ||
-        fields[name]?.mode !== table.fields[name]?.mode,
+      (name, i) => name !== physicalFields[i] || !Object.hasOwn(fields, name),
     )
+  )
+    return relation;
+  // A concurrent schema change (including nested fields or precision) must not
+  // attach physical provenance to a different query schema.
+  if (
+    JSON.stringify(firmaCampos(fields, relation.fields)) !==
+    JSON.stringify(firmaCampos(table.fields, physicalFields))
   )
     return relation;
   return {

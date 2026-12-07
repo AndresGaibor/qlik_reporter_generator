@@ -1,6 +1,7 @@
 import type { CatalogoMetadataBigQuery } from "../../../google-cloud/dominio/metadata-bigquery.js";
 import { analizarProgramaQlik } from "./analizador-semantico.js";
 import { emitirBigQueryVNext } from "./emisor-bigquery.js";
+import { firmaCampos } from "./huella-esquema.js";
 import type { PlanCompilacionVNext } from "./ir.js";
 import { enriquecerPlanConMetadataBigQuery } from "./metadata-ir.js";
 import type { DiagnosticoVNext } from "./modelo.js";
@@ -18,6 +19,8 @@ export interface ResultadoCompilacionVNext {
   diagnostics: DiagnosticoVNext[];
   camposSalida: string[];
   esquemaSalidaConocido: boolean;
+  /** Exact provider schema, only for unchanged native SQL output. */
+  firmaEsquemaNativo?: string;
 }
 
 export function compilarDataflowVNext(
@@ -55,5 +58,18 @@ export function compilarPlanDataflowVNext(
     // The visible schema is already relation.fields.
     camposSalida: output?.fields ?? [],
     esquemaSalidaConocido: output?.schemaKnown ?? false,
+    ...(output?.op === "native_sql" &&
+    output.schemaFromBigQuery &&
+    output.fieldMetadata &&
+    output.fields.every((name) =>
+      Object.hasOwn(output.fieldMetadata ?? {}, name),
+    ) &&
+    emission.sql === output.sql.trim().replace(/;\s*$/, "")
+      ? {
+          firmaEsquemaNativo: JSON.stringify(
+            firmaCampos(output.fieldMetadata, output.fields),
+          ),
+        }
+      : {}),
   };
 }

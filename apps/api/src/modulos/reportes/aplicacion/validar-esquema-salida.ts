@@ -1,5 +1,6 @@
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
 import type { EstimacionConsultaBigQuery } from "../../google-cloud/dominio/metadata-bigquery.js";
+import { firmaCampos } from "./compilador-vnext/huella-esquema.js";
 import type { PreparacionDataflowActual } from "./preflight-dataflow.js";
 
 export function validarEsquemaSalida(
@@ -18,6 +19,21 @@ export function validarEsquemaSalida(
     throw new ErrorAplicacion(
       "BIGQUERY_ESQUEMA_SALIDA_INCOMPATIBLE",
       "El esquema real de salida no coincide con el contrato del compilador",
+      422,
+    );
+  const fields = estimacion.esquema?.fields;
+  if (
+    preparacion.firmaEsquemaNativo &&
+    (!fields ||
+      columns.some(
+        (name) => !Object.hasOwn(fields, name) || !fields[name]?.type,
+      ) ||
+      JSON.stringify(firmaCampos(fields, [...columns])) !==
+        preparacion.firmaEsquemaNativo)
+  )
+    throw new ErrorAplicacion(
+      "BIGQUERY_ESQUEMA_SALIDA_CAMBIADO",
+      "El esquema de BigQuery cambió durante la preparación. Vuelve a validar el reporte.",
       422,
     );
 }

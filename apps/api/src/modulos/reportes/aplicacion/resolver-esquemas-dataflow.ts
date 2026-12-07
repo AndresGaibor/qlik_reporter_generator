@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
 import { registradorConsola } from "../../../plataforma/observabilidad/registrador.js";
 import type { EsquemaConsultaBigQuery } from "../../google-cloud/dominio/metadata-bigquery.js";
 import { analizarProgramaQlik } from "./compilador-vnext/analizador-semantico.js";
 import type { ResolverSqlNativo } from "./compilador-vnext/analizador-semantico/estado.js";
+import { firmaCampos } from "./compilador-vnext/huella-esquema.js";
 import { parsearProgramaQlik } from "./compilador-vnext/parser-programa.js";
 import {
   type AlcanceFuentesSql,
@@ -29,21 +31,39 @@ export async function analizarConEsquemasBigQuery(
 ) {
   const programa = parsearProgramaQlik(script);
   const cache = new Map<string, ResultadoFuente>();
+  // Distinct raw SQL can resolve to exactly the same qualified SQL. Never share
+  // these maps across preparations or normalize literals/comments as cache keys.
+  const cacheSql = new Map<string, ResultadoFuente>();
   const fuentes = new Set<string>();
   let hits = 0;
   for (;;) {
     try {
+      hits = 0;
       const plan = analizarProgramaQlik(programa, (sql) => {
         const resolved = cache.get(sql);
         if (!resolved) throw new EsquemaPendiente(sql);
         hits++;
         return resolved;
       });
+      const hashEsquemasSha256 = createHash("sha256");
+      for (const sql of [...cacheSql.keys()].sort()) {
+        const entry = cacheSql.get(sql);
+        if (!entry) continue;
+        hashEsquemasSha256.update(
+          JSON.stringify([
+            createHash("sha256").update(sql).digest("hex"),
+            firmaCampos(entry.fieldMetadata ?? {}, entry.fields),
+            [...(entry.sourceRefs ?? [])].sort(),
+          ]),
+        );
+      }
       registradorConsola.info("dataflow.metadata.query_schemas_ok", {
         ...contexto,
-        consultasTotal: cache.size,
+        consultasTotal: cacheSql.size,
         fuentes: fuentes.size,
         resolucionesCacheTotal: hits,
+        consultasReutilizadasTotal: cache.size - cacheSql.size,
+        hashEsquemasSha256: hashEsquemasSha256.digest("hex"),
       });
       return { plan, fuentes: [...fuentes] };
     } catch (error) {
@@ -55,6 +75,11 @@ export async function analizarConEsquemasBigQuery(
       const inicio = Date.now();
       try {
         const resolved = resolverFuentesSql(error.sql, alcance);
+        const cached = cacheSql.get(resolved.sql);
+        if (cached) {
+          cache.set(error.sql, cached);
+          continue;
+        }
         const esquema = await obtener(resolved.sql, alcance.datasetsPermitidos);
         const columns = [...esquema.columns];
         if (
@@ -81,12 +106,14 @@ export async function analizarConEsquemasBigQuery(
             throw new Error("BIGQUERY_FUENTE_FUERA_DE_ALCANCE");
           fuentes.add(table);
         }
-        cache.set(error.sql, {
+        const entry = {
           sql: resolved.sql,
           fields: columns,
           fieldMetadata: esquema.fields,
           sourceRefs: refs,
-        });
+        };
+        cacheSql.set(resolved.sql, entry);
+        cache.set(error.sql, entry);
         registradorConsola.info("dataflow.metadata.query_schema_resolved", {
           ...contexto,
           camposSalida: columns.length,

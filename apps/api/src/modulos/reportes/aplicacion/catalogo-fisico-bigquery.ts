@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { registradorConsola } from "../../../plataforma/observabilidad/registrador.js";
 import type { MetadataTablaBigQuery } from "../../google-cloud/dominio/metadata-bigquery.js";
+import { firmaCampos } from "./compilador-vnext/huella-esquema.js";
 import type { AlcanceFuentesSql } from "./sql-bigquery-seguro.js";
 
 const MAX_TABLAS = 64;
@@ -54,10 +55,44 @@ export async function obtenerCatalogoFisico(
   const tablas = Object.keys(catalogo)
     .sort()
     .map((ref) => catalogo[ref]);
+  // Include missing/omitted references in the snapshot and use a stable field
+  // signature so JSON property order does not look like schema drift.
+  const snapshot = refs.map((ref) => {
+    const t = catalogo[ref];
+    if (!t) return [ref, selected.includes(ref) ? "unavailable" : "omitted"];
+    return [
+      ref,
+      t.etag,
+      t.lastModifiedTime,
+      t.tableType,
+      firmaCampos(t.fields),
+      t.requirePartitionFilter,
+      t.timePartitioning
+        ? [
+            t.timePartitioning.type,
+            t.timePartitioning.field,
+            t.timePartitioning.expirationMs,
+            t.timePartitioning.requirePartitionFilter,
+          ]
+        : null,
+      t.rangePartitioning
+        ? [
+            t.rangePartitioning.field,
+            t.rangePartitioning.range?.start,
+            t.rangePartitioning.range?.end,
+            t.rangePartitioning.range?.interval,
+          ]
+        : null,
+      t.clusteringFields,
+      t.primaryKeyColumns,
+      t.foreignKeys?.map((fk) => [
+        fk.referencedTable,
+        fk.columns.map((c) => [c.referencingColumn, c.referencedColumn]),
+      ]),
+    ];
+  });
   const hashMetadataSha256 = createHash("sha256")
-    .update(
-      JSON.stringify(tablas.map(({ numBytes: _numBytes, ...tabla }) => tabla)),
-    )
+    .update(JSON.stringify(snapshot))
     .digest("hex");
   const omitidosTotal = refs.length - selected.length;
   registradorConsola.info("dataflow.metadata.physical_catalog", {
@@ -69,6 +104,10 @@ export async function obtenerCatalogoFisico(
     fuentes: refs.length,
     particionadasTotal: tablas.filter(
       (t) => t.timePartitioning || t.rangePartitioning,
+    ).length,
+    filtroParticionObligatorioTotal: tablas.filter(
+      (t) =>
+        t.requirePartitionFilter || t.timePartitioning?.requirePartitionFilter,
     ).length,
     clusteringTotal: tablas.filter((t) => t.clusteringFields?.length).length,
     clavesDeclaradasTotal: tablas.filter((t) => t.primaryKeyColumns?.length)
