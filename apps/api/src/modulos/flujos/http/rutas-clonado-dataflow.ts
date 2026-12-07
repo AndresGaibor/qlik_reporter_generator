@@ -261,13 +261,15 @@ export function crearRutasClonadoDataflow(
       c,
       {
         ...copia,
-        espacioId: espacioDestino ?? null,
-        ...(nombreEspacioDestino
+        espacioId: ubicacionVerificada ? (espacioDestino ?? null) : null,
+        ...(ubicacionVerificada && nombreEspacioDestino
           ? { espacioNombre: nombreEspacioDestino }
           : {}),
+        espacioSolicitadoId: espacioDestino ?? null,
+        espacioSolicitadoNombre:
+          nombreEspacioDestino ?? "Espacio de la plantilla",
         ubicacionVerificada,
-        registroPendiente:
-          copia.registroPendiente === true && !ubicacionVerificada,
+        registroPendiente: copia.registroPendiente === true,
       },
       201,
     );

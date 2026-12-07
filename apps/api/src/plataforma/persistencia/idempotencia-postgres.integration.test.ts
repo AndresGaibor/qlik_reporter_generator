@@ -1,37 +1,45 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { db } from "./conexion.js";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import * as esquema from "./esquema.js";
 import { IdempotenciaPostgres } from "./idempotencia-postgres.js";
 
-const saltar = !process.env.TEST_DATABASE_URL || !process.env.DATABASE_URL;
+const url = process.env.TEST_DATABASE_URL;
+const saltar = !url;
 const orgId = randomUUID();
+const cliente = url ? postgres(url, { max: 4 }) : null;
+const dbPrueba = cliente ? drizzle(cliente, { schema: esquema }) : null;
 
 describe.skipIf(saltar)(
   "reserva durable de espacios con PostgreSQL real",
   () => {
-    const idempotencia = new IdempotenciaPostgres();
+    const idempotencia = new IdempotenciaPostgres(dbPrueba ?? undefined);
     const alcance = `test:${orgId}`;
     const clave = randomUUID();
 
     beforeAll(async () => {
-      await db.insert(esquema.organizaciones).values({
+      if (!dbPrueba) return;
+      await dbPrueba.insert(esquema.organizaciones).values({
         id: orgId,
         nombre: "Org reserva espacios",
       });
     });
 
     afterAll(async () => {
-      await db
+      if (!dbPrueba) return;
+      await dbPrueba
         .delete(esquema.solicitudesIdempotentes)
         .where(eq(esquema.solicitudesIdempotentes.organizacionId, orgId));
-      await db
+      await dbPrueba
         .delete(esquema.organizaciones)
         .where(eq(esquema.organizaciones.id, orgId));
+      await cliente?.end({ timeout: 5 });
     });
 
     it("solo una de dos reservas concurrentes gana y una respuesta tardía no pisa a la siguiente", async () => {
+      if (!idempotencia) return;
       const a = {
         operacionId: randomUUID(),
         estado: "enviando",
@@ -64,7 +72,7 @@ describe.skipIf(saltar)(
           b,
         ),
       ]);
-      expect(resultados.sort()).toEqual(["existente", "iniciada"]);
+      expect([...resultados].sort()).toEqual(["existente", "iniciada"]);
 
       const ganadora = resultados[0] === "iniciada" ? a : b;
       expect(

@@ -3,15 +3,18 @@ import type {
   PuertoIdempotencia,
   RegistroIdempotencia,
 } from "../../nucleo/idempotencia/puerto-idempotencia.js";
-import { db } from "./conexion.js";
+import type { ConexionDb } from "./conexion.js";
+import { db as dbGlobal } from "./conexion.js";
 import { solicitudesIdempotentes } from "./esquema.js";
 
 export class IdempotenciaPostgres implements PuertoIdempotencia {
+  constructor(private readonly db: ConexionDb = dbGlobal) {}
+
   async iniciar(
     registro: Omit<RegistroIdempotencia, "estado">,
     expiraEn: Date,
   ): Promise<"iniciada" | "existente"> {
-    const filas = await db
+    const filas = await this.db
       .insert(solicitudesIdempotentes)
       .values({ ...registro, estado: "procesando", expiraEn })
       .onConflictDoNothing()
@@ -20,7 +23,7 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
   }
 
   async obtener(organizacionId: string, alcance: string, clave: string) {
-    const fila = await db.query.solicitudesIdempotentes.findFirst({
+    const fila = await this.db.query.solicitudesIdempotentes.findFirst({
       where: and(
         eq(solicitudesIdempotentes.organizacionId, organizacionId),
         eq(solicitudesIdempotentes.alcance, alcance),
@@ -80,7 +83,7 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     clave: string,
     respuesta: unknown,
   ): Promise<void> {
-    await db
+    await this.db
       .update(solicitudesIdempotentes)
       .set({ respuesta, actualizadoEn: new Date() })
       .where(
@@ -97,7 +100,7 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     expiraEn: Date,
     respuesta: unknown,
   ): Promise<"iniciada" | "existente"> {
-    const filas = await db
+    const filas = await this.db
       .insert(solicitudesIdempotentes)
       .values({ ...registro, estado: "procesando", respuesta, expiraEn })
       .onConflictDoUpdate({
@@ -128,7 +131,7 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     estado: "completada" | "fallida",
     respuesta: unknown,
   ): Promise<boolean> {
-    const filas = await db
+    const filas = await this.db
       .update(solicitudesIdempotentes)
       .set({ estado, respuesta, actualizadoEn: new Date() })
       .where(
@@ -137,6 +140,16 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
           eq(solicitudesIdempotentes.alcance, alcance),
           eq(solicitudesIdempotentes.clave, clave),
           sql`${solicitudesIdempotentes.respuesta}->>'operacionId' = ${operacionId}`,
+          sql`CASE
+            WHEN ${estado} = 'completada'
+              THEN ${solicitudesIdempotentes.estado} = 'procesando'
+                OR (${solicitudesIdempotentes.estado} = 'fallida'
+                  AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') <> 'confirmado')
+            WHEN ${estado} = 'fallida'
+              THEN ${solicitudesIdempotentes.estado} IN ('procesando', 'fallida')
+                AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') <> 'confirmado'
+            ELSE FALSE
+          END`,
         ),
       )
       .returning({ id: solicitudesIdempotentes.id });
@@ -148,7 +161,7 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     alcance: string,
     clave: string,
   ): Promise<void> {
-    await db
+    await this.db
       .delete(solicitudesIdempotentes)
       .where(
         and(
@@ -167,7 +180,7 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     estadoHttp: number,
     respuesta: unknown,
   ): Promise<void> {
-    await db
+    await this.db
       .update(solicitudesIdempotentes)
       .set({ estado, estadoHttp, respuesta, actualizadoEn: new Date() })
       .where(

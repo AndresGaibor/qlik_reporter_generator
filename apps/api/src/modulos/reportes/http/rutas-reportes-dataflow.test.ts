@@ -1764,6 +1764,13 @@ describe("espacios de Dataflows", () => {
       }),
     });
     expect(respuesta.status).toBe(201);
+    expect(await respuesta.json()).toMatchObject({
+      datos: {
+        espacioId: null,
+        espacioSolicitadoId: "shared-2",
+        ubicacionVerificada: false,
+      },
+    });
     expect(copiarDataflow).toHaveBeenCalledWith("app-base", "Copia", {
       espacioId: "shared-2",
       descripcion: undefined,
@@ -1954,7 +1961,7 @@ describe("espacios de Dataflows", () => {
       expect.objectContaining({
         organizacionId: "org-1",
         alcance: "movimiento-espacio",
-        clave: "app-1",
+        clave: "tenant-1:app-1",
       }),
       expect.any(Date),
       expect.objectContaining({
@@ -1965,7 +1972,7 @@ describe("espacios de Dataflows", () => {
     expect(operaciones.actualizarSiOperacion).toHaveBeenCalledWith(
       "org-1",
       "movimiento-espacio",
-      "app-1",
+      "tenant-1:app-1",
       expect.any(String),
       "completada",
       expect.objectContaining({ estado: "confirmado" }),
@@ -1990,6 +1997,50 @@ describe("espacios de Dataflows", () => {
       estado: "desconocido",
       espacioDestinoId: "shared-2",
     });
+  });
+
+  it("no responde éxito ni usa fallback si el CAS de finalización es rechazado", async () => {
+    const operaciones = {
+      iniciar: vi.fn(async () => "iniciada" as const),
+      reservar: vi.fn(async () => "iniciada" as const),
+      obtener: vi.fn(async () => null),
+      actualizar: vi.fn(async () => undefined),
+      completar: vi.fn(async () => undefined),
+      fallar: vi.fn(async () => undefined),
+      eliminar: vi.fn(async () => undefined),
+      actualizarSiOperacion: vi.fn(async () => false),
+    };
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "df-1", appId: "app-1", name: "Ventas", spaceId: "shared-1" },
+        ]),
+        listarEspacios: vi.fn(async () => [
+          {
+            id: "shared-2",
+            name: "Operaciones",
+            type: "shared",
+            meta: { actions: ["update"] },
+          },
+        ]),
+        moverDataflow: vi.fn(async () => undefined),
+        listarItems: vi.fn(async () => [
+          { resourceId: "app-1", spaceId: "shared-2", tenantId: "tenant-1" },
+        ]),
+      },
+      { idempotencia: operaciones },
+    );
+    const respuesta = await app.request("/api/reportes/df-1/espacio", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ espacioId: "shared-2" }),
+    });
+    expect(respuesta.status).toBe(503);
+    expect((await respuesta.json()).error.codigo).toBe(
+      "OPERACION_NO_PERSISTIDA",
+    );
+    expect(operaciones.completar).not.toHaveBeenCalled();
+    expect(operaciones.fallar).not.toHaveBeenCalled();
   });
 
   it("no declara éxito si el recurso sigue en el espacio original", async () => {
