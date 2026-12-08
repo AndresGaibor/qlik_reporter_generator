@@ -9,7 +9,7 @@ import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { DetalleEjecucionDescarga } from "./componentes/detalle-ejecucion-descarga";
 import {
@@ -43,6 +43,8 @@ export function PaginaDescargas() {
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const navegacion = useNavegacionDescargas();
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const desdeAdministracion = search.admin === "1";
   const puedeAdministrar = esAdmin && !modoUsuarioFinal;
   const tenantId = tenant?.id;
   const sesion = useQuery({
@@ -128,6 +130,22 @@ export function PaginaDescargas() {
     : null;
 
   const volverADescargas = () => {
+    if (desdeAdministracion) {
+      void navegar({
+        to: "/descargas/administracion",
+        search: {
+          q: typeof search.q === "string" ? search.q : undefined,
+          estado: typeof search.estado === "string" ? search.estado : undefined,
+          usuario:
+            typeof search.usuario === "string" ? search.usuario : undefined,
+          periodo:
+            typeof search.periodo === "string" ? search.periodo : undefined,
+          orden: typeof search.orden === "string" ? search.orden : undefined,
+          pagina: typeof search.pagina === "string" ? search.pagina : undefined,
+        },
+      });
+      return;
+    }
     void navegar({ to: "/descargas", search: { vista: navegacion.vista } });
   };
 
@@ -165,25 +183,34 @@ export function PaginaDescargas() {
           usuarioId={usuarioId}
           puedeCompartir={esPropia || puedeAdministrar}
           puedeVerReporte={esPropia || puedeAdministrar}
-          onVolver={() =>
+          onVolver={() => {
+            if (desdeAdministracion) {
+              volverADescargas();
+              return;
+            }
             void navegar({
               to: "/descargas",
               search: { vista: vistaOrigen },
-            })
-          }
-          onVerTodasLasDescargas={() =>
+            });
+          }}
+          onVerTodasLasDescargas={() => {
+            if (desdeAdministracion) {
+              volverADescargas();
+              return;
+            }
             void navegar({
               to: "/descargas",
               search: {
                 vista: vistaOrigen,
                 reporte: ejecucion.flujoIdQlik,
               },
-            })
-          }
+            });
+          }}
           onVolverAlReporte={() =>
             void navegar(enlaceDetalleReporte(ejecucion.flujoIdQlik))
           }
           onCompartir={() => setCompartiendo(ejecucion)}
+          origenLabel={desdeAdministracion ? "Administración" : "Descargas"}
         />
         <ModalPreferenciasDescarga
           abierto={preferenciasAbiertas}

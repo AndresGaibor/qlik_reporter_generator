@@ -211,6 +211,7 @@ export function PaginaEjecucionReporte({
       />
 
       {!enCurso &&
+        accesoArchivos !== "denegado" &&
         ejecucionValida.estado !== "error" &&
         ejecucionValida.estado !== "detenida" && (
           <div className="flex flex-wrap items-center gap-3">

@@ -76,15 +76,14 @@ export function ResumenResultadoEjecucion({
       etiqueta: "Tamaño de los resultados",
       valor: tamano,
     },
-  ].filter(
-    (metrica) =>
-      metrica.valor != null &&
-      !(
-        accesoArchivos === "denegado" &&
-        (metrica.etiqueta === "Archivos" ||
-          metrica.etiqueta === "Tamaño de los resultados")
-      ),
-  );
+  ].filter((metrica) => {
+    if (metrica.valor == null) return false;
+    if (accesoArchivos !== "denegado") return true;
+    return (
+      metrica.etiqueta === "Registros exportados" ||
+      metrica.etiqueta === "Duración total"
+    );
+  });
 
   return (
     <section className="rounded-lg border border-line-200 bg-surface p-5">
@@ -129,7 +128,7 @@ export function ResumenResultadoEjecucion({
             </div>
           ))}
         </dl>
-      ) : ejecucion.estado !== "detenida" ? (
+      ) : ejecucion.estado !== "detenida" && accesoArchivos !== "denegado" ? (
         <p className="mt-5 text-sm text-ink-500">
           Todavía no hay métricas para esta ejecución.
         </p>

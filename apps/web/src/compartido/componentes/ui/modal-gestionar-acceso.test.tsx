@@ -181,9 +181,7 @@ test("muestra recurso, alcance, propietario, destinatarios y usuarios no disponi
   expect(container.textContent).toContain("Ana Torres");
   expect(container.textContent).toContain("Propietario");
   expect(container.textContent).toContain("Beto Pérez");
-  expect(container.textContent).toContain(
-    "Todas las personas de la lista pueden acceder al reporte.",
-  );
+  expect(container.textContent).toContain("Pueden acceder al reporte.");
   expect(container.textContent).toContain("Usuario no disponible");
   expect(boton("Guardar cambios")?.hasAttribute("disabled")).toBe(true);
 });
@@ -243,6 +241,7 @@ test("ampliar a toda la organización exige confirmación y guarda el payload co
   expect(container.textContent).toContain(
     "¿Compartir con toda la organización?",
   );
+  expect(container.textContent).toContain("Ana Torres");
   expect(guardarPermisos).not.toHaveBeenCalled();
 
   await act(async () => boton("Compartir y guardar")?.click());
@@ -339,10 +338,9 @@ test("un error de guardado conserva el borrador y permite reintentar", async () 
     ),
   );
   expect(listaAcceso()?.textContent).toContain("Carla Ruiz");
-  expect(boton("Guardar cambios")?.hasAttribute("disabled")).toBe(false);
-
-  await act(async () => boton("Guardar cambios")?.click());
-  await vi.waitFor(() => expect(guardarPermisos).toHaveBeenCalledTimes(2));
+  expect(boton("Guardar cambios")).toBeUndefined();
+  expect(boton("Cerrar")).toBeDefined();
+  expect(guardarPermisos).toHaveBeenCalledTimes(1);
 });
 
 test("evita dos solicitudes de guardado por doble clic", async () => {
@@ -453,7 +451,7 @@ test("excluye al propietario de la búsqueda aunque no esté añadido", async ()
   escribir("beto");
   expect(listaSugerencias()?.textContent).not.toContain("Beto Pérez");
   expect(listaSugerencias()?.textContent).toContain(
-    "No encontramos personas con ese nombre o correo.",
+    "No se encontraron personas.",
   );
 });
 

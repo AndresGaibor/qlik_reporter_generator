@@ -130,6 +130,7 @@ export function ModalGestionarAcceso({
   const [cambioExterno, setCambioExterno] = useState(false);
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
   const [errorGuardado, setErrorGuardado] = useState<string>();
+  const [bloqueoPermisos, setBloqueoPermisos] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [listaAbierta, setListaAbierta] = useState(false);
   const [indiceActivo, setIndiceActivo] = useState(0);
@@ -169,7 +170,15 @@ export function ModalGestionarAcceso({
       }
       onGuardado(aviso);
     },
-    onError: (error) => setErrorGuardado(mensajeErrorGuardado(error)),
+    onError: (error) => {
+      setErrorGuardado(mensajeErrorGuardado(error));
+      if (
+        error instanceof ErrorClienteApi &&
+        (error.estado === 403 || error.estado === 404)
+      ) {
+        setBloqueoPermisos(true);
+      }
+    },
     onSettled: () => {
       enviandoRef.current = false;
     },
@@ -183,6 +192,7 @@ export function ModalGestionarAcceso({
     setCambioExterno(false);
     setConfirmacion(null);
     setErrorGuardado(undefined);
+    setBloqueoPermisos(false);
     setBusqueda("");
     setListaAbierta(false);
     setIndiceActivo(0);
@@ -324,7 +334,8 @@ export function ModalGestionarAcceso({
     Boolean(
       inicial && (inicial.todaOrganizacion || inicial.usuarios.length > 0),
     );
-  const puedeGuardar = habilitado && hayCambios && !guardando;
+  const puedeGuardar =
+    habilitado && hayCambios && !guardando && !bloqueoPermisos;
 
   const aplicaCambio = (siguiente: PermisosRecurso) => {
     setBorrador(normalizarSnapshot(siguiente));
@@ -386,6 +397,7 @@ export function ModalGestionarAcceso({
     setBorrador(snapshot);
     setCambioExterno(false);
     setErrorGuardado(undefined);
+    setBloqueoPermisos(false);
   };
 
   const IconoRecurso = recurso.tipo === "reporte" ? FileText : FileArchive;
@@ -549,19 +561,46 @@ export function ModalGestionarAcceso({
                     <span>Toda la organización</span>
                   </label>
                 </div>
-                <p className="mt-1.5 text-[13px] text-ink-500">
-                  {todaOrganizacion
-                    ? "Todas las personas de la organización podrán acceder conforme a los permisos aplicables."
-                    : "Solo las personas de la lista tendrán acceso directo."}
-                </p>
               </fieldset>
 
               {todaOrganizacion ? (
-                <p className="mt-3 rounded-md border border-line-200 bg-app/30 px-3 py-2 text-[13px] text-ink-600">
-                  {sustitucionIndividuales
-                    ? `Al guardar, ${sustitucionIndividuales.charAt(0).toLowerCase()}${sustitucionIndividuales.slice(1)} El acceso quedará disponible para toda la organización.`
-                    : "Al guardar, el acceso quedará disponible para toda la organización."}
-                </p>
+                <>
+                  {sustitucionIndividuales && (
+                    <p className="mt-3 rounded-md border border-line-200 bg-app/30 px-3 py-2 text-[13px] text-ink-600">
+                      Al guardar,{" "}
+                      {sustitucionIndividuales.charAt(0).toLowerCase()}
+                      {sustitucionIndividuales.slice(1)}
+                    </p>
+                  )}
+                  {propietarioVisible && (
+                    <div className="mt-3 flex min-h-[48px] items-center gap-3 rounded-lg border border-line-200 bg-app/20 px-3 py-2">
+                      <Avatar
+                        iniciales={inicialesDe(
+                          nombrePropietario || correoPropietario || "P",
+                        )}
+                        tam="md"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium text-ink-800">
+                          {nombrePropietario || "Propietario"}
+                          {propietarioEsUsuarioActual && (
+                            <span className="ml-1 text-[13px] font-normal text-ink-500">
+                              (tú)
+                            </span>
+                          )}
+                        </p>
+                        {correoPropietario && (
+                          <p className="break-all text-[13px] text-ink-400">
+                            {correoPropietario}
+                          </p>
+                        )}
+                      </div>
+                      <span className="shrink-0 rounded-full bg-app px-2 py-0.5 text-[11px] font-semibold text-ink-500">
+                        Propietario
+                      </span>
+                    </div>
+                  )}
+                </>
               ) : (
                 <>
                   <div className="mt-4">
@@ -593,7 +632,7 @@ export function ModalGestionarAcceso({
                         disabled={
                           !habilitado || guardando || usuarios.isLoading
                         }
-                        placeholder="Buscar por nombre o correo electrónico…"
+                        placeholder="Buscar por nombre o correo"
                         onFocus={() => {
                           if (!usuarios.isError && resultados.length > 0) {
                             setListaAbierta(true);
@@ -650,11 +689,11 @@ export function ModalGestionarAcceso({
                           )}
                           {usuarios.isLoading ? (
                             <p className="px-3 py-2 text-[13px] text-ink-500">
-                              Cargando personas…
+                              Cargando accesos…
                             </p>
                           ) : resultados.length === 0 ? (
                             <p className="px-3 py-2 text-[13px] text-ink-500">
-                              No encontramos personas con ese nombre o correo.
+                              No se encontraron personas.
                             </p>
                           ) : (
                             resultados.map((usuario, indice) => (
@@ -719,8 +758,8 @@ export function ModalGestionarAcceso({
                     {seleccionados.length > 0 && (
                       <p className="mt-0.5 text-[13px] text-ink-500">
                         {recurso.tipo === "reporte"
-                          ? "Todas las personas de la lista pueden acceder al reporte."
-                          : "Todas las personas de la lista pueden descargar los resultados."}
+                          ? "Pueden acceder al reporte."
+                          : "Pueden descargar los resultados."}
                       </p>
                     )}
                     <ul
@@ -757,9 +796,8 @@ export function ModalGestionarAcceso({
                       )}
                       {seleccionados.length === 0 ? (
                         <li className="px-3 py-3 text-[13px] text-ink-500">
-                          Sin accesos individuales. Nadie más tendrá acceso
-                          directo; la propiedad y los permisos administrativos
-                          se mantienen.
+                          Sin accesos individuales; la propiedad y los permisos
+                          administrativos se mantienen.
                         </li>
                       ) : (
                         seleccionados.map((id) => {
@@ -838,6 +876,10 @@ export function ModalGestionarAcceso({
             <Button variant="outline" onClick={onCerrar}>
               Cerrar
             </Button>
+          ) : bloqueoPermisos ? (
+            <Button variant="outline" onClick={solicitarCierre}>
+              Cerrar
+            </Button>
           ) : (
             <>
               <Button
@@ -867,9 +909,15 @@ export function ModalGestionarAcceso({
         titulo="¿Compartir con toda la organización?"
         superpuesto
         mensaje={
-          recurso.tipo === "reporte"
-            ? `Todas las personas de la organización podrán acceder al reporte. ${sustitucionIndividuales ? `${sustitucionIndividuales} ` : ""}Los archivos de las ejecuciones no se comparten.`
-            : `Todas las personas de la organización podrán acceder a los resultados de esta ejecución. ${sustitucionIndividuales}`.trim()
+          sustitucionIndividuales
+            ? `${sustitucionIndividuales}${
+                recurso.tipo === "reporte"
+                  ? " Los archivos de las ejecuciones no se comparten."
+                  : ""
+              }`
+            : recurso.tipo === "reporte"
+              ? "Los archivos de las ejecuciones no se comparten."
+              : "El acceso se ampliará a toda la organización."
         }
         confirmText="Compartir y guardar"
         cancelText="Volver"

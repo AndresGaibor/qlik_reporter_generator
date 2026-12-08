@@ -39,6 +39,7 @@ export function DetalleEjecucionDescarga({
   onVerTodasLasDescargas,
   onVolverAlReporte,
   onCompartir,
+  origenLabel = "Descargas",
 }: {
   ejecucion: ResumenDescargaEjecucion;
   tenantId?: string;
@@ -49,6 +50,7 @@ export function DetalleEjecucionDescarga({
   onVerTodasLasDescargas: () => void;
   onVolverAlReporte: () => void;
   onCompartir: () => void;
+  origenLabel?: string;
 }) {
   const resultado = ejecucion.resultado?.estado ?? null;
   const estado = presentarEstadoEjecucionDescarga(ejecucion.estado, resultado);
@@ -80,13 +82,13 @@ export function DetalleEjecucionDescarga({
         aria-label="Ruta actual"
         className="flex flex-wrap items-center gap-1.5 text-sm text-ink-500"
       >
-        <Tooltip contenido="Vuelve al listado general de Descargas.">
+        <Tooltip contenido={`Vuelve al listado de ${origenLabel}.`}>
           <button
             type="button"
             onClick={onVolver}
             className="rounded px-1 font-medium hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
-            Descargas
+            {origenLabel}
           </button>
         </Tooltip>
         <span aria-hidden="true" className="text-ink-300">
@@ -141,15 +143,18 @@ export function DetalleEjecucionDescarga({
 
       {(!fallida || ejecucion.propietarioCorreo) && (
         <div className="flex flex-wrap items-center gap-2">
-          {!fallida && resultado !== "disponible" && (
+          {!fallida && !activa && resultado !== "disponible" && (
             <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
           )}
-          {!fallida && resultado !== "error_parcial" && estadoResultado && (
-            <StatusBadge
-              tono={estadoResultado.tono}
-              etiqueta={estadoResultado.etiqueta}
-            />
-          )}
+          {!fallida &&
+            !activa &&
+            resultado !== "error_parcial" &&
+            estadoResultado && (
+              <StatusBadge
+                tono={estadoResultado.tono}
+                etiqueta={estadoResultado.etiqueta}
+              />
+            )}
           {ejecucion.propietarioCorreo && (
             <span className="text-[13px] text-ink-500">
               Propietario: {ejecucion.propietarioCorreo}
@@ -180,7 +185,7 @@ export function DetalleEjecucionDescarga({
               </Button>
             )}
             <Button variant="ghost" size="sm" onClick={onVolver}>
-              Volver a Descargas
+              Volver a {origenLabel}
             </Button>
           </div>
         </section>
@@ -189,11 +194,13 @@ export function DetalleEjecucionDescarga({
           <h2 className="text-xl font-semibold text-ink-900">
             {estado.etiqueta === "Preparando"
               ? "Preparando archivos"
-              : "Procesando datos"}
+              : estado.etiqueta === "Cancelando"
+                ? "Cancelación solicitada"
+                : "Procesando datos"}
           </h2>
           <p className="mt-1 text-sm text-ink-600">
             Puedes salir de esta pantalla. La ejecución continuará y podrás
-            volver desde el historial de Descargas.
+            volver desde el listado de {origenLabel}.
           </p>
         </div>
       ) : (

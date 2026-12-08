@@ -78,6 +78,7 @@ vi.mock("@tanstack/react-router", () => ({
   }) => <a href={typeof to === "string" ? to : "#"}>{children}</a>,
 }));
 
+import { PaginaAdministracionDescargas } from "./pagina-administracion-descargas";
 import { PaginaDescargas } from "./pagina-descargas";
 
 const usuarioId = "33333333-3333-4333-8333-333333333333";
@@ -382,7 +383,7 @@ test("el detalle de una ejecución activa no ofrece archivos ni consulta partes"
     params: { ejecucionId: "e-active" },
   });
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("En procesamiento"),
+    expect(contenedor.textContent).toContain("Procesando datos"),
   );
   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
   expect(api.listarPartesNormalizadas).not.toHaveBeenCalled();
@@ -842,4 +843,122 @@ test("el feedback de solicitud de descarga es temporal", async () => {
   });
   expect(contenedor.textContent).not.toContain("Descarga solicitada.");
   vi.useRealTimers();
+});
+
+async function montarAdministracion(datos: ResumenDescargaEjecucion[]) {
+  router.search = {};
+  router.params = {};
+  api.listarDescargasAdministracion.mockResolvedValue(datos);
+  const cliente = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => {
+    root?.render(
+      <QueryClientProvider client={cliente}>
+        <VistaContext.Provider
+          value={{ esAdmin: true, modoUsuarioFinal: false }}
+        >
+          <PaginaAdministracionDescargas />
+        </VistaContext.Provider>
+      </QueryClientProvider>,
+    );
+  });
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Administración de descargas"),
+  );
+  return container;
+}
+
+test("administración muestra una tabla con acciones según el estado", async () => {
+  const contenedor = await montarAdministracion([
+    ejecucion({
+      id: "a-1",
+      reporteNombre: "Reporte disponible",
+      estado: "completada",
+      resultado: { estado: "disponible" },
+    }),
+    ejecucion({
+      id: "a-2",
+      reporteNombre: "Reporte activo",
+      estado: "iniciada",
+      resultado: undefined,
+    }),
+    ejecucion({
+      id: "a-3",
+      reporteNombre: "Reporte fallido",
+      estado: "error",
+      resultado: { estado: "sin_archivos" },
+    }),
+  ]);
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Reporte disponible"),
+  );
+  expect(contenedor.textContent).toContain("Procesando datos");
+  expect(contenedor.textContent).toContain("Fallida");
+  expect(contenedor.textContent).toContain("Ver archivos");
+  expect(contenedor.textContent).toContain("Ver progreso");
+  expect(contenedor.textContent).toContain("Ver detalle");
+  expect(contenedor.querySelectorAll("tbody tr")).toHaveLength(3);
+});
+
+test("administración filtra por reporte y conserva el estado de filtros", async () => {
+  const contenedor = await montarAdministracion([
+    ejecucion({
+      id: "a-1",
+      reporteNombre: "Cartera de clientes",
+      estado: "completada",
+      resultado: { estado: "disponible" },
+    }),
+    ejecucion({
+      id: "a-2",
+      reporteNombre: "Ventas por producto",
+      estado: "error",
+      resultado: { estado: "sin_archivos" },
+    }),
+  ]);
+  const input = contenedor.querySelector<HTMLInputElement>(
+    'input[type="search"]',
+  );
+  if (!input) throw new Error("No se encontró el buscador");
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    "value",
+  )?.set;
+  await act(async () => {
+    setter?.call(input, "cartera");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("1–1 de 1 ejecuciones"),
+  );
+  expect(contenedor.textContent).not.toContain("Ventas por producto");
+  expect(router.navigate).toHaveBeenCalled();
+});
+
+test("administración pagina de 25 en 25 y conserva el total cargado", async () => {
+  const datos = Array.from({ length: 30 }, (_, indice) =>
+    ejecucion({
+      id: `0000000${indice}-1111-4111-8111-00000000000${indice}`,
+      reporteNombre: `Reporte ${indice + 1}`,
+      creadoEn: `2026-12-${String((indice % 9) + 1).padStart(2, "0")}T10:00:00.000Z`,
+      estado: "completada",
+      resultado: { estado: "disponible" },
+    }),
+  );
+  const contenedor = await montarAdministracion(datos);
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("1–25 de 30 ejecuciones"),
+  );
+  await act(async () => {
+    [...contenedor.querySelectorAll("button")]
+      .find((boton) => boton.textContent === "Siguiente")
+      ?.click();
+  });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("26–30 de 30 ejecuciones"),
+  );
+  expect(contenedor.querySelectorAll("tbody tr")).toHaveLength(5);
 });

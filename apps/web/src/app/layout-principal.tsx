@@ -359,7 +359,8 @@ export function LayoutPrincipal() {
 
         <main
           className={`mx-auto w-full flex-1 px-4 py-6 sm:px-8 sm:py-8 lg:px-12 ${
-            ubicacion.pathname === "/reportes"
+            ubicacion.pathname === "/reportes" ||
+            ubicacion.pathname === "/descargas/administracion"
               ? "max-w-[1680px]"
               : "max-w-[1360px]"
           }`}
