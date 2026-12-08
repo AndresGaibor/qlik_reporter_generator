@@ -1,8 +1,18 @@
 import { describe, expect, it } from "bun:test";
+import { esquemaEntornoLogin } from "@qlik/contratos/autenticacion";
 import { Hono } from "hono";
+import { z } from "zod";
 import type { ServicioAutenticacionQlik } from "../aplicacion/servicio-autenticacion.js";
 import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 import { crearRutasAutenticacionQlik } from "./rutas.js";
+
+const esquemaRespuestaEntornos = z.object({
+  exito: z.literal(true),
+  datos: z.object({
+    entornos: z.array(esquemaEntornoLogin),
+    predeterminadoId: z.string().nullable(),
+  }),
+});
 
 describe("rutas OAuth Qlik", () => {
   it("redirige un callback con state inválido a la UI en vez de dejar JSON crudo", async () => {
@@ -223,6 +233,138 @@ describe("rutas OAuth Qlik", () => {
 
     expect(callback.headers.get("location")).toBe(
       "https://app.example.com/login?oauth_error=oauth_provider_unavailable",
+    );
+  });
+
+  it("lista entornos registrados sin exponer hosts y marca el predeterminado", async () => {
+    const servicio = {
+      listarEntornosLogin: async () => [
+        {
+          id: "tenant-1",
+          nombre: "Producción",
+          organizacionNombre: "Corporación Favorita",
+          esPrincipal: true,
+        },
+      ],
+      iniciarPredeterminado: async () => ({
+        tenantQlikId: "tenant-1",
+        origenOAuth: "tenant",
+        estado: "estado-1",
+        verificador: "verificador-1",
+        url: "https://empresa.qlikcloud.com/oauth/authorize",
+      }),
+      obtenerEntornoPredeterminadoId: async () => "tenant-1",
+    } as unknown as ServicioAutenticacionQlik;
+    const app = new Hono();
+    app.route(
+      "/api/auth/qlik",
+      crearRutasAutenticacionQlik(servicio, {
+        frontendUrl: "https://app.example.com",
+        produccion: true,
+      }),
+    );
+
+    const respuesta = await app.request("/api/auth/qlik/entornos");
+    const cuerpo = esquemaRespuestaEntornos.parse(await respuesta.json());
+
+    expect(respuesta.status).toBe(200);
+    expect(cuerpo.datos.predeterminadoId).toBe("tenant-1");
+    expect(cuerpo.datos.entornos).toEqual([
+      {
+        id: "tenant-1",
+        nombre: "Producción",
+        organizacionNombre: "Corporación Favorita",
+        esPrincipal: true,
+      },
+    ]);
+    expect(JSON.stringify(cuerpo)).not.toContain("qlikcloud.com");
+  });
+
+  it("inicia el entorno recordado por id y conserva el retorno", async () => {
+    const entornosUsados: string[] = [];
+    const servicio = {
+      iniciarPorEntorno: async (id: string) => {
+        entornosUsados.push(id);
+        return {
+          tenantQlikId: "tenant-1",
+          origenOAuth: "tenant",
+          estado: "estado-1",
+          verificador: "verificador-1",
+          url: "https://empresa.qlikcloud.com/oauth/authorize",
+        };
+      },
+    } as unknown as ServicioAutenticacionQlik;
+    const app = new Hono();
+    app.route(
+      "/api/auth/qlik",
+      crearRutasAutenticacionQlik(servicio, {
+        frontendUrl: "https://app.example.com",
+        produccion: true,
+      }),
+    );
+
+    const inicio = await app.request(
+      "/api/auth/qlik/iniciar?entorno=tenant-1&format=json&retorno=/reportes/reporte-1",
+    );
+
+    expect(inicio.status).toBe(200);
+    expect(entornosUsados).toEqual(["tenant-1"]);
+    expect(inicio.headers.get("set-cookie")).toContain(
+      "oauth_retorno=%2Freportes%2Freporte-1",
+    );
+  });
+
+  it("usa el entorno predeterminado cuando el navegador no envía host", async () => {
+    let predeterminados = 0;
+    const servicio = {
+      iniciarPredeterminado: async () => {
+        predeterminados += 1;
+        return {
+          tenantQlikId: "tenant-1",
+          origenOAuth: "tenant",
+          estado: "estado-1",
+          verificador: "verificador-1",
+          url: "https://empresa.qlikcloud.com/oauth/authorize",
+        };
+      },
+    } as unknown as ServicioAutenticacionQlik;
+    const app = new Hono();
+    app.route(
+      "/api/auth/qlik",
+      crearRutasAutenticacionQlik(servicio, {
+        frontendUrl: "https://app.example.com",
+        produccion: true,
+      }),
+    );
+
+    const inicio = await app.request("/api/auth/qlik/iniciar?format=json");
+
+    expect(inicio.status).toBe(200);
+    expect(predeterminados).toBe(1);
+  });
+
+  it("no usa /login como destino de retorno", async () => {
+    const app = new Hono();
+    app.route(
+      "/api/auth/qlik",
+      crearRutasAutenticacionQlik({} as ServicioAutenticacionQlik, {
+        frontendUrl: "https://app.example.com",
+        produccion: true,
+      }),
+    );
+
+    const callback = await app.request(
+      "/api/auth/qlik/callback?code=codigo-1&state=estado-ajeno",
+      {
+        headers: {
+          Accept: "text/html",
+          Cookie: "oauth_retorno=%2Flogin%3Fmotivo%3Dsesion",
+        },
+      },
+    );
+
+    expect(callback.headers.get("location")).toBe(
+      "https://app.example.com/login?oauth_error=oauth_state_invalid",
     );
   });
 });

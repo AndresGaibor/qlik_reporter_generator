@@ -1,4 +1,8 @@
-import { esErrorAtribuibleAConfiguracion } from "../dominio/error-oauth-qlik.js";
+import {
+  ErrorOAuthQlik,
+  esErrorAtribuibleAConfiguracion,
+} from "../dominio/error-oauth-qlik.js";
+import type { CredencialesQlik, InfoSesion } from "../dominio/modelos.js";
 import type { PuertoOAuthQlik } from "./puertos/puerto-oauth-qlik.js";
 import type {
   RepositorioAutenticacion,
@@ -13,6 +17,15 @@ export interface OAuthQlikResuelto {
   configuracionId?: string;
 }
 
+export interface InicioOAuthQlik {
+  tenantQlikId: string;
+  configuracionOauthId?: string;
+  origenOAuth: OrigenConfiguracionOAuth;
+  estado: string;
+  verificador: string;
+  url: string;
+}
+
 export type FabricaOAuthQlik = (
   tenant: TenantQlikAutenticable,
   configuracionId?: string,
@@ -24,12 +37,17 @@ export interface EstadoConfiguracionOAuthQlik {
 }
 
 export class ServicioAutenticacionQlik {
+  private readonly renovaciones = new Map<string, Promise<boolean>>();
+
   constructor(
     private readonly crearOAuth: FabricaOAuthQlik,
     private readonly repositorio: RepositorioAutenticacion,
     private readonly estadoConfiguracion?: EstadoConfiguracionOAuthQlik,
   ) {}
-  async iniciar(hostTenant: string) {
+  async iniciar(
+    hostTenant: string,
+    loginHint?: string,
+  ): Promise<InicioOAuthQlik> {
     const tenant = await this.repositorio.obtenerTenantPorHost(hostTenant);
     if (!tenant || tenant.estado !== "activo") {
       throw new Error("Tenant Qlik no registrado o inactivo");
@@ -44,8 +62,33 @@ export class ServicioAutenticacionQlik {
       origenOAuth: resuelta.origen,
       estado,
       verificador,
-      url: resuelta.cliente.obtenerUrlAutorizacion(estado, desafio),
+      url: resuelta.cliente.obtenerUrlAutorizacion(estado, desafio, loginHint),
     };
+  }
+
+  async iniciarPorEntorno(tenantQlikId: string) {
+    const tenant = await this.repositorio.obtenerTenantPorId(tenantQlikId);
+    if (!tenant || tenant.estado !== "activo") {
+      throw new Error("Entorno Qlik no registrado o inactivo");
+    }
+    return this.iniciar(tenant.host);
+  }
+
+  async iniciarPredeterminado() {
+    const tenant = await this.repositorio.obtenerEntornoPredeterminado();
+    if (!tenant || tenant.estado !== "activo") {
+      throw new Error("No hay un entorno Qlik predeterminado disponible");
+    }
+    return this.iniciar(tenant.host);
+  }
+
+  listarEntornosLogin() {
+    return this.repositorio.listarEntornosLogin();
+  }
+
+  async obtenerEntornoPredeterminadoId(): Promise<string | null> {
+    const tenant = await this.repositorio.obtenerEntornoPredeterminado();
+    return tenant?.estado === "activo" ? tenant.id : null;
   }
 
   async iniciarPorCorreo(correo: string) {
@@ -55,7 +98,7 @@ export class ServicioAutenticacionQlik {
         "El correo ingresado no está registrado en ningún tenant de Qlik activo",
       );
     }
-    return this.iniciar(tenant.host);
+    return this.iniciar(tenant.host, correo.trim());
   }
   async completar(entrada: {
     tenantQlikId: string;
@@ -124,11 +167,58 @@ export class ServicioAutenticacionQlik {
   cambiarTenant(tokenSesion: string, tenantQlikId: string) {
     return this.repositorio.cambiarTenantActivo(tokenSesion, tenantQlikId);
   }
-  async verificarCredenciales(tokenSesion: string): Promise<boolean> {
+  async asegurarCredenciales(
+    tokenSesion: string,
+  ): Promise<CredencialesQlik | null> {
     const info = await this.repositorio.obtenerInfoSesion(tokenSesion);
-    if (!info) return false;
-    const credenciales = await this.repositorio.obtenerCredenciales(info);
-    return credenciales !== null;
+    if (!info) return null;
+    const vigentes = await this.repositorio.obtenerCredenciales(info);
+    if (vigentes) return vigentes;
+
+    const clave = info.identidadQlikId;
+    const enCurso = this.renovaciones.get(clave);
+    if (enCurso) {
+      await enCurso;
+      return this.repositorio.obtenerCredenciales(info);
+    }
+
+    const tarea = this.renovar(info).finally(() => {
+      this.renovaciones.delete(clave);
+    });
+    this.renovaciones.set(clave, tarea);
+    const renovado = await tarea;
+    return renovado ? this.repositorio.obtenerCredenciales(info) : null;
+  }
+
+  private async renovar(info: InfoSesion): Promise<boolean> {
+    const refresco = await this.repositorio.obtenerTokenRefresco(info);
+    const tenant = await this.repositorio.obtenerTenantPorId(info.tenantId);
+    if (!refresco || !tenant || tenant.estado !== "activo") return false;
+
+    try {
+      const resuelta = await this.crearOAuth(tenant);
+      const tokens = await resuelta.cliente.renovarToken(refresco.token);
+      const guardado = await this.repositorio.guardarTokensRenovados(
+        info,
+        tokens,
+        refresco.version,
+      );
+      if (guardado) return true;
+      // Otra solicitud ganó la rotación; sus tokens ya están vigentes.
+      return (await this.repositorio.obtenerCredenciales(info)) !== null;
+    } catch (error) {
+      if (
+        error instanceof ErrorOAuthQlik &&
+        (error.estadoHttp === 400 || error.estadoHttp === 401)
+      ) {
+        await this.repositorio.marcarCredencialInvalida(info);
+      }
+      return false;
+    }
+  }
+
+  async verificarCredenciales(tokenSesion: string): Promise<boolean> {
+    return (await this.asegurarCredenciales(tokenSesion)) !== null;
   }
 
   cerrarSesion(tokenSesion: string) {

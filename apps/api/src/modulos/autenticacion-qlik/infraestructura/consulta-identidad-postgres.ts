@@ -7,6 +7,7 @@ import {
 } from "../../../plataforma/persistencia/esquema.js";
 import type {
   ConexionDb,
+  EntornoLogin,
   TenantQlikAutenticable,
 } from "../aplicacion/puertos/repositorio-autenticacion.js";
 import { resolverEsSuperadministrador } from "../dominio/superadministrador.js";
@@ -42,6 +43,68 @@ export async function obtenerTenantPorId(
         estado: tenant.estado as "activo" | "desconectado" | "suspendido",
       }
     : null;
+}
+
+export async function obtenerEntornoPredeterminado(
+  db: ConexionDb,
+): Promise<TenantQlikAutenticable | null> {
+  const activas = await db.query.organizaciones.findMany({
+    where: eq(organizaciones.estado, "activa"),
+  });
+  // Con varias organizaciones no hay un entorno global inequívoco.
+  if (activas.length !== 1) return null;
+  const organizacion = activas[0];
+  if (!organizacion) return null;
+  const tenant = await db.query.tenantsQlik.findFirst({
+    where: and(
+      eq(tenantsQlik.organizacionId, organizacion.id),
+      eq(tenantsQlik.estado, "activo"),
+      eq(tenantsQlik.esPrincipal, true),
+    ),
+  });
+  return tenant
+    ? {
+        id: tenant.id,
+        host: tenant.host,
+        estado: tenant.estado as "activo" | "desconectado" | "suspendido",
+      }
+    : null;
+}
+
+export async function listarEntornosLogin(
+  db: ConexionDb,
+): Promise<EntornoLogin[]> {
+  const organizacionesActivas = await db.query.organizaciones.findMany({
+    where: eq(organizaciones.estado, "activa"),
+  });
+  if (organizacionesActivas.length === 0) return [];
+  const nombrePorOrganizacion = new Map(
+    organizacionesActivas.map((org) => [org.id, org.nombre]),
+  );
+  const tenants = await db.query.tenantsQlik.findMany({
+    where: eq(tenantsQlik.estado, "activo"),
+  });
+  return tenants
+    .flatMap((tenant) => {
+      const organizacionNombre = nombrePorOrganizacion.get(
+        tenant.organizacionId,
+      );
+      if (!organizacionNombre) return [];
+      return [
+        {
+          id: tenant.id,
+          nombre: tenant.nombre,
+          organizacionNombre,
+          esPrincipal: tenant.esPrincipal,
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        a.organizacionNombre.localeCompare(b.organizacionNombre) ||
+        Number(b.esPrincipal) - Number(a.esPrincipal) ||
+        (a.nombre ?? "").localeCompare(b.nombre ?? ""),
+    );
 }
 
 export async function obtenerTenantPorCorreoUsuario(

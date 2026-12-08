@@ -137,6 +137,8 @@ k8J3z7X2mN9pQ4vR6tY1wB5cD0eF8gH2iJ4kL6mO0=
 
 ### 1. Inicio de sesión (`GET /api/auth/qlik/iniciar`)
 
+Acepta `entorno={id}` (entorno registrado), `host={host}` (validado contra tenants registrados) o ninguno de los dos (usa el tenant principal de la única organización activa). El navegador nunca elige libremente un destino OAuth.
+
 1. Backend genera `state` (32 bytes hex aleatorios)
 2. Backend genera `code_verifier` (64 bytes base64url)
 3. Backend calcula `code_challenge` = `BASE64URL(SHA256(code_verifier))`
@@ -152,7 +154,12 @@ https://{host}/oauth/authorize
   &code_challenge={challenge}
   &code_challenge_method=S256
   &scope=user_default offline_access identity.name:read identity.email:read identity.subject:read identity.picture:read
+  &login_hint={correo}   # solo en /iniciar-por-correo
 ```
+
+`login_hint` es únicamente una pista para el proveedor de identidad. La identidad real se toma de `/api/v1/users/me` y las reglas de pertenencia se aplican después. Algunos IdP SAML/OIDC ignoran `login_hint`; verifícalo en el tenant de desarrollo antes de declarar eliminado el doble login.
+
+`GET /api/auth/qlik/entornos` devuelve los entornos activos (`id`, nombre de organización, nombre del entorno y marca de principal) sin hosts ni secretos. El frontend recuerda el último `id` en `localStorage`; ese identificador no es prueba de autorización.
 
 ### 2. Autenticación en Qlik
 
@@ -346,8 +353,8 @@ El endpoint `GET /api/auth/qlik/sesion`:
    - `token_sesion_hash` = hash calculado
    - `expira_en` > NOW()
    - `revocada_en` IS NULL
-4. Si es válida, retorna datos del usuario e identidad Qlik
-5. Si no, retorna 401 y elimina la cookie
+4. Si es válida, refresca el access token con `grant_type=refresh_token` cuando expiró y guarda la rotación con control de versión (una sola renovación por identidad en vuelo)
+5. Si el refresh token fue revocado o no existe, retorna 401 y elimina la cookie
 
 ### Cierre de sesión
 
@@ -357,9 +364,13 @@ El endpoint `POST /api/auth/qlik/cerrar-sesion`:
 2. Marca la sesión como revocada (`revocada_en = NOW()`)
 3. Elimina la cookie
 
+Solo cierra la sesión local de Qlik Report; no revoca la sesión corporativa en Qlik Cloud ni en el IdP.
+
 ### Cómo derivar el tenant
 
-El middleware `obtenerTenantDesdeSesion()` resuelve:
+`listarEntornosLogin()` resuelve los entornos públicos desde `organizaciones` activas y `tenants_qlik` activos. El entorno predeterminado es el `es_principal` de la única organización activa; con varias organizaciones no se asume uno.
+
+Para una sesión existente, el middleware `obtenerTenantDesdeSesion()` resuelve:
 
 ```
 sesion_usuario → identidad_qlik → tenants_qlik → { tenantId, tenantHost }

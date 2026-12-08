@@ -1,11 +1,19 @@
 import { clienteApi } from "@/compartido/api/cliente";
 import type {
+  EntornoLogin,
   SesionPublica,
   TenantSesionDisponible,
 } from "@qlik/contratos/autenticacion";
 
 export function obtenerSesion() {
   return clienteApi.get<SesionPublica>("/auth/qlik/sesion");
+}
+
+export function obtenerEntornos() {
+  return clienteApi.get<{
+    entornos: EntornoLogin[];
+    predeterminadoId: string | null;
+  }>("/auth/qlik/entornos", { signal: AbortSignal.timeout(10_000) });
 }
 
 export function cerrarSesion() {
@@ -30,18 +38,40 @@ interface RespuestaIniciarSesion {
 
 export async function iniciarSesion(
   host: string,
+  retorno?: string,
 ): Promise<RespuestaIniciarSesion> {
   return solicitarInicio(
-    `/api/auth/qlik/iniciar?host=${encodeURIComponent(host)}&format=json`,
+    `/api/auth/qlik/iniciar?${parametrosInicio({ host }, retorno)}`,
   );
 }
 
 export async function iniciarSesionPorCorreo(
   correo: string,
+  retorno?: string,
 ): Promise<RespuestaIniciarSesion> {
   return solicitarInicio(
-    `/api/auth/qlik/iniciar-por-correo?correo=${encodeURIComponent(correo)}&format=json`,
+    `/api/auth/qlik/iniciar-por-correo?${parametrosInicio({ correo }, retorno)}`,
   );
+}
+
+export async function iniciarSesionPorEntorno(
+  entorno: string,
+  retorno?: string,
+): Promise<RespuestaIniciarSesion> {
+  return solicitarInicio(
+    `/api/auth/qlik/iniciar?${parametrosInicio({ entorno }, retorno)}`,
+  );
+}
+
+function parametrosInicio(
+  valores: Record<string, string>,
+  retorno?: string,
+): string {
+  return new URLSearchParams({
+    ...valores,
+    ...(retorno ? { retorno } : {}),
+    format: "json",
+  }).toString();
 }
 
 export async function iniciarVerificacionOauth(
@@ -59,7 +89,10 @@ export async function iniciarVerificacionOauth(
 async function solicitarInicio(ruta: string): Promise<RespuestaIniciarSesion> {
   let res: Response;
   try {
-    res = await fetch(ruta, { headers: { Accept: "application/json" } });
+    res = await fetch(ruta, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
   } catch {
     throw new Error(
       "No se pudo conectar con el servidor. Verifica tu conexión e inténtalo nuevamente.",

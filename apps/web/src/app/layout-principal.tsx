@@ -9,6 +9,7 @@ import {
   cerrarSesion,
   obtenerSesion,
 } from "@/modulos/autenticacion/api";
+import { recordarEntorno } from "@/modulos/autenticacion/entorno-recordado";
 import {
   decidirAccionSesionWebQlik,
   verificarSesionWebQlik,
@@ -151,9 +152,20 @@ export function LayoutPrincipal() {
   }, [consulta.data, esLogin, esSetup, mostrarError, navegar, queryClient]);
 
   useEffect(() => {
+    if (consulta.data) recordarEntorno(consulta.data.tenantActivoId);
+  }, [consulta.data]);
+
+  useEffect(() => {
     if (!esLogin && consulta.error instanceof ErrorClienteApi) {
       if (consulta.error.estado === 401)
-        navegar({ to: "/login", replace: true });
+        navegar({
+          to: "/login",
+          search: {
+            motivo: "sesion",
+            retorno: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+          },
+          replace: true,
+        });
       else mostrarError(consulta.error.message);
     }
   }, [consulta.error, esLogin, mostrarError, navegar]);

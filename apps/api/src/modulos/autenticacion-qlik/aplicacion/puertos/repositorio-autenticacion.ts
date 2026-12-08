@@ -20,6 +20,18 @@ export interface TenantQlikAutenticable {
   estado: "activo" | "desconectado" | "suspendido";
 }
 
+export interface EntornoLogin {
+  id: string;
+  nombre: string | null;
+  organizacionNombre: string;
+  esPrincipal: boolean;
+}
+
+export interface TokenRefrescoQlik {
+  token: string;
+  version: number;
+}
+
 export interface DatosNuevaSesion {
   tenantQlikId: string;
   hostTenant: string;
@@ -35,10 +47,21 @@ export interface RepositorioAutenticacion {
   obtenerTenantPorCorreoUsuario(
     correo: string,
   ): Promise<TenantQlikAutenticable | null>;
+  obtenerEntornoPredeterminado(): Promise<TenantQlikAutenticable | null>;
+  listarEntornosLogin(): Promise<EntornoLogin[]>;
   guardarAcceso(datos: DatosNuevaSesion): Promise<{ tokenSesion: string }>;
   consultarSesion(tokenSesion: string): Promise<SesionPublica | null>;
   obtenerInfoSesion(tokenSesion: string): Promise<InfoSesion | null>;
   obtenerCredenciales(infoSesion: InfoSesion): Promise<CredencialesQlik | null>;
+  obtenerTokenRefresco(
+    infoSesion: InfoSesion,
+  ): Promise<TokenRefrescoQlik | null>;
+  guardarTokensRenovados(
+    infoSesion: InfoSesion,
+    tokens: TokensQlik,
+    versionEsperada: number,
+  ): Promise<boolean>;
+  marcarCredencialInvalida(infoSesion: InfoSesion): Promise<void>;
   listarTenantsDisponibles(
     tokenSesion: string,
   ): Promise<import("../../dominio/modelos.js").TenantSesionDisponible[]>;

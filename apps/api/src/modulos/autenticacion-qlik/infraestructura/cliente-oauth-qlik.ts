@@ -58,9 +58,13 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
     return crypto.createHash("sha256").update(verificador).digest("base64url");
   }
 
-  obtenerUrlAutorizacion(estado: string, desafio: string): string {
+  obtenerUrlAutorizacion(
+    estado: string,
+    desafio: string,
+    loginHint?: string,
+  ): string {
     const url = new URL("/oauth/authorize", this.origen);
-    url.search = new URLSearchParams({
+    const parametros = new URLSearchParams({
       response_type: "code",
       client_id: this.clienteId,
       redirect_uri: this.uriRedireccion,
@@ -68,7 +72,9 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
       code_challenge: desafio,
       code_challenge_method: "S256",
       scope: this.scopes,
-    }).toString();
+    });
+    if (loginHint) parametros.set("login_hint", loginHint);
+    url.search = parametros.toString();
     return url.toString();
   }
 
@@ -103,16 +109,36 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
       );
     }
 
-    try {
-      return mapearTokensOAuth(datos);
-    } catch {
+    return mapearRespuestaToken(datos, respuesta.status);
+  }
+
+  async renovarToken(tokenRefresco: string): Promise<TokensQlik> {
+    const respuesta = await this.solicitar(
+      "token",
+      new URL("/oauth/token", this.origen),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        signal: AbortSignal.timeout(this.timeoutMs),
+        body: new URLSearchParams({
+          grant_type: "refresh_token",
+          refresh_token: tokenRefresco,
+          client_id: this.clienteId,
+          client_secret: this.clienteSecreto,
+        }),
+      },
+    );
+
+    const datos = await leerJsonSeguro(respuesta);
+    if (!respuesta.ok) {
       throw new ErrorOAuthQlik(
         "token",
         respuesta.status,
-        "respuesta sin access_token o expires_in",
-        "respuesta_invalida",
+        extraerDetalleError(datos),
       );
     }
+
+    return mapearRespuestaToken(datos, respuesta.status);
   }
 
   private async solicitar(
@@ -172,6 +198,22 @@ export class ClienteOAuthQlik implements PuertoOAuthQlik {
       ...(correo ? { correo } : {}),
       ...(avatarUrl ? { avatarUrl } : {}),
     };
+  }
+}
+
+function mapearRespuestaToken(
+  datos: Record<string, unknown>,
+  estadoHttp: number,
+): TokensQlik {
+  try {
+    return mapearTokensOAuth(datos);
+  } catch {
+    throw new ErrorOAuthQlik(
+      "token",
+      estadoHttp,
+      "respuesta sin access_token o expires_in",
+      "respuesta_invalida",
+    );
   }
 }
 

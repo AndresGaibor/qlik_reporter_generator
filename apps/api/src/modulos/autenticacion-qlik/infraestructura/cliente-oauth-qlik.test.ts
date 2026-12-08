@@ -21,6 +21,64 @@ describe("ClienteOAuthQlik", () => {
     );
   });
 
+  it("envía login_hint codificado sin alterar PKCE ni state", () => {
+    const cliente = new ClienteOAuthQlik(
+      "cliente",
+      "secreto",
+      "https://app.example.com/api/auth/qlik/callback",
+      "tenant.eu.qlikcloud.com",
+      "user_default offline_access",
+    );
+
+    const url = new URL(
+      cliente.obtenerUrlAutorizacion(
+        "estado",
+        "desafio",
+        "Usuario+Prueba@empresa.com",
+      ),
+    );
+
+    expect(url.searchParams.get("login_hint")).toBe(
+      "Usuario+Prueba@empresa.com",
+    );
+    expect(url.searchParams.get("state")).toBe("estado");
+    expect(url.searchParams.get("code_challenge")).toBe("desafio");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(url.searchParams.get("scope")).toBe("user_default offline_access");
+    expect(url.search).toContain("login_hint=Usuario%2BPrueba%40empresa.com");
+  });
+
+  it("renueva el token con refresh_token y conserva el nuevo refresco", async () => {
+    let cuerpo: URLSearchParams | undefined;
+    const cliente = new ClienteOAuthQlik(
+      "cliente",
+      "secreto",
+      "https://app.example.com/api/auth/qlik/callback",
+      "tenant.eu.qlikcloud.com",
+      undefined,
+      (async (_entrada: RequestInfo | URL, init?: RequestInit) => {
+        cuerpo = init?.body as URLSearchParams;
+        return new Response(
+          JSON.stringify({
+            access_token: "acceso-nuevo",
+            refresh_token: "refresco-nuevo",
+            expires_in: 3600,
+            scope: "user_default",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }) as unknown as typeof fetch,
+    );
+
+    const tokens = await cliente.renovarToken("refresco-viejo");
+
+    expect(cuerpo?.get("grant_type")).toBe("refresh_token");
+    expect(cuerpo?.get("refresh_token")).toBe("refresco-viejo");
+    expect(cuerpo?.get("client_id")).toBe("cliente");
+    expect(tokens.tokenAcceso).toBe("acceso-nuevo");
+    expect(tokens.tokenRefresco).toBe("refresco-nuevo");
+  });
+
   it("conserva la etapa cuando fetch falla por tiempo de espera", async () => {
     const cliente = new ClienteOAuthQlik(
       "cliente",

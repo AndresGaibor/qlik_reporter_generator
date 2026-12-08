@@ -22,6 +22,11 @@ function oauthFalso(): PuertoOAuthQlik {
       expiraEnSegundos: 3600,
       scopes: ["user_default"],
     }),
+    renovarToken: async () => ({
+      tokenAcceso: "token-renovado",
+      expiraEnSegundos: 3600,
+      scopes: ["user_default"],
+    }),
     obtenerUsuario: async () => ({ id: "usuario-qlik" }),
   };
 }
@@ -210,5 +215,113 @@ describe("ServicioAutenticacionQlik dinámico", () => {
     expect(resultado.url).toContain(
       "https://empresa.eu.qlikcloud.com/oauth/authorize",
     );
+  });
+
+  it("transmite el correo declarado como login_hint sin usarlo como identidad", async () => {
+    let loginHint: string | undefined;
+    const repositorio = {
+      obtenerTenantPorCorreoUsuario: async () => tenant,
+      obtenerTenantPorHost: async () => tenant,
+    } as unknown as RepositorioAutenticacion;
+    const servicio = new ServicioAutenticacionQlik(
+      () => ({
+        cliente: {
+          ...oauthFalso(),
+          obtenerUrlAutorizacion: (
+            _estado: string,
+            _desafio: string,
+            hint?: string,
+          ) => {
+            loginHint = hint;
+            return "https://empresa.eu.qlikcloud.com/oauth/authorize";
+          },
+        },
+        origen: "entorno_global" as const,
+      }),
+      repositorio,
+    );
+
+    await servicio.iniciarPorCorreo(" Usuario@Empresa.com ");
+
+    expect(loginHint).toBe("Usuario@Empresa.com");
+  });
+
+  it("resuelve el entorno recordado por id y el predeterminado sin correo", async () => {
+    const hosts: string[] = [];
+    const repositorio = {
+      obtenerTenantPorId: async (id: string) =>
+        id === tenant.id ? tenant : null,
+      obtenerEntornoPredeterminado: async () => tenant,
+      obtenerTenantPorHost: async () => tenant,
+    } as unknown as RepositorioAutenticacion;
+    const servicio = new ServicioAutenticacionQlik((tenantResuelto) => {
+      hosts.push(tenantResuelto.host);
+      return { cliente: oauthFalso(), origen: "entorno_global" as const };
+    }, repositorio);
+
+    await servicio.iniciarPorEntorno(tenant.id);
+    await servicio.iniciarPredeterminado();
+
+    expect(hosts).toEqual([tenant.host, tenant.host]);
+  });
+
+  it("renueva el token una sola vez para solicitudes concurrentes", async () => {
+    const info = {
+      sesionId: "sesion",
+      usuarioId: "usuario",
+      identidadQlikId: "identidad",
+      usuarioIdQlik: "usuario-qlik",
+      tenantId: tenant.id,
+      tenantHost: tenant.host,
+      organizacionId: "organizacion",
+    };
+    let credenciales: { host: string; token: string } | null = null;
+    let renovaciones = 0;
+    const renovacionIniciada = Promise.withResolvers<void>();
+    const permitirRenovacion = Promise.withResolvers<void>();
+    const repositorio = {
+      obtenerInfoSesion: async () => info,
+      obtenerCredenciales: async () => credenciales,
+      obtenerTokenRefresco: async () => ({ token: "refresco", version: 1 }),
+      obtenerTenantPorId: async () => tenant,
+      guardarTokensRenovados: async (
+        _info: unknown,
+        tokens: { tokenAcceso: string },
+      ) => {
+        credenciales = { host: tenant.host, token: tokens.tokenAcceso };
+        return true;
+      },
+    } as unknown as RepositorioAutenticacion;
+    const servicio = new ServicioAutenticacionQlik(
+      () => ({
+        cliente: {
+          ...oauthFalso(),
+          renovarToken: async () => {
+            renovaciones += 1;
+            renovacionIniciada.resolve();
+            await permitirRenovacion.promise;
+            return {
+              tokenAcceso: "acceso-nuevo",
+              tokenRefresco: "refresco-nuevo",
+              expiraEnSegundos: 3600,
+              scopes: ["user_default"],
+            };
+          },
+        },
+        origen: "entorno_global" as const,
+      }),
+      repositorio,
+    );
+
+    const uno = servicio.asegurarCredenciales("sesion");
+    await renovacionIniciada.promise;
+    const dos = servicio.asegurarCredenciales("sesion");
+    permitirRenovacion.resolve();
+
+    const [credencialUno, credencialDos] = await Promise.all([uno, dos]);
+
+    expect(renovaciones).toBe(1);
+    expect(credencialUno?.token).toBe("acceso-nuevo");
+    expect(credencialDos?.token).toBe("acceso-nuevo");
   });
 });

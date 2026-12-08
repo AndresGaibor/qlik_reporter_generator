@@ -19,12 +19,20 @@ import type {
   CredencialesQlik,
   InfoSesion,
   SesionPublica,
+  TokensQlik,
 } from "../dominio/modelos.js";
 import { resolverOrigenAcceso } from "../dominio/resolver-acceso-identidad.js";
 import { resolverEsSuperadministrador } from "../dominio/superadministrador.js";
 import { validarYNormalizarHost } from "../dominio/validador-host-qlik.js";
-import { obtenerCredenciales as obtenerCredencialesHelper } from "./consulta-credenciales-postgres.js";
 import {
+  guardarTokensRenovados as guardarTokensRenovadosHelper,
+  marcarCredencialInvalida as marcarCredencialInvalidaHelper,
+  obtenerCredenciales as obtenerCredencialesHelper,
+  obtenerTokenRefresco as obtenerTokenRefrescoHelper,
+} from "./consulta-credenciales-postgres.js";
+import {
+  listarEntornosLogin,
+  obtenerEntornoPredeterminado,
   obtenerTenantPorCorreoUsuario,
   obtenerTenantPorHost,
   obtenerTenantPorId,
@@ -55,6 +63,14 @@ export class RepositorioAutenticacionPostgres
 
   async obtenerTenantPorCorreoUsuario(correo: string) {
     return obtenerTenantPorCorreoUsuario(this.db, correo, this.superadminMail);
+  }
+
+  async obtenerEntornoPredeterminado() {
+    return obtenerEntornoPredeterminado(this.db);
+  }
+
+  async listarEntornosLogin() {
+    return listarEntornosLogin(this.db);
   }
 
   async guardarAcceso(
@@ -353,6 +369,28 @@ export class RepositorioAutenticacionPostgres
     infoSesion: InfoSesion,
   ): Promise<CredencialesQlik | null> {
     return obtenerCredencialesHelper(this.db, this.cifrado, infoSesion);
+  }
+
+  async obtenerTokenRefresco(infoSesion: InfoSesion) {
+    return obtenerTokenRefrescoHelper(this.db, this.cifrado, infoSesion);
+  }
+
+  async guardarTokensRenovados(
+    infoSesion: InfoSesion,
+    tokens: TokensQlik,
+    versionEsperada: number,
+  ) {
+    return guardarTokensRenovadosHelper(
+      this.db,
+      this.cifrado,
+      infoSesion,
+      tokens,
+      versionEsperada,
+    );
+  }
+
+  async marcarCredencialInvalida(infoSesion: InfoSesion) {
+    return marcarCredencialInvalidaHelper(this.db, infoSesion);
   }
 
   async listarTenantsDisponibles(tokenSesion: string) {

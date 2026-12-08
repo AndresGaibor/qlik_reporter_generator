@@ -10,7 +10,10 @@ import type {
   EntradaIntentoLogin,
   PuertoDiagnosticoAutenticacion,
 } from "../aplicacion/puertos/puerto-diagnostico-autenticacion.js";
-import type { ServicioAutenticacionQlik } from "../aplicacion/servicio-autenticacion.js";
+import type {
+  InicioOAuthQlik,
+  ServicioAutenticacionQlik,
+} from "../aplicacion/servicio-autenticacion.js";
 import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 
 const COOKIE_SESION = "sesion_usuario";
@@ -63,21 +66,34 @@ export function crearRutasAutenticacionQlik(
     }
   };
 
+  rutas.get("/entornos", async (c) => {
+    const [entornos, predeterminadoId] = await Promise.all([
+      servicio.listarEntornosLogin(),
+      servicio.obtenerEntornoPredeterminadoId().catch(() => null),
+    ]);
+    return responderExito(c, {
+      entornos,
+      predeterminadoId: entornos.some((e) => e.id === predeterminadoId)
+        ? predeterminadoId
+        : null,
+    });
+  });
+
   rutas.get("/iniciar", async (c) => {
     const host = c.req.query("host")?.trim();
-    if (!host) {
-      return responderError(c, "Debes indicar el host del tenant Qlik", 400, {
-        codigo: "TENANT_QLIK_REQUERIDO",
-      });
-    }
+    const entorno = c.req.query("entorno")?.trim();
     const intento = await registrarIntento(c, {
       metodo: "qlik_oauth",
       proposito: "login",
       correoDeclarado: null,
     });
-    let inicio: Awaited<ReturnType<ServicioAutenticacionQlik["iniciar"]>>;
+    let inicio: InicioOAuthQlik;
     try {
-      inicio = await servicio.iniciar(host);
+      inicio = entorno
+        ? await servicio.iniciarPorEntorno(entorno)
+        : host
+          ? await servicio.iniciar(host)
+          : await servicio.iniciarPredeterminado();
     } catch (error) {
       await cerrarIntento(intento, {
         resultado: "fallido",
@@ -407,8 +423,8 @@ export function crearRutasAutenticacionQlik(
         codigo: "SESION_INVALIDA",
       });
     }
-    const credencialesValidas = await servicio.verificarCredenciales(token);
-    if (!credencialesValidas) {
+    const credenciales = await servicio.asegurarCredenciales(token);
+    if (!credenciales) {
       deleteCookie(c, COOKIE_SESION, cookieSegura);
       return responderError(c, "El tenant activo requiere conexión Qlik", 401, {
         codigo: "CREDENCIALES_QLIK_INVALIDAS",
@@ -471,6 +487,12 @@ function normalizarRutaRetorno(ruta?: string): string | undefined {
     return undefined;
   }
   if (!valor.startsWith("/") || valor.startsWith("//")) return undefined;
+  if (
+    valor === "/login" ||
+    valor.startsWith("/login?") ||
+    valor.startsWith("/login#")
+  )
+    return undefined;
   return valor;
 }
 

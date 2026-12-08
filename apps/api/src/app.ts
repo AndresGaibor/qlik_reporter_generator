@@ -195,15 +195,17 @@ export async function crearAplicacion(
     dependencias.resolverQlik ??
     (async (c) => {
       const contexto = await resolverContextoSolicitud(c);
-      const credenciales = await repositorioAutenticacion.obtenerCredenciales({
-        sesionId: contexto.sesionId,
-        usuarioId: contexto.usuarioId,
-        identidadQlikId: contexto.identidadQlikId,
-        usuarioIdQlik: contexto.usuarioIdQlik,
-        tenantId: contexto.tenantQlikId,
-        tenantHost: contexto.tenantHost,
-        organizacionId: contexto.organizacionId,
-      });
+      const tokenSesion = getCookie(c, "sesion_usuario") ?? "";
+      const credenciales =
+        (await repositorioAutenticacion.obtenerCredenciales({
+          sesionId: contexto.sesionId,
+          usuarioId: contexto.usuarioId,
+          identidadQlikId: contexto.identidadQlikId,
+          usuarioIdQlik: contexto.usuarioIdQlik,
+          tenantId: contexto.tenantQlikId,
+          tenantHost: contexto.tenantHost,
+          organizacionId: contexto.organizacionId,
+        })) ?? (await servicioAutenticacion.asegurarCredenciales(tokenSesion));
       if (!credenciales)
         throw new ErrorNoAutorizado("El tenant activo requiere conexión Qlik");
       return new ClienteHttpQlik(credenciales.host, credenciales.token);
@@ -314,6 +316,12 @@ export async function crearAplicacion(
   aplicacion.use(
     "*",
     crearMiddlewareLimiteSolicitudes([
+      {
+        ruta: "/api/auth/qlik/entornos",
+        metodos: ["GET"],
+        maximo: 30,
+        ventanaMs: 60_000,
+      },
       {
         ruta: "/api/auth/qlik/iniciar",
         metodos: ["GET"],

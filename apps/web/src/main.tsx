@@ -9,9 +9,15 @@ import { router } from "./app/router";
 
 clienteApi.onUnauthorized = () => {
   clienteConsultas.clear();
+  const enLogin = window.location.pathname === "/login";
   router.navigate({
     to: "/login",
-    search: { motivo: "sesion" },
+    search: enLogin
+      ? { motivo: "sesion" }
+      : {
+          motivo: "sesion",
+          retorno: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+        },
     replace: true,
   });
 };
