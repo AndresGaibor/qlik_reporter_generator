@@ -38,6 +38,62 @@ describe.skipIf(saltar)(
       await cliente?.end({ timeout: 5 });
     });
 
+    it("recupera una creación parcial por tenant y usuario sin duplicar", async () => {
+      if (!idempotencia) return;
+      const operacionId = randomUUID();
+      const clavCreacion = `${orgId}:${randomUUID()}`;
+      const detalle = {
+        operacionId,
+        etapa: "admitida",
+        tenantId: "tenant-creacion",
+        usuarioId: "usuario-creacion",
+      };
+      expect(
+        await idempotencia.reservar(
+          {
+            organizacionId: orgId,
+            alcance: "creacion-dataflow-test",
+            clave: clavCreacion,
+            hashSolicitud: "c".repeat(64),
+          },
+          new Date(Date.now() + 60_000),
+          detalle,
+        ),
+      ).toBe("iniciada");
+      expect(
+        await idempotencia.actualizarCreacion?.(
+          orgId,
+          "creacion-dataflow-test",
+          clavCreacion,
+          operacionId,
+          "admitida",
+          "procesando",
+          { ...detalle, etapa: "copia_enviada" },
+        ),
+      ).toBe(true);
+      const pendiente = await idempotencia.buscarPendiente?.(
+        orgId,
+        "creacion-dataflow-test",
+        "tenant-creacion",
+        "usuario-creacion",
+      );
+      expect(pendiente?.respuesta).toMatchObject({
+        operacionId,
+        etapa: "copia_enviada",
+      });
+      expect(
+        await idempotencia.actualizarCreacion?.(
+          orgId,
+          "creacion-dataflow-test",
+          clavCreacion,
+          operacionId,
+          "admitida",
+          "procesando",
+          { ...detalle, etapa: "duplicada" },
+        ),
+      ).toBe(false);
+    });
+
     it("solo una de dos reservas concurrentes gana y una respuesta tardía no pisa a la siguiente", async () => {
       if (!idempotencia) return;
       const a = {
