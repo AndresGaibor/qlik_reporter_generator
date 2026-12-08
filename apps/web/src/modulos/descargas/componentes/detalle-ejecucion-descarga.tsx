@@ -3,6 +3,7 @@ import { Icon } from "@/compartido/componentes/ui/icon";
 import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+import { mensajeOperativo } from "@/compartido/utiles/mensajes-error";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { AlertTriangle, Download, FileSpreadsheet, Share2 } from "lucide-react";
 import { useState } from "react";
@@ -108,7 +109,6 @@ export function DetalleEjecucionDescarga({
 
       <PageHeader
         title={ejecucion.reporteNombre}
-        description={`Ejecución del ${formatearFechaISO(ejecucion.creadoEn)}.`}
         actions={
           !fallida &&
           (puedeVerReporte || (puedeCompartir && puedeDescargar)) ? (
@@ -166,7 +166,10 @@ export function DetalleEjecucionDescarga({
             No se pudo completar el reporte
           </h2>
           <p className="mt-1 text-sm text-ink-700">
-            {causaOperativa(ejecucion.mensajeError)}
+            {mensajeOperativo(
+              ejecucion.mensajeError,
+              "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución.",
+            )}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {puedeVerReporte && (
@@ -198,14 +201,14 @@ export function DetalleEjecucionDescarga({
               Resumen de la ejecución
             </h2>
             <p className="mt-3 text-sm text-ink-700 sm:hidden">
-              {registros ?? "—"} registros ·{" "}
+              {registros ?? "—"} registros de la ejecución ·{" "}
               {archivosNormalizados != null
                 ? archivosNormalizados
                 : (resumen.archivos ?? "—")}{" "}
               archivos · {duracion ?? "—"}
             </p>
             <dl className="mt-4 hidden grid-cols-2 gap-x-6 gap-y-4 sm:grid lg:grid-cols-3">
-              <Dato etiqueta="Registros exportados" valor={registros} />
+              <Dato etiqueta="Registros de la ejecución" valor={registros} />
               <Dato
                 etiqueta="Archivos"
                 valor={
@@ -260,11 +263,6 @@ export function DetalleEjecucionDescarga({
               <h2 className="text-xl font-semibold text-ink-900">
                 Archivos originales
               </h2>
-              {puedeDescargar && (
-                <p className="mt-1 text-sm text-ink-500">
-                  No usan la configuración de descarga anterior.
-                </p>
-              )}
             </div>
             {resultado === "eliminado" ? (
               <EstadoVacio
@@ -308,6 +306,7 @@ export function DetalleEjecucionDescarga({
               <ArchivosNormalizados
                 partes={partes.data?.partes ?? []}
                 ejecucionId={ejecucion.id}
+                inicialmenteAbierto={!puedeDescargar}
               />
             )}
           </section>
@@ -378,6 +377,7 @@ function PreparandoArchivos({
 function ArchivosNormalizados({
   partes,
   ejecucionId,
+  inicialmenteAbierto,
 }: {
   partes: Array<{
     numero: number;
@@ -386,7 +386,9 @@ function ArchivosNormalizados({
     url: string;
   }>;
   ejecucionId: string;
+  inicialmenteAbierto: boolean;
 }) {
+  const [abierto, setAbierto] = useState(inicialmenteAbierto);
   if (partes.length === 0) {
     return (
       <EstadoVacio
@@ -439,32 +441,32 @@ function ArchivosNormalizados({
     </div>
   );
   return (
-    <div className="overflow-hidden rounded-lg border border-line-200 bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-200 bg-app/50 px-4 py-3">
-        <p className="text-sm font-semibold text-ink-800">
+    <details
+      open={abierto}
+      onToggle={(evento) => setAbierto(evento.currentTarget.open)}
+      className="overflow-hidden rounded-lg border border-line-200 bg-surface"
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-b border-line-200 bg-app/50 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+        <span className="text-sm font-semibold text-ink-800">
           {partes.length} {partes.length === 1 ? "archivo" : "archivos"} ·{" "}
           {formatearTamano(tamano)}
-        </p>
-        <Tooltip contenido="Descarga todos los archivos existentes en un ZIP.">
+        </span>
+        <span className="text-sm font-medium text-brand-700">
+          {abierto ? "Ocultar" : "Ver archivos"}
+        </span>
+      </summary>
+      <div className="flex justify-end border-b border-line-200 px-4 py-2">
+        <Tooltip contenido="Descarga los archivos originales en un ZIP.">
           <Button asChild variant="outline" size="sm">
             <a href={urlZipEjecucion(ejecucionId)}>
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Descargar todos (.zip)
+              Descargar originales (.zip)
             </a>
           </Button>
         </Tooltip>
       </div>
-      {partes.length > 8 ? (
-        <details>
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-            Ver los {partes.length} archivos
-          </summary>
-          {lista}
-        </details>
-      ) : (
-        lista
-      )}
-    </div>
+      {lista}
+    </details>
   );
 }
 
@@ -479,15 +481,4 @@ function SkeletonArchivos() {
       ))}
     </div>
   );
-}
-
-function causaOperativa(mensaje: string | null): string {
-  if (
-    mensaje &&
-    /referencia|reference|tabla|table|columna|column|dataset/i.test(mensaje) &&
-    /inválid|invalid|no existe|not found|missing|unknown/i.test(mensaje)
-  ) {
-    return "La consulta contiene una referencia que no es válida.";
-  }
-  return "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución.";
 }

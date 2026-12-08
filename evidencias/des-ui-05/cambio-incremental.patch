@@ -1,0 +1,3620 @@
+diff --git a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+index d01dff7..f7c4b6f 100644
+--- a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+@@ -4,7 +4,7 @@ import { PageHeader } from "@/compartido/componentes/ui/page-header";
+ import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
+ import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+ import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
+-import { Download, FileSpreadsheet, Share2 } from "lucide-react";
++import { AlertTriangle, Download, FileSpreadsheet, Share2 } from "lucide-react";
+ import { useState } from "react";
+ import { urlZipEjecucion } from "../api";
+ import { usePartesNormalizadas } from "../hooks/use-descargas";
+@@ -139,10 +139,10 @@ export function DetalleEjecucionDescarga({
+ 
+       {(!fallida || ejecucion.propietarioCorreo) && (
+         <div className="flex flex-wrap items-center gap-2">
+-          {!fallida && (
++          {!fallida && resultado !== "disponible" && (
+             <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+           )}
+-          {!fallida && estadoResultado && resultado !== "error_parcial" && (
++          {!fallida && resultado !== "error_parcial" && estadoResultado && (
+             <StatusBadge
+               tono={estadoResultado.tono}
+               etiqueta={estadoResultado.etiqueta}
+@@ -158,7 +158,11 @@ export function DetalleEjecucionDescarga({
+ 
+       {fallida ? (
+         <section className="rounded-lg border border-red-200 bg-surface p-5">
+-          <h2 className="text-xl font-semibold text-ink-900">
++          <h2 className="flex items-center gap-2 text-xl font-semibold text-ink-900">
++            <AlertTriangle
++              className="h-5 w-5 shrink-0 text-danger-600"
++              aria-hidden="true"
++            />
+             No se pudo completar el reporte
+           </h2>
+           <p className="mt-1 text-sm text-ink-700">
+@@ -170,6 +174,9 @@ export function DetalleEjecucionDescarga({
+                 Volver al reporte
+               </Button>
+             )}
++            <Button variant="ghost" size="sm" onClick={onVolver}>
++              Volver a Descargas
++            </Button>
+           </div>
+         </section>
+       ) : activa ? (
+@@ -187,7 +194,7 @@ export function DetalleEjecucionDescarga({
+       ) : (
+         <>
+           <section className="rounded-lg border border-line-200 bg-surface p-5">
+-            <h2 className="text-xl font-semibold text-ink-900">
++            <h2 className="text-base font-semibold text-ink-800">
+               Resumen de la ejecución
+             </h2>
+             <p className="mt-3 text-sm text-ink-700 sm:hidden">
+@@ -237,10 +244,13 @@ export function DetalleEjecucionDescarga({
+           {puedeDescargar && (
+             <FormatosDescarga
+               ejecucionId={ejecucion.id}
++              parcial={resultado === "error_parcial"}
+               totalRegistros={
+-                ejecucion.filasExportadas ??
+-                ejecucion.resultado?.filasExportadas ??
+-                null
++                resultado === "error_parcial"
++                  ? null
++                  : (ejecucion.filasExportadas ??
++                    ejecucion.resultado?.filasExportadas ??
++                    null)
+               }
+             />
+           )}
+@@ -248,7 +258,7 @@ export function DetalleEjecucionDescarga({
+           <section className="space-y-3" aria-label="Archivos de la ejecución">
+             <div>
+               <h2 className="text-xl font-semibold text-ink-900">
+-                Archivos generados en esta ejecución
++                Archivos originales
+               </h2>
+               {puedeDescargar && (
+                 <p className="mt-1 text-sm text-ink-500">
+@@ -298,7 +308,6 @@ export function DetalleEjecucionDescarga({
+               <ArchivosNormalizados
+                 partes={partes.data?.partes ?? []}
+                 ejecucionId={ejecucion.id}
+-                filas={partes.data?.filas ?? null}
+               />
+             )}
+           </section>
+@@ -369,7 +378,6 @@ function PreparandoArchivos({
+ function ArchivosNormalizados({
+   partes,
+   ejecucionId,
+-  filas,
+ }: {
+   partes: Array<{
+     numero: number;
+@@ -378,7 +386,6 @@ function ArchivosNormalizados({
+     url: string;
+   }>;
+   ejecucionId: string;
+-  filas: string | null;
+ }) {
+   if (partes.length === 0) {
+     return (
+@@ -399,13 +406,44 @@ function ArchivosNormalizados({
+     );
+   }
+   const tamano = partes.reduce((total, parte) => total + parte.tamano, 0);
++  const lista = (
++    <div className="divide-y divide-line-200">
++      {partes.map((parte, indice) => (
++        <div
++          key={parte.nombre}
++          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
++        >
++          <div className="flex min-w-0 items-center gap-3">
++            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-ink-500">
++              <Icon name="file-text" size="sm" />
++            </span>
++            <div className="min-w-0">
++              <p className="text-sm font-medium text-ink-800">
++                {presentarNombreArchivo(parte.nombre, indice, partes.length)}
++              </p>
++              <p className="mt-0.5 truncate font-mono text-xs text-ink-400">
++                {parte.nombre} · {formatearTamano(parte.tamano)}
++              </p>
++            </div>
++          </div>
++          <Tooltip contenido="Descarga este archivo de la ejecución.">
++            <Button asChild variant="outline" size="sm">
++              <a href={parte.url} download={parte.nombre}>
++                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
++                Descargar
++              </a>
++            </Button>
++          </Tooltip>
++        </div>
++      ))}
++    </div>
++  );
+   return (
+     <div className="overflow-hidden rounded-lg border border-line-200 bg-surface">
+       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-200 bg-app/50 px-4 py-3">
+         <p className="text-sm font-semibold text-ink-800">
+           {partes.length} {partes.length === 1 ? "archivo" : "archivos"} ·{" "}
+           {formatearTamano(tamano)}
+-          {filas ? ` · ${formatearCantidadGrande(filas)} registros` : ""}
+         </p>
+         <Tooltip contenido="Descarga todos los archivos existentes en un ZIP.">
+           <Button asChild variant="outline" size="sm">
+@@ -416,36 +454,16 @@ function ArchivosNormalizados({
+           </Button>
+         </Tooltip>
+       </div>
+-      <div className="divide-y divide-line-200">
+-        {partes.map((parte, indice) => (
+-          <div
+-            key={parte.nombre}
+-            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+-          >
+-            <div className="flex min-w-0 items-center gap-3">
+-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-ink-500">
+-                <Icon name="file-text" size="sm" />
+-              </span>
+-              <div className="min-w-0">
+-                <p className="text-sm font-medium text-ink-800">
+-                  {presentarNombreArchivo(parte.nombre, indice, partes.length)}
+-                </p>
+-                <p className="mt-0.5 truncate font-mono text-xs text-ink-400">
+-                  {parte.nombre} · {formatearTamano(parte.tamano)}
+-                </p>
+-              </div>
+-            </div>
+-            <Tooltip contenido="Descarga este archivo de la ejecución.">
+-              <Button asChild variant="outline" size="sm">
+-                <a href={parte.url} download={parte.nombre}>
+-                  <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+-                  Descargar
+-                </a>
+-              </Button>
+-            </Tooltip>
+-          </div>
+-        ))}
+-      </div>
++      {partes.length > 8 ? (
++        <details>
++          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
++            Ver los {partes.length} archivos
++          </summary>
++          {lista}
++        </details>
++      ) : (
++        lista
++      )}
+     </div>
+   );
+ }
+diff --git a/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx b/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx
+index e83f0a4..bcd7e65 100644
+--- a/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx
+@@ -1,7 +1,7 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Input } from "@/compartido/componentes/ui/input";
+ import { Download } from "lucide-react";
+-import { useState } from "react";
++import { useEffect, useState } from "react";
+ import {
+   urlCsvUnicoEjecucion,
+   urlXlsxUnicoEjecucion,
+@@ -51,16 +51,25 @@ function normalizar(config: PreferenciasDescarga): PreferenciasDescarga {
+ export function FormatosDescarga({
+   ejecucionId,
+   totalRegistros,
++  parcial = false,
+ }: {
+   ejecucionId: string;
+   totalRegistros: string | null;
++  parcial?: boolean;
+ }) {
+   const iniciales = leerPreferenciasDescarga();
+   const [config, setConfig] = useState<PreferenciasDescarga>(iniciales);
+   const [aplicada, setAplicada] = useState<PreferenciasDescarga>(iniciales);
+   const [editando, setEditando] = useState(false);
++  const [recordar, setRecordar] = useState(false);
+   const [feedback, setFeedback] = useState<string | null>(null);
+ 
++  useEffect(() => {
++    if (feedback !== "Descarga solicitada.") return;
++    const temporizador = window.setTimeout(() => setFeedback(null), 4_000);
++    return () => window.clearTimeout(temporizador);
++  }, [feedback]);
++
+   const total =
+     totalRegistros && /^\d+$/.test(totalRegistros)
+       ? BigInt(totalRegistros)
+@@ -126,8 +135,9 @@ export function FormatosDescarga({
+         ? "1 archivo Excel en un ZIP"
+         : `${archivosBorrador ?? "Varios"} archivos Excel en un ZIP`;
+ 
+-  const etiquetaAccion =
+-    distribucionAplicada === "unico"
++  const etiquetaAccion = parcial
++    ? "Descargar resultados disponibles"
++    : distribucionAplicada === "unico"
+       ? formatoAplicado === "csv"
+         ? "Descargar CSV"
+         : "Descargar Excel"
+@@ -146,34 +156,36 @@ export function FormatosDescarga({
+ 
+   function abrirConfiguracion() {
+     setConfig(aplicada);
++    setRecordar(false);
+     setEditando(true);
+     setFeedback(null);
+   }
+ 
+   function cancelar() {
+     setConfig(aplicada);
++    setRecordar(false);
+     setEditando(false);
+     setFeedback(null);
+   }
+ 
+   function aplicar() {
+     if (error) return;
+-    setAplicada(config);
+-    setEditando(false);
+-    setFeedback(null);
+-  }
+-
+-  function guardarPreferencias() {
+-    if (error) return;
+-    try {
+-      guardarPreferenciasDescarga(normalizar(config));
+-    } catch {
+-      setFeedback("No se pudieron guardar las preferencias en este navegador.");
+-      return;
++    const paraGuardar =
++      formatoBorrador === "xlsx" && !excelUnicoPermitido
++        ? { ...config, distribucionExcel: "dividir" as const }
++        : config;
++    let aviso: string | null = null;
++    if (recordar) {
++      try {
++        guardarPreferenciasDescarga(normalizar(paraGuardar));
++      } catch {
++        aviso = "No se pudieron guardar las preferencias en este navegador.";
++      }
+     }
+-    setAplicada(config);
++    setAplicada(recordar ? paraGuardar : config);
++    setRecordar(false);
+     setEditando(false);
+-    setFeedback("Preferencias guardadas.");
++    setFeedback(aviso);
+   }
+ 
+   return (
+@@ -222,7 +234,7 @@ export function FormatosDescarga({
+                 </a>
+               </Button>
+               <Button variant="outline" onClick={abrirConfiguracion}>
+-                Cambiar formato
++                Configurar descarga
+               </Button>
+             </div>
+           </div>
+@@ -389,19 +401,21 @@ export function FormatosDescarga({
+               </p>
+             )}
+ 
+-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
++            <div className="mt-4 flex flex-wrap items-center gap-3">
++              <label className="mr-auto flex items-center gap-2 text-sm text-ink-700">
++                <input
++                  type="checkbox"
++                  className="accent-brand-600"
++                  checked={recordar}
++                  onChange={(evento) => setRecordar(evento.target.checked)}
++                />
++                Guardar como mi preferencia
++              </label>
+               <Button variant="ghost" onClick={cancelar}>
+                 Cancelar
+               </Button>
+-              <Button
+-                variant="outline"
+-                disabled={Boolean(error)}
+-                onClick={guardarPreferencias}
+-              >
+-                Guardar preferencias
+-              </Button>
+               <Button disabled={Boolean(error)} onClick={aplicar}>
+-                Aplicar para esta descarga
++                Aplicar
+               </Button>
+             </div>
+           </div>
+diff --git a/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx b/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx
+index 2eb9728..27f765e 100644
+--- a/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx
+@@ -21,9 +21,7 @@ export function ModalPreferenciasDescarga({
+       <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
+         Preferencias de descarga
+       </h2>
+-      <p className="mt-1 text-sm text-ink-500">
+-        Se guardan en este navegador y no se sincronizan entre equipos.
+-      </p>
++      <p className="mt-1 text-sm text-ink-500">Se guardan en este navegador.</p>
+       <div className="mt-4">
+         <PanelPreferenciasDescarga sinTitulo onCancelar={onCerrar} />
+       </div>
+diff --git a/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx b/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx
+index 16d46ba..1e0bc51 100644
+--- a/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx
++++ b/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx
+@@ -1,3 +1,4 @@
++import { Select } from "@/compartido/componentes/ui/select";
+ import { useRef } from "react";
+ import type { VistaDescargas } from "../hooks/use-navegacion-descargas";
+ 
+@@ -16,55 +17,74 @@ export function NavegacionDescargas({
+ }) {
+   const referencias = useRef<Array<HTMLButtonElement | null>>([]);
+   return (
+-    <div
+-      role="tablist"
+-      aria-label="Secciones de descargas"
+-      className="flex w-full gap-1 overflow-x-auto border-b border-line-200"
+-    >
+-      {PESTANAS.map((pestana, indice) => {
+-        const activa = pestana.id === vista;
+-        return (
+-          <button
+-            key={pestana.id}
+-            ref={(elemento) => {
+-              referencias.current[indice] = elemento;
+-            }}
+-            id={`tab-descargas-${pestana.id}`}
+-            type="button"
+-            role="tab"
+-            aria-selected={activa}
+-            aria-controls={`panel-descargas-${pestana.id}`}
+-            tabIndex={activa ? 0 : -1}
+-            onClick={() => onCambiar(pestana.id)}
+-            onKeyDown={(evento) => {
+-              if (
+-                !["ArrowRight", "ArrowLeft", "Home", "End"].includes(evento.key)
+-              ) {
+-                return;
+-              }
+-              evento.preventDefault();
+-              const siguiente =
+-                evento.key === "Home"
+-                  ? 0
+-                  : evento.key === "End"
+-                    ? PESTANAS.length - 1
+-                    : (indice +
+-                        (evento.key === "ArrowRight" ? 1 : -1) +
+-                        PESTANAS.length) %
+-                      PESTANAS.length;
+-              onCambiar(PESTANAS[siguiente].id);
+-              referencias.current[siguiente]?.focus();
+-            }}
+-            className={`shrink-0 border-b-2 px-2 py-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-3 sm:text-sm ${
+-              activa
+-                ? "border-brand-600 text-ink-900"
+-                : "border-transparent text-ink-500 hover:text-ink-800"
+-            }`}
+-          >
+-            {pestana.etiqueta}
+-          </button>
+-        );
+-      })}
+-    </div>
++    <>
++      <div className="block sm:hidden">
++        <Select
++          aria-label="Sección de descargas"
++          value={vista}
++          onChange={(evento) =>
++            onCambiar(evento.target.value as VistaDescargas)
++          }
++        >
++          {PESTANAS.map((pestana) => (
++            <option key={pestana.id} value={pestana.id}>
++              {pestana.etiqueta}
++            </option>
++          ))}
++        </Select>
++      </div>
++      <div
++        role="tablist"
++        aria-label="Secciones de descargas"
++        className="hidden w-full gap-1 overflow-x-auto border-b border-line-200 sm:flex"
++      >
++        {PESTANAS.map((pestana, indice) => {
++          const activa = pestana.id === vista;
++          return (
++            <button
++              key={pestana.id}
++              ref={(elemento) => {
++                referencias.current[indice] = elemento;
++              }}
++              id={`tab-descargas-${pestana.id}`}
++              type="button"
++              role="tab"
++              aria-selected={activa}
++              aria-controls={`panel-descargas-${pestana.id}`}
++              tabIndex={activa ? 0 : -1}
++              onClick={() => onCambiar(pestana.id)}
++              onKeyDown={(evento) => {
++                if (
++                  !["ArrowRight", "ArrowLeft", "Home", "End"].includes(
++                    evento.key,
++                  )
++                ) {
++                  return;
++                }
++                evento.preventDefault();
++                const siguiente =
++                  evento.key === "Home"
++                    ? 0
++                    : evento.key === "End"
++                      ? PESTANAS.length - 1
++                      : (indice +
++                          (evento.key === "ArrowRight" ? 1 : -1) +
++                          PESTANAS.length) %
++                        PESTANAS.length;
++                onCambiar(PESTANAS[siguiente].id);
++                referencias.current[siguiente]?.focus();
++              }}
++              className={`shrink-0 border-b-2 px-2 py-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-3 sm:text-sm ${
++                activa
++                  ? "border-brand-600 text-ink-900"
++                  : "border-transparent text-ink-500 hover:text-ink-800"
++              }`}
++            >
++              {pestana.etiqueta}
++            </button>
++          );
++        })}
++      </div>
++    </>
+   );
+ }
+diff --git a/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx b/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx
+index dcf460b..6e73719 100644
+--- a/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx
+@@ -1,7 +1,7 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+ import { Input } from "@/compartido/componentes/ui/input";
+ import { Select } from "@/compartido/componentes/ui/select";
+-import { useEffect, useState } from "react";
++import { useState } from "react";
+ import {
+   PREFERENCIAS_DESCARGA_INICIALES,
+   type PreferenciasDescarga,
+@@ -19,6 +19,12 @@ function errorMaximo(esCsv: boolean, valor: number): string | null {
+   return null;
+ }
+ 
++function maximoSeguro(valor: number, respaldo: number, esCsv: boolean) {
++  if (!Number.isSafeInteger(valor) || valor <= 0) return respaldo;
++  if (!esCsv && valor > LIMITE_REGISTROS_EXCEL) return respaldo;
++  return valor;
++}
++
+ export function PanelPreferenciasDescarga({
+   sinTitulo = false,
+   onCancelar,
+@@ -26,22 +32,15 @@ export function PanelPreferenciasDescarga({
+   sinTitulo?: boolean;
+   onCancelar?: () => void;
+ } = {}) {
+-  const [preferencias, setPreferencias] = useState(leerPreferenciasDescarga);
++  const [guardadas, setGuardadas] = useState(leerPreferenciasDescarga);
++  const [preferencias, setPreferencias] = useState(guardadas);
++  const [configuracion, setConfiguracion] = useState<"csv" | "xlsx">(
++    guardadas.formato,
++  );
+   const [guardado, setGuardado] = useState(false);
+   const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
+-  // biome-ignore lint/correctness/useExhaustiveDependencies: resetea el aviso al editar cualquier preferencia
+-  useEffect(() => {
+-    setGuardado(false);
+-    setErrorGuardado(null);
+-  }, [
+-    preferencias.formato,
+-    preferencias.distribucionCsv,
+-    preferencias.distribucionExcel,
+-    preferencias.maximoCsv,
+-    preferencias.maximoExcel,
+-  ]);
+ 
+-  const esCsv = preferencias.formato === "csv";
++  const esCsv = configuracion === "csv";
+   const distribucion = esCsv
+     ? preferencias.distribucionCsv
+     : preferencias.distribucionExcel;
+@@ -53,25 +52,29 @@ export function PanelPreferenciasDescarga({
+   const valido = errorVisible === null;
+ 
+   function actualizar(cambios: Partial<PreferenciasDescarga>) {
++    setGuardado(false);
++    setErrorGuardado(null);
+     setPreferencias((actuales) => ({ ...actuales, ...cambios }));
+   }
+ 
+   function guardar() {
+     try {
+-      const normalizadas = {
++      const aGuardar = {
+         ...preferencias,
+-        maximoCsv:
+-          Number.isSafeInteger(preferencias.maximoCsv) &&
+-          preferencias.maximoCsv > 0
+-            ? preferencias.maximoCsv
+-            : PREFERENCIAS_DESCARGA_INICIALES.maximoCsv,
+-        maximoExcel:
+-          Number.isSafeInteger(preferencias.maximoExcel) &&
+-          preferencias.maximoExcel > 0
+-            ? Math.min(preferencias.maximoExcel, LIMITE_REGISTROS_EXCEL)
+-            : PREFERENCIAS_DESCARGA_INICIALES.maximoExcel,
++        maximoCsv: maximoSeguro(
++          preferencias.maximoCsv,
++          guardadas.maximoCsv,
++          true,
++        ),
++        maximoExcel: maximoSeguro(
++          preferencias.maximoExcel,
++          guardadas.maximoExcel,
++          false,
++        ),
+       };
+-      guardarPreferenciasDescarga(normalizadas);
++      guardarPreferenciasDescarga(aGuardar);
++      setPreferencias(aGuardar);
++      setGuardadas(aGuardar);
+       setErrorGuardado(null);
+       setGuardado(true);
+     } catch {
+@@ -106,7 +109,7 @@ export function PanelPreferenciasDescarga({
+           htmlFor="pref-formato"
+           className="text-sm font-semibold text-ink-800"
+         >
+-          Formato preferido
++          Formato predeterminado
+           <Select
+             id="pref-formato"
+             className="mt-1"
+@@ -121,6 +124,27 @@ export function PanelPreferenciasDescarga({
+             <option value="xlsx">Excel (.xlsx)</option>
+           </Select>
+         </label>
++        <label
++          htmlFor="pref-configuracion"
++          className="text-sm font-semibold text-ink-800"
++        >
++          Configuración a editar
++          <Select
++            id="pref-configuracion"
++            className="mt-1"
++            value={configuracion}
++            onChange={(evento) => {
++              setGuardado(false);
++              setErrorGuardado(null);
++              setConfiguracion(evento.target.value === "xlsx" ? "xlsx" : "csv");
++            }}
++          >
++            <option value="csv">CSV</option>
++            <option value="xlsx">Excel (.xlsx)</option>
++          </Select>
++        </label>
++      </div>
++      <div className="grid gap-4 sm:grid-cols-2">
+         <label
+           htmlFor="pref-distribucion"
+           className="text-sm font-semibold text-ink-800"
+@@ -190,17 +214,22 @@ export function PanelPreferenciasDescarga({
+           className="mr-auto"
+           onClick={() => {
+             setPreferencias({ ...PREFERENCIAS_DESCARGA_INICIALES });
++            setConfiguracion(PREFERENCIAS_DESCARGA_INICIALES.formato);
+             setGuardado(false);
+             setErrorGuardado(null);
+           }}
+         >
+           Restablecer valores
+         </Button>
+-        {onCancelar && (
+-          <Button variant="ghost" onClick={onCancelar}>
+-            Cancelar
+-          </Button>
+-        )}
++        <Button
++          variant="ghost"
++          onClick={() => {
++            setPreferencias(guardadas);
++            onCancelar?.();
++          }}
++        >
++          Cancelar
++        </Button>
+         <Button disabled={!valido} onClick={guardar}>
+           Guardar cambios
+         </Button>
+diff --git a/apps/web/src/modulos/descargas/pagina-descargas.test.tsx b/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
+index 104665a..bb1c72f 100644
+--- a/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
++++ b/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
+@@ -335,7 +335,7 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
+   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
+   expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeTruthy();
+   expect(contenedor.textContent).toContain("Descargar resultados");
+-  expect(contenedor.textContent).toContain("Cambiar formato");
++  expect(contenedor.textContent).toContain("Configurar descarga");
+   expect(contenedor.textContent).toContain("archivos");
+   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
+   expect(contenedor.textContent).toContain("Volver al reporte");
+@@ -560,12 +560,10 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
+ 
+   await clic(
+     [...contenedor.querySelectorAll("button")].find(
+-      (boton) => boton.textContent === "Cambiar formato",
++      (boton) => boton.textContent === "Configurar descarga",
+     ),
+   );
+-  await vi.waitFor(() =>
+-    expect(contenedor.textContent).toContain("Aplicar para esta descarga"),
+-  );
++  await vi.waitFor(() => expect(contenedor.textContent).toContain("Aplicar"));
+   await clic(
+     contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
+   );
+@@ -601,7 +599,7 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
+   );
+ });
+ 
+-test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async () => {
++test("preferencias separan formato predeterminado y configuración", async () => {
+   const { contenedor } = await montar();
+   await vi.waitFor(() =>
+     expect(contenedor.textContent).toContain("Ventas propias"),
+@@ -614,45 +612,72 @@ test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async
+     expect(contenedor.textContent).toContain("Registros por archivo CSV"),
+   );
+ 
++  expect(
++    contenedor.querySelector<HTMLSelectElement>("#pref-formato")?.value,
++  ).toBe("csv");
++
+   await cambiarEntrada(
+-    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
+-    "unico",
++    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
++    "xlsx",
+   );
+   await vi.waitFor(() =>
+-    expect(contenedor.textContent).not.toContain("Registros por archivo CSV"),
++    expect(contenedor.textContent).toContain("Registros por archivo Excel"),
+   );
+-  const guardar = [...contenedor.querySelectorAll("button")].find(
+-    (boton) => boton.textContent === "Guardar cambios",
++  expect(
++    contenedor.querySelector<HTMLSelectElement>("#pref-formato")?.value,
++  ).toBe("csv");
++  await cambiarEntrada(
++    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
++    "unico",
+   );
+-  expect((guardar as HTMLButtonElement).disabled).toBe(false);
+-  await clic(guardar);
+   await vi.waitFor(() =>
+-    expect(contenedor.textContent).toContain("Preferencias guardadas."),
++    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
+   );
+-  expect(
+-    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+-  ).toMatchObject({ distribucionCsv: "unico" });
+ 
++  await cambiarEntrada(
++    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
++    "csv",
++  );
++  await cambiarEntrada(
++    contenedor.querySelector("#pref-maximo") as HTMLInputElement,
++    "0",
++  );
+   await cambiarEntrada(
+     contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+     "xlsx",
+   );
+-  expect(contenedor.textContent).toContain("Registros por archivo Excel");
+   await cambiarEntrada(
+-    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
+-    "unico",
++    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
++    "xlsx",
+   );
++  const guardar = [...contenedor.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Guardar cambios",
++  );
++  expect((guardar as HTMLButtonElement).disabled).toBe(false);
++  await clic(guardar);
+   await vi.waitFor(() =>
+-    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
++    expect(contenedor.textContent).toContain("Preferencias guardadas."),
++  );
++  const guardadas = JSON.parse(
++    localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}",
+   );
++  expect(guardadas).toMatchObject({
++    formato: "xlsx",
++    distribucionExcel: "unico",
++    maximoCsv: 1_000_000,
++  });
++
+   await cambiarEntrada(
+-    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
++    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
+     "csv",
+   );
+   await vi.waitFor(() => {
+-    const select =
+-      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion");
+-    expect(select?.value).toBe("unico");
++    expect(
++      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion")?.value,
++    ).toBe("dividir");
++    expect(
++      contenedor.querySelector<HTMLInputElement>("#pref-maximo")?.value,
++    ).toBe("1000000");
+   });
+ });
+ 
+@@ -682,6 +707,11 @@ test("los resultados incompletos se advierten antes de descargar", async () => {
+   expect(texto.indexOf("Resultados incompletos")).toBeLessThan(
+     texto.indexOf("Descargar resultados"),
+   );
++  expect(texto).toContain("Descargar resultados disponibles");
++  expect(texto).toContain("Total de registros no confirmado");
++  expect(texto).toContain("Varios archivos");
++  expect(texto).not.toContain("CSV · 2 archivos");
++  expect(texto).not.toContain("Excel · 2 archivos");
+ });
+ 
+ test("una ejecución fallida no ofrece resultados ni acciones inútiles", async () => {
+@@ -733,12 +763,12 @@ test("las pestañas responden al teclado", async () => {
+ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", async () => {
+   const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
+   await vi.waitFor(() =>
+-    expect(contenedor.textContent).toContain("Cambiar formato"),
++    expect(contenedor.textContent).toContain("Configurar descarga"),
+   );
+ 
+   await clic(
+     [...contenedor.querySelectorAll("button")].find(
+-      (boton) => boton.textContent === "Cambiar formato",
++      (boton) => boton.textContent === "Configurar descarga",
+     ),
+   );
+   await clic(
+@@ -748,7 +778,7 @@ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", as
+   );
+   await clic(
+     [...contenedor.querySelectorAll("button")].find(
+-      (boton) => boton.textContent === "Aplicar para esta descarga",
++      (boton) => boton.textContent === "Aplicar",
+     ),
+   );
+   await vi.waitFor(() =>
+@@ -760,7 +790,7 @@ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", as
+ 
+   await clic(
+     [...contenedor.querySelectorAll("button")].find(
+-      (boton) => boton.textContent === "Cambiar formato",
++      (boton) => boton.textContent === "Configurar descarga",
+     ),
+   );
+   await clic(
+@@ -783,26 +813,52 @@ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", as
+ 
+   await clic(
+     [...contenedor.querySelectorAll("button")].find(
+-      (boton) => boton.textContent === "Cambiar formato",
++      (boton) => boton.textContent === "Configurar descarga",
+     ),
+   );
+   await clic(
+     contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
+   );
++  const casilla = contenedor.querySelector<HTMLInputElement>(
++    'input[type="checkbox"]',
++  );
++  expect(casilla?.checked).toBe(false);
++  await clic(casilla);
+   await clic(
+     [...contenedor.querySelectorAll("button")].find(
+-      (boton) => boton.textContent === "Guardar preferencias",
++      (boton) => boton.textContent === "Aplicar",
+     ),
+   );
+   await vi.waitFor(() =>
+-    expect(contenedor.textContent).toContain("Preferencias guardadas."),
++    expect(
++      JSON.parse(
++        localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}",
++      ),
++    ).toMatchObject({ formato: "xlsx" }),
+   );
+-  expect(
+-    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+-  ).toMatchObject({ formato: "xlsx" });
+   expect(
+     contenedor.querySelector(
+       'a[href*="/api/descargas/e-1/zip"][href*="formato=xlsx"]',
+     ),
+   ).toBeTruthy();
+ });
++
++test("el feedback de solicitud de descarga es temporal", async () => {
++  const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
++  await vi.waitFor(() =>
++    expect(contenedor.textContent).toContain("Descargar resultados"),
++  );
++  vi.useFakeTimers();
++  const enlace = contenedor.querySelector<HTMLAnchorElement>(
++    'a[href*="/api/descargas/e-1/"]',
++  );
++  await act(async () => {
++    enlace?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
++  });
++  expect(contenedor.textContent).toContain("Descarga solicitada.");
++  await act(async () => {
++    await vi.advanceTimersByTimeAsync(4_100);
++  });
++  expect(contenedor.textContent).not.toContain("Descarga solicitada.");
++  vi.useRealTimers();
++});
+diff --git a/apps/web/src/modulos/reportes/pagina-ejecucion-reporte.tsx b/apps/web/src/modulos/reportes/pagina-ejecucion-reporte.tsx
+index 8a2daa0..3df5144 100644
+--- a/apps/web/src/modulos/reportes/pagina-ejecucion-reporte.tsx
++++ b/apps/web/src/modulos/reportes/pagina-ejecucion-reporte.tsx
+@@ -166,6 +166,7 @@ export function PaginaEjecucionReporte({
+   const estado = presentarEstadoEjecucionReporte(ejecucionValida.estado, {
+     estadoDespacho: ejecucionValida.estadoDespacho,
+     estadoReconciliacion: ejecucionValida.estadoReconciliacion,
++    motivoDetencion: ejecucionValida.motivoDetencion,
+   });
+   const enCurso = esEstadoEjecucionEnCurso(ejecucionValida.estado);
+ 
+diff --git a/evidencias/des-ui-04/BASE.txt b/evidencias/des-ui-04/BASE.txt
+new file mode 100644
+index 0000000..8ace9b8
+--- /dev/null
++++ b/evidencias/des-ui-04/BASE.txt
+@@ -0,0 +1 @@
++a34bdf790f56eb426dc37e099907cc3ecfb23f0d
+diff --git a/evidencias/des-ui-04/COMMIT.txt b/evidencias/des-ui-04/COMMIT.txt
+new file mode 100644
+index 0000000..c9416e3
+--- /dev/null
++++ b/evidencias/des-ui-04/COMMIT.txt
+@@ -0,0 +1 @@
++2f629b6752ace9eab7ecdb9884d913ec8fb4310f
+diff --git a/evidencias/des-ui-04/cambio-incremental.patch b/evidencias/des-ui-04/cambio-incremental.patch
+new file mode 100644
+index 0000000..33fe2ed
+--- /dev/null
++++ b/evidencias/des-ui-04/cambio-incremental.patch
+@@ -0,0 +1,2193 @@
++diff --git a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
++index 4b6edec..d01dff7 100644
++--- a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
++@@ -16,7 +16,6 @@ import {
++   formatearDuracionMs,
++   formatearFechaISO,
++   formatearTamano,
++-  formatearTamanoGrande,
++   presentarEstadoEjecucionDescarga,
++   presentarEstadoResultado,
++   resumirArchivos,
++@@ -46,16 +45,16 @@ export function DetalleEjecucionDescarga({
++   onCompartir: () => void;
++ }) {
++   const resultado = ejecucion.resultado?.estado ?? null;
++-  const estado = presentarEstadoEjecucionDescarga(ejecucion.estado);
+++  const estado = presentarEstadoEjecucionDescarga(ejecucion.estado, resultado);
++   const estadoResultado = presentarEstadoResultado(resultado);
++   const resumen = resumirArchivos(ejecucion);
++   const activa = esEstadoActivo(ejecucion.estado);
++   const fallida =
++     ejecucion.estado === "error" || ejecucion.estado === "fallida";
++-  const partesDisponibles =
+++  const puedeDescargar =
++     resultado === "disponible" || resultado === "error_parcial";
++   const debeConsultarPartes =
++-    ejecucion.estado === "completada" || partesDisponibles;
+++    ejecucion.estado === "completada" || puedeDescargar;
++   const partes = usePartesNormalizadas({
++     tenantId,
++     usuarioId,
++@@ -63,16 +62,6 @@ export function DetalleEjecucionDescarga({
++     habilitado: debeConsultarPartes,
++   });
++ 
++-  const tamano =
++-    formatearTamanoGrande(ejecucion.resultado?.tamanoBytes) ??
++-    (ejecucion.archivos.length > 0
++-      ? formatearTamano(
++-          ejecucion.archivos.reduce(
++-            (total, archivo) => total + archivo.tamano,
++-            0,
++-          ),
++-        )
++-      : null);
++   const duracion =
++     formatearDuracionMs(ejecucion.duracionTotalMs) ??
++     formatearDuracion(ejecucion.creadoEn, ejecucion.finalizadoEn);
++@@ -121,40 +110,51 @@ export function DetalleEjecucionDescarga({
++         title={ejecucion.reporteNombre}
++         description={`Ejecución del ${formatearFechaISO(ejecucion.creadoEn)}.`}
++         actions={
++-          <div className="flex flex-wrap gap-2">
++-            {puedeVerReporte && (
++-              <Tooltip contenido="Abre el reporte en el módulo Reportes.">
++-                <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
++-                  Volver al reporte
++-                </Button>
++-              </Tooltip>
++-            )}
++-            {puedeCompartir && (
++-              <Tooltip contenido="Gestiona quién puede descargar los resultados de esta ejecución.">
++-                <Button variant="outline" size="sm" onClick={onCompartir}>
++-                  <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
++-                  Compartir resultados
++-                </Button>
++-              </Tooltip>
++-            )}
++-          </div>
+++          !fallida &&
+++          (puedeVerReporte || (puedeCompartir && puedeDescargar)) ? (
+++            <div className="flex flex-wrap gap-2">
+++              {puedeVerReporte && (
+++                <Tooltip contenido="Abre el reporte en el módulo Reportes.">
+++                  <Button
+++                    variant="outline"
+++                    size="sm"
+++                    onClick={onVolverAlReporte}
+++                  >
+++                    Volver al reporte
+++                  </Button>
+++                </Tooltip>
+++              )}
+++              {puedeCompartir && puedeDescargar && (
+++                <Tooltip contenido="Gestiona quién puede descargar los resultados de esta ejecución.">
+++                  <Button variant="outline" size="sm" onClick={onCompartir}>
+++                    <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+++                    Compartir resultados
+++                  </Button>
+++                </Tooltip>
+++              )}
+++            </div>
+++          ) : undefined
++         }
++       />
++ 
++-      <div className="flex flex-wrap items-center gap-2">
++-        <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
++-        {estadoResultado && (
++-          <StatusBadge
++-            tono={estadoResultado.tono}
++-            etiqueta={estadoResultado.etiqueta}
++-          />
++-        )}
++-        {ejecucion.propietarioCorreo && (
++-          <span className="text-[13px] text-ink-500">
++-            Propietario: {ejecucion.propietarioCorreo}
++-          </span>
++-        )}
++-      </div>
+++      {(!fallida || ejecucion.propietarioCorreo) && (
+++        <div className="flex flex-wrap items-center gap-2">
+++          {!fallida && (
+++            <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+++          )}
+++          {!fallida && estadoResultado && resultado !== "error_parcial" && (
+++            <StatusBadge
+++              tono={estadoResultado.tono}
+++              etiqueta={estadoResultado.etiqueta}
+++            />
+++          )}
+++          {ejecucion.propietarioCorreo && (
+++            <span className="text-[13px] text-ink-500">
+++              Propietario: {ejecucion.propietarioCorreo}
+++            </span>
+++          )}
+++        </div>
+++      )}
++ 
++       {fallida ? (
++         <section className="rounded-lg border border-red-200 bg-surface p-5">
++@@ -162,13 +162,7 @@ export function DetalleEjecucionDescarga({
++             No se pudo completar el reporte
++           </h2>
++           <p className="mt-1 text-sm text-ink-700">
++-            {ejecucion.mensajeError ??
++-              "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución."}
++-          </p>
++-          <p className="mt-3 text-[13px] text-ink-500">
++-            {ejecucion.finalizadoEn
++-              ? `Finalizada el ${formatearFechaISO(ejecucion.finalizadoEn)}.`
++-              : "Sin fecha de finalización disponible."}
+++            {causaOperativa(ejecucion.mensajeError)}
++           </p>
++           <div className="mt-5 flex flex-wrap gap-2">
++             {puedeVerReporte && (
++@@ -176,20 +170,11 @@ export function DetalleEjecucionDescarga({
++                 Volver al reporte
++               </Button>
++             )}
++-            <Button variant="ghost" size="sm" onClick={onVolver}>
++-              Volver a Descargas
++-            </Button>
++           </div>
++         </section>
++       ) : activa ? (
++         <div className="rounded-lg border border-line-200 bg-surface p-5">
++-          <div className="flex flex-wrap items-center gap-2">
++-            <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
++-            {resultado === "pendiente" && (
++-              <span className="text-sm text-ink-500">Preparando archivos</span>
++-            )}
++-          </div>
++-          <h2 className="mt-3 text-xl font-semibold text-ink-900">
+++          <h2 className="text-xl font-semibold text-ink-900">
++             {estado.etiqueta === "Preparando"
++               ? "Preparando archivos"
++               : "Procesando datos"}
++@@ -205,7 +190,14 @@ export function DetalleEjecucionDescarga({
++             <h2 className="text-xl font-semibold text-ink-900">
++               Resumen de la ejecución
++             </h2>
++-            <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+++            <p className="mt-3 text-sm text-ink-700 sm:hidden">
+++              {registros ?? "—"} registros ·{" "}
+++              {archivosNormalizados != null
+++                ? archivosNormalizados
+++                : (resumen.archivos ?? "—")}{" "}
+++              archivos · {duracion ?? "—"}
+++            </p>
+++            <dl className="mt-4 hidden grid-cols-2 gap-x-6 gap-y-4 sm:grid lg:grid-cols-3">
++               <Dato etiqueta="Registros exportados" valor={registros} />
++               <Dato
++                 etiqueta="Archivos"
++@@ -217,14 +209,8 @@ export function DetalleEjecucionDescarga({
++                       : null
++                 }
++               />
++-              <Dato etiqueta="Tamaño reportado" valor={tamano} />
++               <Dato etiqueta="Duración" valor={duracion} />
++             </dl>
++-            {ejecucion.estado === "error" && ejecucion.mensajeError && (
++-              <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
++-                {ejecucion.mensajeError}
++-              </p>
++-            )}
++             {ejecucion.estado === "detenida" && (
++               <p className="mt-4 text-sm text-ink-600">
++                 La ejecución fue detenida. Solo se muestran los archivos que
++@@ -238,7 +224,9 @@ export function DetalleEjecucionDescarga({
++               aria-live="polite"
++               className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
++             >
++-              <h2 className="font-semibold">Resultados incompletos</h2>
+++              <h2 className="font-semibold">
+++                Algunos archivos no están disponibles
+++              </h2>
++               <p className="mt-1">
++                 Algunos archivos no pudieron generarse. Los archivos disponibles
++                 pueden no incluir todos los registros de la ejecución.
++@@ -246,7 +234,7 @@ export function DetalleEjecucionDescarga({
++             </section>
++           )}
++ 
++-          {resultado !== "sin_archivos" && resultado !== "eliminado" && (
+++          {puedeDescargar && (
++             <FormatosDescarga
++               ejecucionId={ejecucion.id}
++               totalRegistros={
++@@ -260,12 +248,13 @@ export function DetalleEjecucionDescarga({
++           <section className="space-y-3" aria-label="Archivos de la ejecución">
++             <div>
++               <h2 className="text-xl font-semibold text-ink-900">
++-                Archivos existentes
+++                Archivos generados en esta ejecución
++               </h2>
++-              <p className="mt-1 text-sm text-ink-500">
++-                Archivos ya generados por esta ejecución. No usan el formato ni
++-                el máximo configurado arriba.
++-              </p>
+++              {puedeDescargar && (
+++                <p className="mt-1 text-sm text-ink-500">
+++                  No usan la configuración de descarga anterior.
+++                </p>
+++              )}
++             </div>
++             {resultado === "eliminado" ? (
++               <EstadoVacio
++@@ -328,9 +317,7 @@ function Dato({
++ }) {
++   return (
++     <div>
++-      <dt className="text-[13px] font-semibold uppercase tracking-wide text-ink-400">
++-        {etiqueta}
++-      </dt>
+++      <dt className="text-[13px] font-medium text-ink-500">{etiqueta}</dt>
++       <dd className="mt-1 text-lg font-semibold tabular-nums text-ink-900">
++         {valor ?? "—"}
++       </dd>
++@@ -354,8 +341,8 @@ function PreparandoArchivos({
++           Preparando archivos para descarga
++         </p>
++         <p className="mt-1 text-[13px] text-ink-600">
++-          Los archivos individuales estarán disponibles cuando finalice la
++-          preparación. La descarga ZIP ya está habilitada.
+++          Los archivos individuales todavía se están preparando. El ZIP se
+++          genera al solicitarlo.
++         </p>
++         {(archivosEstimados != null || registros) && (
++           <p className="mt-1 text-[13px] text-ink-500">
++@@ -367,11 +354,11 @@ function PreparandoArchivos({
++           </p>
++         )}
++       </div>
++-      <Tooltip contenido="Descarga el ZIP aunque las partes individuales sigan preparándose.">
+++      <Tooltip contenido="Genera y descarga un ZIP con los resultados.">
++         <Button asChild>
++           <a href={urlZipEjecucion(ejecucionId)}>
++             <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
++-            Descargar existentes (.zip)
+++            Generar y descargar ZIP
++           </a>
++         </Button>
++       </Tooltip>
++@@ -397,13 +384,13 @@ function ArchivosNormalizados({
++     return (
++       <EstadoVacio
++         titulo="Todavía no hay archivos individuales"
++-        descripcion="Los archivos individuales no están disponibles. Puedes intentar la descarga ZIP."
+++        descripcion="Los archivos individuales no están disponibles. Puedes generar un ZIP con los resultados."
++         accion={
++-          <Tooltip contenido="Intenta descargar el ZIP completo de la ejecución.">
+++          <Tooltip contenido="Genera y descarga un ZIP con los resultados.">
++             <Button asChild variant="outline" size="sm">
++               <a href={urlZipEjecucion(ejecucionId)}>
++                 <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
++-                Descargar existentes (.zip)
+++                Generar y descargar ZIP
++               </a>
++             </Button>
++           </Tooltip>
++@@ -420,11 +407,11 @@ function ArchivosNormalizados({
++           {formatearTamano(tamano)}
++           {filas ? ` · ${formatearCantidadGrande(filas)} registros` : ""}
++         </p>
++-        <Tooltip contenido="Descarga todos los archivos en un ZIP.">
+++        <Tooltip contenido="Descarga todos los archivos existentes en un ZIP.">
++           <Button asChild variant="outline" size="sm">
++             <a href={urlZipEjecucion(ejecucionId)}>
++               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
++-              Descargar existentes (.zip)
+++              Descargar todos (.zip)
++             </a>
++           </Button>
++         </Tooltip>
++@@ -475,3 +462,14 @@ function SkeletonArchivos() {
++     </div>
++   );
++ }
+++
+++function causaOperativa(mensaje: string | null): string {
+++  if (
+++    mensaje &&
+++    /referencia|reference|tabla|table|columna|column|dataset/i.test(mensaje) &&
+++    /inválid|invalid|no existe|not found|missing|unknown/i.test(mensaje)
+++  ) {
+++    return "La consulta contiene una referencia que no es válida.";
+++  }
+++  return "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución.";
+++}
++diff --git a/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx b/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx
++index 7233f02..e83f0a4 100644
++--- a/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/formatos-descarga.tsx
++@@ -1,13 +1,15 @@
++ import { Button } from "@/compartido/componentes/ui/button";
++ import { Input } from "@/compartido/componentes/ui/input";
++ import { Download } from "lucide-react";
++-import { useEffect, useState } from "react";
+++import { useState } from "react";
++ import {
++   urlCsvUnicoEjecucion,
++   urlXlsxUnicoEjecucion,
++   urlZipEjecucion,
++ } from "../api";
++ import {
+++  PREFERENCIAS_DESCARGA_INICIALES,
+++  type PreferenciasDescarga,
++   guardarPreferenciasDescarga,
++   leerPreferenciasDescarga,
++ } from "../preferencias-descarga";
++@@ -19,6 +21,33 @@ const OPCIONES_EXCEL = [500_000, 1_000_000, MAXIMO_REGISTROS_EXCEL];
++ type Formato = "csv" | "xlsx";
++ type Distribucion = "unico" | "dividir";
++ 
+++function distribucionEfectiva(
+++  config: PreferenciasDescarga,
+++  excelUnicoPermitido: boolean,
+++): Distribucion {
+++  const pedida =
+++    config.formato === "csv"
+++      ? config.distribucionCsv
+++      : config.distribucionExcel;
+++  return config.formato === "xlsx" && pedida === "unico" && !excelUnicoPermitido
+++    ? "dividir"
+++    : pedida;
+++}
+++
+++function normalizar(config: PreferenciasDescarga): PreferenciasDescarga {
+++  return {
+++    ...config,
+++    maximoCsv:
+++      Number.isSafeInteger(config.maximoCsv) && config.maximoCsv > 0
+++        ? config.maximoCsv
+++        : PREFERENCIAS_DESCARGA_INICIALES.maximoCsv,
+++    maximoExcel:
+++      Number.isSafeInteger(config.maximoExcel) && config.maximoExcel > 0
+++        ? Math.min(config.maximoExcel, MAXIMO_REGISTROS_EXCEL)
+++        : PREFERENCIAS_DESCARGA_INICIALES.maximoExcel,
+++  };
+++}
+++
++ export function FormatosDescarga({
++   ejecucionId,
++   totalRegistros,
++@@ -27,142 +56,124 @@ export function FormatosDescarga({
++   totalRegistros: string | null;
++ }) {
++   const iniciales = leerPreferenciasDescarga();
++-  const [formato, setFormato] = useState<Formato>(iniciales.formato);
++-  const [distribucionCsv, setDistribucionCsv] = useState<Distribucion>(
++-    iniciales.distribucionCsv,
++-  );
++-  const [distribucionExcel, setDistribucionExcel] = useState<Distribucion>(
++-    iniciales.distribucionExcel,
++-  );
++-  const [maximoCsv, setMaximoCsv] = useState(String(iniciales.maximoCsv));
++-  const [maximoExcel, setMaximoExcel] = useState(String(iniciales.maximoExcel));
++-  const [recordar, setRecordar] = useState(false);
+++  const [config, setConfig] = useState<PreferenciasDescarga>(iniciales);
+++  const [aplicada, setAplicada] = useState<PreferenciasDescarga>(iniciales);
+++  const [editando, setEditando] = useState(false);
++   const [feedback, setFeedback] = useState<string | null>(null);
++-  const [avisoDistribucion, setAvisoDistribucion] = useState<string | null>(
++-    null,
++-  );
++-
++-  useEffect(() => {
++-    if (formato !== "xlsx" || distribucionExcel !== "unico") return;
++-    const totalInicial =
++-      totalRegistros && /^\d+$/.test(totalRegistros)
++-        ? BigInt(totalRegistros)
++-        : null;
++-    if (totalInicial == null || totalInicial > BigInt(MAXIMO_REGISTROS_EXCEL)) {
++-      setDistribucionExcel("dividir");
++-      setAvisoDistribucion(
++-        totalInicial == null
++-          ? "No se conoce el total de registros. Se usarán varios archivos para respetar el límite de Excel."
++-          : "El reporte supera el límite de una hoja de Excel. Se dividirá en varios archivos.",
++-      );
++-    }
++-  }, [formato, distribucionExcel, totalRegistros]);
++ 
++-  const distribucion = formato === "csv" ? distribucionCsv : distribucionExcel;
++-  const maximoTexto = formato === "csv" ? maximoCsv : maximoExcel;
++-  const maximo = Number(maximoTexto);
++   const total =
++     totalRegistros && /^\d+$/.test(totalRegistros)
++       ? BigInt(totalRegistros)
++       : null;
+++  const excelUnicoPermitido =
+++    total != null && total <= BigInt(MAXIMO_REGISTROS_EXCEL);
+++
+++  const formatoAplicado = aplicada.formato;
+++  const distribucionAplicada = distribucionEfectiva(
+++    aplicada,
+++    excelUnicoPermitido,
+++  );
+++  const maximoAplicado = Number(
+++    formatoAplicado === "csv" ? aplicada.maximoCsv : aplicada.maximoExcel,
+++  );
+++  const archivosAplicados =
+++    distribucionAplicada === "dividir" && total != null
+++      ? Number((total + BigInt(maximoAplicado) - 1n) / BigInt(maximoAplicado))
+++      : null;
+++  const excelUnicoIncompatible =
+++    formatoAplicado === "xlsx" &&
+++    aplicada.distribucionExcel === "unico" &&
+++    !excelUnicoPermitido;
+++
+++  const formatoBorrador = config.formato;
+++  const distribucionBorrador = distribucionEfectiva(
+++    config,
+++    excelUnicoPermitido,
+++  );
+++  const maximoTexto = String(
+++    formatoBorrador === "csv" ? config.maximoCsv : config.maximoExcel,
+++  );
+++  const maximo = Number(maximoTexto);
++   const maximoValido =
++-    distribucion !== "dividir" || (Number.isSafeInteger(maximo) && maximo > 0);
+++    distribucionBorrador !== "dividir" ||
+++    (Number.isSafeInteger(maximo) && maximo > 0);
++   const superaLimiteExcel =
++-    formato === "xlsx" && maximo > MAXIMO_REGISTROS_EXCEL;
++-  const excelUnicoNoValido =
++-    formato === "xlsx" &&
++-    distribucion === "unico" &&
++-    (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL));
++-  const archivos =
++-    distribucion === "dividir" && total != null && maximoValido
++-      ? Number((total + BigInt(maximo) - 1n) / BigInt(maximo))
++-      : null;
+++    formatoBorrador === "xlsx" && maximo > MAXIMO_REGISTROS_EXCEL;
++   const error =
++-    distribucion === "dividir" && !maximoValido
+++    distribucionBorrador === "dividir" && !maximoValido
++       ? "Introduce un número entero mayor que cero."
++-      : formato === "xlsx" && distribucion === "dividir" && superaLimiteExcel
++-        ? "Excel admite hasta 1.048.575 registros por hoja con encabezados."
++-        : excelUnicoNoValido
++-          ? total == null
++-            ? "No se puede validar un Excel único sin el total de registros."
++-            : "El reporte supera el límite de una hoja de Excel."
++-          : null;
++-  const advertenciaCsv =
++-    formato === "csv"
++-      ? total != null &&
++-        (distribucion === "unico"
++-          ? total > BigInt(MAXIMO_REGISTROS_EXCEL)
++-          : Math.min(Number(total), maximo) > MAXIMO_REGISTROS_EXCEL)
++-      : false;
++-  const entrega =
++-    formato === "csv" && distribucion === "unico"
++-      ? "1 archivo CSV"
++-      : formato === "xlsx" && distribucion === "unico"
++-        ? "1 archivo XLSX"
++-        : formato === "csv"
++-          ? archivos === 1
++-            ? "1 archivo CSV en un ZIP"
++-            : `${archivos ?? "Varios"} archivos CSV en un ZIP`
++-          : archivos === 1
++-            ? "1 archivo Excel en un ZIP"
++-            : `${archivos ?? "Varios"} archivos Excel en un ZIP`;
+++      : formatoBorrador === "xlsx" &&
+++          distribucionBorrador === "dividir" &&
+++          superaLimiteExcel
+++        ? "Máximo permitido: 1.048.575 registros"
+++        : null;
+++  const avisoExcelUnico =
+++    formatoBorrador === "xlsx" && !excelUnicoPermitido
+++      ? total == null
+++        ? "No se conoce el total de registros. Selecciona varios archivos."
+++        : "El reporte supera el límite de una hoja de Excel."
+++      : null;
+++  const archivosBorrador =
+++    distribucionBorrador === "dividir" && total != null && maximoValido
+++      ? Number((total + BigInt(maximo) - 1n) / BigInt(maximo))
+++      : null;
+++  const entregaBorrador =
+++    formatoBorrador === "csv"
+++      ? archivosBorrador === 1
+++        ? "1 archivo CSV en un ZIP"
+++        : `${archivosBorrador ?? "Varios"} archivos CSV en un ZIP`
+++      : archivosBorrador === 1
+++        ? "1 archivo Excel en un ZIP"
+++        : `${archivosBorrador ?? "Varios"} archivos Excel en un ZIP`;
+++
++   const etiquetaAccion =
++-    distribucion === "unico"
++-      ? formato === "csv"
+++    distribucionAplicada === "unico"
+++      ? formatoAplicado === "csv"
++         ? "Descargar CSV"
++         : "Descargar Excel"
++-      : "Preparar y descargar ZIP";
+++      : "Descargar ZIP";
++   const url =
++-    distribucion === "unico"
++-      ? formato === "csv"
+++    distribucionAplicada === "unico"
+++      ? formatoAplicado === "csv"
++         ? urlCsvUnicoEjecucion(ejecucionId)
++         : urlXlsxUnicoEjecucion(ejecucionId, MAXIMO_REGISTROS_EXCEL)
++-      : urlZipEjecucion(ejecucionId, formato, maximo);
+++      : urlZipEjecucion(ejecucionId, formatoAplicado, maximoAplicado);
++ 
++-  function limpiarFeedback() {
+++  function actualizar(cambios: Partial<PreferenciasDescarga>) {
++     setFeedback(null);
++-    setAvisoDistribucion(null);
+++    setConfig((actual) => ({ ...actual, ...cambios }));
++   }
++ 
++-  function cambiarFormato(siguiente: Formato) {
++-    limpiarFeedback();
++-    if (siguiente === "xlsx" && distribucionExcel === "unico") {
++-      if (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL)) {
++-        setDistribucionExcel("dividir");
++-        setAvisoDistribucion(
++-          "El reporte supera el límite de una hoja de Excel. Se dividirá en varios archivos.",
++-        );
++-      }
++-    }
++-    setFormato(siguiente);
+++  function abrirConfiguracion() {
+++    setConfig(aplicada);
+++    setEditando(true);
+++    setFeedback(null);
++   }
++ 
++-  function cambiarDistribucion(siguiente: Distribucion) {
++-    limpiarFeedback();
++-    if (
++-      formato === "xlsx" &&
++-      siguiente === "unico" &&
++-      (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL))
++-    ) {
++-      setAvisoDistribucion(
++-        total == null
++-          ? "No se conoce el total de registros. Selecciona varios archivos para respetar el límite de Excel."
++-          : "El reporte supera el límite de una hoja de Excel.",
++-      );
++-      return;
++-    }
++-    if (formato === "csv") setDistribucionCsv(siguiente);
++-    else setDistribucionExcel(siguiente);
+++  function cancelar() {
+++    setConfig(aplicada);
+++    setEditando(false);
+++    setFeedback(null);
+++  }
+++
+++  function aplicar() {
+++    if (error) return;
+++    setAplicada(config);
+++    setEditando(false);
+++    setFeedback(null);
++   }
++ 
++-  function guardarPreferencia() {
++-    guardarPreferenciasDescarga({
++-      formato,
++-      distribucionCsv,
++-      distribucionExcel,
++-      maximoCsv: Number(maximoCsv) || 1_000_000,
++-      maximoExcel: Number(maximoExcel) || 1_000_000,
++-    });
+++  function guardarPreferencias() {
+++    if (error) return;
+++    try {
+++      guardarPreferenciasDescarga(normalizar(config));
+++    } catch {
+++      setFeedback("No se pudieron guardar las preferencias en este navegador.");
+++      return;
+++    }
+++    setAplicada(config);
+++    setEditando(false);
+++    setFeedback("Preferencias guardadas.");
++   }
++ 
++   return (
++@@ -182,190 +193,224 @@ export function FormatosDescarga({
++       </div>
++ 
++       <div className="rounded-lg border border-line-200 bg-surface p-4">
++-        <div className="grid gap-3 sm:grid-cols-2">
++-          <fieldset>
++-            <legend className="text-sm font-semibold text-ink-800">
++-              Formato
++-            </legend>
++-            <div className="mt-2 flex gap-2">
++-              {(["csv", "xlsx"] as const).map((opcion) => (
++-                <label
++-                  key={opcion}
++-                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
++-                    formato === opcion
++-                      ? "border-brand-600 bg-brand-50 text-ink-900"
++-                      : "border-line-200 text-ink-700"
++-                  }`}
+++        {!editando ? (
+++          <div className="flex flex-wrap items-center justify-between gap-3">
+++            <div>
+++              <p className="text-sm font-medium text-ink-800">
+++                {formatoAplicado === "csv" ? "CSV" : "Excel"}
+++                {" · "}
+++                {distribucionAplicada === "unico"
+++                  ? "Un solo archivo"
+++                  : `${archivosAplicados ?? "Varios"} archivos · Hasta ${maximoAplicado.toLocaleString("es-EC")} registros por archivo`}
+++              </p>
+++              {excelUnicoIncompatible && (
+++                <p className="mt-1 text-sm text-ink-600">
+++                  {total == null
+++                    ? "No se conoce el total de registros. Se usarán varios archivos."
+++                    : "El reporte supera el límite de una hoja de Excel. Se usarán varios archivos."}
+++                </p>
+++              )}
+++            </div>
+++            <div className="flex flex-wrap items-center gap-2">
+++              <Button asChild>
+++                <a
+++                  href={url}
+++                  onClick={() => setFeedback("Descarga solicitada.")}
++                 >
++-                  <input
++-                    type="radio"
++-                    name="formato-descarga"
++-                    value={opcion}
++-                    className="accent-brand-600"
++-                    checked={formato === opcion}
++-                    onChange={() => cambiarFormato(opcion)}
++-                  />
++-                  {opcion === "csv" ? "CSV" : "Excel (.xlsx)"}
++-                </label>
++-              ))}
+++                  <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+++                  {etiquetaAccion}
+++                </a>
+++              </Button>
+++              <Button variant="outline" onClick={abrirConfiguracion}>
+++                Cambiar formato
+++              </Button>
+++            </div>
+++          </div>
+++        ) : (
+++          <div>
+++            <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+++              <fieldset>
+++                <legend className="text-sm font-semibold text-ink-800">
+++                  Formato
+++                </legend>
+++                <div className="mt-2 flex gap-2">
+++                  {(["csv", "xlsx"] as const).map((opcion) => (
+++                    <label
+++                      key={opcion}
+++                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+++                        formatoBorrador === opcion
+++                          ? "border-brand-600 bg-brand-50 text-ink-900"
+++                          : "border-line-200 text-ink-700"
+++                      }`}
+++                    >
+++                      <input
+++                        type="radio"
+++                        name="formato-descarga"
+++                        value={opcion}
+++                        className="accent-brand-600"
+++                        checked={formatoBorrador === opcion}
+++                        onChange={() =>
+++                          actualizar({ formato: opcion as Formato })
+++                        }
+++                      />
+++                      {opcion === "csv" ? "CSV" : "Excel (.xlsx)"}
+++                    </label>
+++                  ))}
+++                </div>
+++              </fieldset>
+++              <fieldset>
+++                <legend className="text-sm font-semibold text-ink-800">
+++                  Distribución
+++                </legend>
+++                <div className="mt-2 flex flex-wrap gap-2">
+++                  {(["unico", "dividir"] as const).map((opcion) => (
+++                    <label
+++                      key={opcion}
+++                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+++                        distribucionBorrador === opcion
+++                          ? "border-brand-600 bg-brand-50 text-ink-900"
+++                          : "border-line-200 text-ink-700"
+++                      }`}
+++                    >
+++                      <input
+++                        type="radio"
+++                        name="distribucion-descarga"
+++                        value={opcion}
+++                        className="accent-brand-600"
+++                        checked={distribucionBorrador === opcion}
+++                        disabled={
+++                          opcion === "unico" &&
+++                          formatoBorrador === "xlsx" &&
+++                          !excelUnicoPermitido
+++                        }
+++                        onChange={() =>
+++                          actualizar(
+++                            formatoBorrador === "csv"
+++                              ? { distribucionCsv: opcion }
+++                              : { distribucionExcel: opcion },
+++                          )
+++                        }
+++                      />
+++                      {opcion === "unico"
+++                        ? "Un solo archivo"
+++                        : "Varios archivos"}
+++                    </label>
+++                  ))}
+++                </div>
+++              </fieldset>
++             </div>
++-          </fieldset>
++-          <fieldset>
++-            <legend className="text-sm font-semibold text-ink-800">
++-              Distribución
++-            </legend>
++-            <div className="mt-2 flex flex-wrap gap-2">
++-              {(["unico", "dividir"] as const).map((opcion) => (
+++
+++            {avisoExcelUnico && (
+++              <p className="mt-3 text-sm text-ink-600">{avisoExcelUnico}</p>
+++            )}
+++
+++            {distribucionBorrador === "dividir" && (
+++              <div className="mt-4">
++                 <label
++-                  key={opcion}
++-                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
++-                    distribucion === opcion
++-                      ? "border-brand-600 bg-brand-50 text-ink-900"
++-                      : "border-line-200 text-ink-700"
++-                  }`}
+++                  htmlFor="maximo-registros"
+++                  className="text-sm font-semibold text-ink-800"
++                 >
++-                  <input
++-                    type="radio"
++-                    name="distribucion-descarga"
++-                    className="accent-brand-600"
++-                    checked={distribucion === opcion}
++-                    disabled={
++-                      opcion === "unico" &&
++-                      formato === "xlsx" &&
++-                      (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL))
+++                  Máximo de registros por archivo
+++                </label>
+++                <div className="mt-2 flex flex-wrap items-center gap-2">
+++                  <Input
+++                    id="maximo-registros"
+++                    type="number"
+++                    min={1}
+++                    step={1}
+++                    max={
+++                      formatoBorrador === "xlsx"
+++                        ? MAXIMO_REGISTROS_EXCEL
+++                        : undefined
+++                    }
+++                    value={maximoTexto}
+++                    onChange={(evento) =>
+++                      actualizar(
+++                        formatoBorrador === "csv"
+++                          ? { maximoCsv: Number(evento.target.value) }
+++                          : { maximoExcel: Number(evento.target.value) },
+++                      )
+++                    }
+++                    aria-invalid={Boolean(error)}
+++                    aria-describedby={
+++                      error ? "error-maximo-registros" : undefined
++                     }
++-                    onChange={() => cambiarDistribucion(opcion)}
+++                    className="max-w-[180px]"
++                   />
++-                  {opcion === "unico" ? "Un solo archivo" : "Varios archivos"}
++-                </label>
++-              ))}
++-            </div>
++-          </fieldset>
++-        </div>
+++                  {(formatoBorrador === "csv"
+++                    ? OPCIONES_CSV
+++                    : OPCIONES_EXCEL
+++                  ).map((valor) => {
+++                    const seleccionado = maximo === valor;
+++                    return (
+++                      <Button
+++                        key={valor}
+++                        type="button"
+++                        variant="outline"
+++                        size="sm"
+++                        aria-pressed={seleccionado}
+++                        className={
+++                          seleccionado
+++                            ? "border-brand-600 bg-brand-50 text-ink-900"
+++                            : undefined
+++                        }
+++                        onClick={() =>
+++                          actualizar(
+++                            formatoBorrador === "csv"
+++                              ? { maximoCsv: valor }
+++                              : { maximoExcel: valor },
+++                          )
+++                        }
+++                      >
+++                        {valor.toLocaleString("es-EC")}
+++                      </Button>
+++                    );
+++                  })}
+++                </div>
+++                {error && (
+++                  <p
+++                    id="error-maximo-registros"
+++                    role="alert"
+++                    className="mt-2 text-sm text-danger-700"
+++                  >
+++                    {error}
+++                  </p>
+++                )}
+++              </div>
+++            )}
++ 
++-        {formato === "xlsx" &&
++-          (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL)) && (
++-            <p className="mt-3 text-xs text-ink-500">
++-              {total == null
++-                ? "No se conoce el total de registros. Selecciona varios archivos para respetar el límite de Excel."
++-                : "El reporte supera el límite de una hoja de Excel."}
++-            </p>
++-          )}
+++            {distribucionBorrador === "dividir" && !error && (
+++              <p className="mt-3 text-sm text-ink-700">
+++                {entregaBorrador} · hasta {maximo.toLocaleString("es-EC")}{" "}
+++                registros por archivo
+++                {total == null
+++                  ? ". La cantidad de archivos se determinará al preparar la descarga."
+++                  : "."}
+++              </p>
+++            )}
++ 
++-        {distribucion === "dividir" && (
++-          <div className="mt-3">
++-            <label
++-              htmlFor="maximo-registros"
++-              className="text-sm font-semibold text-ink-800"
++-            >
++-              Máximo de registros por archivo
++-            </label>
++-            <div className="mt-2 flex flex-wrap items-center gap-2">
++-              <Input
++-                id="maximo-registros"
++-                type="number"
++-                min={1}
++-                step={1}
++-                max={formato === "xlsx" ? MAXIMO_REGISTROS_EXCEL : undefined}
++-                value={maximoTexto}
++-                onChange={(evento) => {
++-                  limpiarFeedback();
++-                  if (formato === "csv") setMaximoCsv(evento.target.value);
++-                  else setMaximoExcel(evento.target.value);
++-                }}
++-                aria-invalid={Boolean(error)}
++-                aria-describedby={error ? "error-maximo-registros" : undefined}
++-                className="max-w-[180px]"
++-              />
++-              {(formato === "csv" ? OPCIONES_CSV : OPCIONES_EXCEL).map(
++-                (valor) => (
++-                  <Button
++-                    key={valor}
++-                    type="button"
++-                    variant={
++-                      Number(maximoTexto) === valor ? "default" : "outline"
++-                    }
++-                    size="sm"
++-                    onClick={() => {
++-                      limpiarFeedback();
++-                      if (formato === "csv") setMaximoCsv(String(valor));
++-                      else setMaximoExcel(String(valor));
++-                    }}
++-                  >
++-                    {valor.toLocaleString("es-EC")}
++-                  </Button>
++-                ),
++-              )}
+++            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+++              <Button variant="ghost" onClick={cancelar}>
+++                Cancelar
+++              </Button>
+++              <Button
+++                variant="outline"
+++                disabled={Boolean(error)}
+++                onClick={guardarPreferencias}
+++              >
+++                Guardar preferencias
+++              </Button>
+++              <Button disabled={Boolean(error)} onClick={aplicar}>
+++                Aplicar para esta descarga
+++              </Button>
++             </div>
++           </div>
++         )}
++-
++-        {avisoDistribucion && (
++-          <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
++-            {avisoDistribucion}
++-          </p>
++-        )}
++-        {error && (
++-          <p
++-            id="error-maximo-registros"
++-            role="alert"
++-            className="mt-2 text-sm text-danger-700"
++-          >
++-            {error}
++-          </p>
++-        )}
++-
++-        {!error && (
++-          <p className="mt-3 text-sm text-ink-700">
++-            {distribucion === "dividir"
++-              ? `${entrega} · hasta ${maximo.toLocaleString("es-EC")} registros por archivo`
++-              : entrega}
++-            {total == null && distribucion === "dividir"
++-              ? ". La cantidad de archivos se determinará al preparar la descarga."
++-              : "."}
++-          </p>
++-        )}
++-
++-        {advertenciaCsv && (
++-          <p className="mt-2 text-xs text-amber-800">
++-            Este archivo supera el límite de filas de Excel. Puedes utilizarlo
++-            en otras herramientas compatibles con CSV.
++-          </p>
+++        {feedback && (
+++          <output className="mt-3 block text-sm text-ink-600">
+++            {feedback}
+++          </output>
++         )}
++-
++-        <label className="mt-3 flex items-center gap-2 text-sm text-ink-700">
++-          <input
++-            type="checkbox"
++-            className="accent-brand-600"
++-            checked={recordar}
++-            onChange={(evento) => setRecordar(evento.target.checked)}
++-          />
++-          Guardar como mi preferencia
++-        </label>
++-
++-        <div className="mt-3 flex flex-wrap items-center gap-3">
++-          {error ? (
++-            <Button disabled>{etiquetaAccion}</Button>
++-          ) : (
++-            <Button asChild>
++-              <a
++-                href={url}
++-                onClick={() => {
++-                  if (recordar) guardarPreferencia();
++-                  setFeedback(
++-                    "Descarga solicitada. El navegador controla la transferencia.",
++-                  );
++-                }}
++-              >
++-                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
++-                {etiquetaAccion}
++-              </a>
++-            </Button>
++-          )}
++-          {feedback && (
++-            <output className="text-sm text-ink-600">{feedback}</output>
++-          )}
++-        </div>
++       </div>
++     </section>
++   );
++diff --git a/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx b/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx
++index 448202a..274799a 100644
++--- a/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx
++@@ -51,7 +51,10 @@ export function ListaEjecucionesDescarga({
++       </TableHeader>
++       <TableBody>
++         {ejecuciones.map((ejecucion) => {
++-          const estado = presentarEstadoEjecucionDescarga(ejecucion.estado);
+++          const estado = presentarEstadoEjecucionDescarga(
+++            ejecucion.estado,
+++            ejecucion.resultado?.estado,
+++          );
++           const resultado = presentarEstadoResultado(
++             ejecucion.resultado?.estado,
++           );
++@@ -95,11 +98,12 @@ export function ListaEjecucionesDescarga({
++               <TableCell>
++                 <div className="flex flex-wrap items-center gap-1.5">
++                   <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
++-                  {resultado && (
++-                    <span className="text-secondary text-ink-500">
++-                      {resultado.etiqueta}
++-                    </span>
++-                  )}
+++                  {resultado &&
+++                    ejecucion.resultado?.estado !== "error_parcial" && (
+++                      <span className="text-secondary text-ink-500">
+++                        {resultado.etiqueta}
+++                      </span>
+++                    )}
++                 </div>
++               </TableCell>
++               <TableCell className="text-right tabular-nums">
++diff --git a/apps/web/src/modulos/descargas/componentes/lista-reportes-descarga.tsx b/apps/web/src/modulos/descargas/componentes/lista-reportes-descarga.tsx
++index e3bea66..c69f25e 100644
++--- a/apps/web/src/modulos/descargas/componentes/lista-reportes-descarga.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/lista-reportes-descarga.tsx
++@@ -30,7 +30,10 @@ export function ListaReportesDescarga({
++       <div className="space-y-2 lg:hidden">
++         {reportes.map((reporte) => {
++           const ultima = reporte.ultimaEjecucion;
++-          const estado = presentarEstadoEjecucionDescarga(ultima.estado);
+++          const estado = presentarEstadoEjecucionDescarga(
+++            ultima.estado,
+++            ultima.resultado?.estado,
+++          );
++           const resultado = presentarEstadoResultado(ultima.resultado?.estado);
++           return (
++             <button
++@@ -39,7 +42,7 @@ export function ListaReportesDescarga({
++               onClick={() => onAbrir(reporte)}
++               className="block w-full rounded-lg border border-line-200 bg-surface p-4 text-left transition-colors hover:bg-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++             >
++-              <span className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+++              <span className="flex flex-col items-start gap-2 sm:flex-row sm:items-start sm:justify-between">
++                 <span className="min-w-0 break-words text-[15px] font-semibold text-ink-800">
++                   {reporte.nombre}
++                 </span>
++@@ -49,7 +52,9 @@ export function ListaReportesDescarga({
++                 {reporte.ejecuciones.length}{" "}
++                 {reporte.ejecuciones.length === 1 ? "ejecución" : "ejecuciones"}{" "}
++                 · {formatearFechaISO(ultima.creadoEn)}
++-                {resultado ? ` · ${resultado.etiqueta}` : ""}
+++                {resultado && ultima.resultado?.estado !== "error_parcial"
+++                  ? ` · ${resultado.etiqueta}`
+++                  : ""}
++               </span>
++               {mostrarPropietario && (
++                 <span className="mt-1 block break-words text-xs text-ink-500">
++@@ -81,7 +86,10 @@ export function ListaReportesDescarga({
++           <TableBody>
++             {reportes.map((reporte) => {
++               const ultima = reporte.ultimaEjecucion;
++-              const estado = presentarEstadoEjecucionDescarga(ultima.estado);
+++              const estado = presentarEstadoEjecucionDescarga(
+++                ultima.estado,
+++                ultima.resultado?.estado,
+++              );
++               const resultado = presentarEstadoResultado(
++                 ultima.resultado?.estado,
++               );
++@@ -128,11 +136,12 @@ export function ListaReportesDescarga({
++                         tono={estado.tono}
++                         etiqueta={estado.etiqueta}
++                       />
++-                      {resultado && (
++-                        <span className="text-secondary text-ink-500">
++-                          {resultado.etiqueta}
++-                        </span>
++-                      )}
+++                      {resultado &&
+++                        ultima.resultado?.estado !== "error_parcial" && (
+++                          <span className="text-secondary text-ink-500">
+++                            {resultado.etiqueta}
+++                          </span>
+++                        )}
++                     </div>
++                   </TableCell>
++                   <TableCell className="text-right">
++diff --git a/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx b/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx
++index 8f983b2..2eb9728 100644
++--- a/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/modal-preferencias-descarga.tsx
++@@ -15,7 +15,7 @@ export function ModalPreferenciasDescarga({
++     <DialogoModal
++       abierto
++       tituloId={tituloId}
++-      className="max-w-[680px]"
+++      className="max-w-[560px]"
++       onCerrar={onCerrar}
++     >
++       <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
++@@ -25,16 +25,7 @@ export function ModalPreferenciasDescarga({
++         Se guardan en este navegador y no se sincronizan entre equipos.
++       </p>
++       <div className="mt-4">
++-        <PanelPreferenciasDescarga sinTitulo />
++-      </div>
++-      <div className="mt-4 flex justify-end">
++-        <button
++-          type="button"
++-          className="rounded-md px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++-          onClick={onCerrar}
++-        >
++-          Cerrar
++-        </button>
+++        <PanelPreferenciasDescarga sinTitulo onCancelar={onCerrar} />
++       </div>
++     </DialogoModal>
++   );
++diff --git a/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx b/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx
++index c0e37fa..16d46ba 100644
++--- a/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/navegacion-descargas.tsx
++@@ -19,7 +19,7 @@ export function NavegacionDescargas({
++     <div
++       role="tablist"
++       aria-label="Secciones de descargas"
++-      className="flex w-full flex-wrap gap-1 border-b border-line-200"
+++      className="flex w-full gap-1 overflow-x-auto border-b border-line-200"
++     >
++       {PESTANAS.map((pestana, indice) => {
++         const activa = pestana.id === vista;
++@@ -55,7 +55,7 @@ export function NavegacionDescargas({
++               onCambiar(PESTANAS[siguiente].id);
++               referencias.current[siguiente]?.focus();
++             }}
++-            className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+++            className={`shrink-0 border-b-2 px-2 py-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-3 sm:text-sm ${
++               activa
++                 ? "border-brand-600 text-ink-900"
++                 : "border-transparent text-ink-500 hover:text-ink-800"
++diff --git a/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx b/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx
++index 3444c58..dcf460b 100644
++--- a/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx
+++++ b/apps/web/src/modulos/descargas/componentes/panel-preferencias-descarga.tsx
++@@ -4,14 +4,27 @@ import { Select } from "@/compartido/componentes/ui/select";
++ import { useEffect, useState } from "react";
++ import {
++   PREFERENCIAS_DESCARGA_INICIALES,
+++  type PreferenciasDescarga,
++   guardarPreferenciasDescarga,
++   leerPreferenciasDescarga,
++ } from "../preferencias-descarga";
++ 
+++const LIMITE_REGISTROS_EXCEL = 1_048_575;
+++
+++function errorMaximo(esCsv: boolean, valor: number): string | null {
+++  if (!Number.isSafeInteger(valor) || valor <= 0)
+++    return "Introduce un número entero mayor que cero.";
+++  if (!esCsv && valor > LIMITE_REGISTROS_EXCEL)
+++    return "Máximo permitido: 1.048.575 registros";
+++  return null;
+++}
+++
++ export function PanelPreferenciasDescarga({
++   sinTitulo = false,
+++  onCancelar,
++ }: {
++   sinTitulo?: boolean;
+++  onCancelar?: () => void;
++ } = {}) {
++   const [preferencias, setPreferencias] = useState(leerPreferenciasDescarga);
++   const [guardado, setGuardado] = useState(false);
++@@ -19,6 +32,7 @@ export function PanelPreferenciasDescarga({
++   // biome-ignore lint/correctness/useExhaustiveDependencies: resetea el aviso al editar cualquier preferencia
++   useEffect(() => {
++     setGuardado(false);
+++    setErrorGuardado(null);
++   }, [
++     preferencias.formato,
++     preferencias.distribucionCsv,
++@@ -27,17 +41,55 @@ export function PanelPreferenciasDescarga({
++     preferencias.maximoExcel,
++   ]);
++ 
++-  const maximoCsv = Number(preferencias.maximoCsv);
++-  const maximoExcel = Number(preferencias.maximoExcel);
++-  const valido =
++-    Number.isSafeInteger(maximoCsv) &&
++-    maximoCsv > 0 &&
++-    Number.isSafeInteger(maximoExcel) &&
++-    maximoExcel > 0 &&
++-    maximoExcel <= 1_048_575;
+++  const esCsv = preferencias.formato === "csv";
+++  const distribucion = esCsv
+++    ? preferencias.distribucionCsv
+++    : preferencias.distribucionExcel;
+++  const usaVarios = distribucion === "dividir";
+++  const maximo = Number(
+++    esCsv ? preferencias.maximoCsv : preferencias.maximoExcel,
+++  );
+++  const errorVisible = usaVarios ? errorMaximo(esCsv, maximo) : null;
+++  const valido = errorVisible === null;
+++
+++  function actualizar(cambios: Partial<PreferenciasDescarga>) {
+++    setPreferencias((actuales) => ({ ...actuales, ...cambios }));
+++  }
+++
+++  function guardar() {
+++    try {
+++      const normalizadas = {
+++        ...preferencias,
+++        maximoCsv:
+++          Number.isSafeInteger(preferencias.maximoCsv) &&
+++          preferencias.maximoCsv > 0
+++            ? preferencias.maximoCsv
+++            : PREFERENCIAS_DESCARGA_INICIALES.maximoCsv,
+++        maximoExcel:
+++          Number.isSafeInteger(preferencias.maximoExcel) &&
+++          preferencias.maximoExcel > 0
+++            ? Math.min(preferencias.maximoExcel, LIMITE_REGISTROS_EXCEL)
+++            : PREFERENCIAS_DESCARGA_INICIALES.maximoExcel,
+++      };
+++      guardarPreferenciasDescarga(normalizadas);
+++      setErrorGuardado(null);
+++      setGuardado(true);
+++    } catch {
+++      setGuardado(false);
+++      setErrorGuardado(
+++        "No se pudieron guardar las preferencias en este navegador.",
+++      );
+++    }
+++  }
++ 
++   return (
++-    <section className="rounded-lg border border-line-200 bg-surface p-5">
+++    <section
+++      className={
+++        sinTitulo
+++          ? "space-y-4"
+++          : "rounded-lg border border-line-200 bg-surface p-5"
+++      }
+++    >
++       {!sinTitulo && (
++         <>
++           <h2 className="text-lg font-semibold text-ink-900">
++@@ -49,7 +101,7 @@ export function PanelPreferenciasDescarga({
++           </p>
++         </>
++       )}
++-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+++      <div className="grid gap-4 sm:grid-cols-2">
++         <label
++           htmlFor="pref-formato"
++           className="text-sm font-semibold text-ink-800"
++@@ -60,8 +112,7 @@ export function PanelPreferenciasDescarga({
++             className="mt-1"
++             value={preferencias.formato}
++             onChange={(evento) =>
++-              setPreferencias({
++-                ...preferencias,
+++              actualizar({
++                 formato: evento.target.value === "xlsx" ? "xlsx" : "csv",
++               })
++             }
++@@ -74,110 +125,69 @@ export function PanelPreferenciasDescarga({
++           htmlFor="pref-distribucion"
++           className="text-sm font-semibold text-ink-800"
++         >
++-          Distribución CSV
+++          Distribución {esCsv ? "CSV" : "Excel"}
++           <Select
++             id="pref-distribucion"
++             className="mt-1"
++-            value={preferencias.distribucionCsv}
++-            onChange={(evento) =>
++-              setPreferencias({
++-                ...preferencias,
++-                distribucionCsv:
++-                  evento.target.value === "unico" ? "unico" : "dividir",
++-              })
++-            }
+++            value={distribucion}
+++            onChange={(evento) => {
+++              const siguiente =
+++                evento.target.value === "unico" ? "unico" : "dividir";
+++              actualizar(
+++                esCsv
+++                  ? { distribucionCsv: siguiente }
+++                  : { distribucionExcel: siguiente },
+++              );
+++            }}
++           >
++             <option value="dividir">Dividir en varios archivos</option>
++             <option value="unico">Un solo archivo</option>
++           </Select>
++         </label>
++-        <label
++-          htmlFor="pref-distribucion-excel"
++-          className="text-sm font-semibold text-ink-800"
++-        >
++-          Distribución Excel
++-          <Select
++-            id="pref-distribucion-excel"
++-            className="mt-1"
++-            value={preferencias.distribucionExcel}
++-            onChange={(evento) =>
++-              setPreferencias({
++-                ...preferencias,
++-                distribucionExcel:
++-                  evento.target.value === "unico" ? "unico" : "dividir",
++-              })
++-            }
+++        {usaVarios && (
+++          <label
+++            htmlFor="pref-maximo"
+++            className="text-sm font-semibold text-ink-800"
++           >
++-            <option value="dividir">Dividir en varios archivos</option>
++-            <option value="unico">Un solo archivo</option>
++-          </Select>
++-        </label>
++-        <label
++-          htmlFor="pref-maximo-csv"
++-          className="text-sm font-semibold text-ink-800"
++-        >
++-          Registros por archivo CSV
++-          <Input
++-            id="pref-maximo-csv"
++-            className="mt-1"
++-            type="number"
++-            min={1}
++-            value={preferencias.maximoCsv}
++-            onChange={(evento) =>
++-              setPreferencias({
++-                ...preferencias,
++-                maximoCsv: Number(evento.target.value),
++-              })
++-            }
++-          />
++-        </label>
++-        <label
++-          htmlFor="pref-maximo-excel"
++-          className="text-sm font-semibold text-ink-800"
++-        >
++-          Registros por archivo Excel
++-          <Input
++-            id="pref-maximo-excel"
++-            className="mt-1"
++-            type="number"
++-            min={1}
++-            max={1_048_575}
++-            value={preferencias.maximoExcel}
++-            onChange={(evento) =>
++-              setPreferencias({
++-                ...preferencias,
++-                maximoExcel: Number(evento.target.value),
++-              })
++-            }
++-          />
++-        </label>
+++            Registros por archivo {esCsv ? "CSV" : "Excel"}
+++            <Input
+++              id="pref-maximo"
+++              className="mt-1"
+++              type="number"
+++              min={1}
+++              max={esCsv ? undefined : LIMITE_REGISTROS_EXCEL}
+++              value={esCsv ? preferencias.maximoCsv : preferencias.maximoExcel}
+++              aria-invalid={Boolean(errorVisible)}
+++              aria-describedby={errorVisible ? "pref-error-maximo" : undefined}
+++              onChange={(evento) =>
+++                actualizar(
+++                  esCsv
+++                    ? { maximoCsv: Number(evento.target.value) }
+++                    : { maximoExcel: Number(evento.target.value) },
+++                )
+++              }
+++            />
+++          </label>
+++        )}
++       </div>
++-      {!valido && (
++-        <p role="alert" className="mt-3 text-sm text-danger-700">
++-          Los máximos deben ser enteros positivos. Excel no admite más de
++-          1.048.575 registros por archivo.
+++      {errorVisible && (
+++        <p
+++          id="pref-error-maximo"
+++          role="alert"
+++          className="text-sm text-danger-700"
+++        >
+++          {errorVisible}
++         </p>
++       )}
++-      <div className="mt-4 flex flex-wrap items-center gap-2">
++-        <Button
++-          disabled={!valido}
++-          onClick={() => {
++-            try {
++-              guardarPreferenciasDescarga(preferencias);
++-              setErrorGuardado(null);
++-              setGuardado(true);
++-            } catch {
++-              setGuardado(false);
++-              setErrorGuardado(
++-                "No se pudieron guardar las preferencias en este navegador.",
++-              );
++-            }
++-          }}
++-        >
++-          Guardar cambios
++-        </Button>
+++      {errorGuardado && (
+++        <p role="alert" className="text-sm text-danger-700">
+++          {errorGuardado}
+++        </p>
+++      )}
+++      <div className="flex flex-wrap items-center justify-end gap-2">
++         <Button
++-          variant="outline"
+++          variant="ghost"
+++          className="mr-auto"
++           onClick={() => {
++             setPreferencias({ ...PREFERENCIAS_DESCARGA_INICIALES });
++             setGuardado(false);
++@@ -186,6 +196,14 @@ export function PanelPreferenciasDescarga({
++         >
++           Restablecer valores
++         </Button>
+++        {onCancelar && (
+++          <Button variant="ghost" onClick={onCancelar}>
+++            Cancelar
+++          </Button>
+++        )}
+++        <Button disabled={!valido} onClick={guardar}>
+++          Guardar cambios
+++        </Button>
++         {guardado && (
++           <output className="text-sm text-ink-600">
++             Preferencias guardadas.
++diff --git a/apps/web/src/modulos/descargas/pagina-descargas.test.tsx b/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
++index fd5e4ae..104665a 100644
++--- a/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
+++++ b/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
++@@ -335,9 +335,8 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
++   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
++   expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeTruthy();
++   expect(contenedor.textContent).toContain("Descargar resultados");
++-  expect(contenedor.textContent).toContain("Formato");
++-  expect(contenedor.textContent).toContain("Máximo de registros por archivo");
++-  expect(contenedor.textContent).toContain("Distribución");
+++  expect(contenedor.textContent).toContain("Cambiar formato");
+++  expect(contenedor.textContent).toContain("archivos");
++   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
++   expect(contenedor.textContent).toContain("Volver al reporte");
++ });
++@@ -524,3 +523,286 @@ test("compartir exige confirmación explícita para toda la organización", asyn
++     }),
++   );
++ });
+++
+++async function cambiarEntrada(
+++  elemento: HTMLInputElement | HTMLSelectElement,
+++  valor: string,
+++) {
+++  const prototipo =
+++    elemento instanceof HTMLSelectElement
+++      ? HTMLSelectElement.prototype
+++      : HTMLInputElement.prototype;
+++  const descriptor = Object.getOwnPropertyDescriptor(prototipo, "value");
+++  await act(async () => {
+++    descriptor?.set?.call(elemento, valor);
+++    elemento.dispatchEvent(new Event("input", { bubbles: true }));
+++    elemento.dispatchEvent(new Event("change", { bubbles: true }));
+++  });
+++}
+++
+++function clic(elemento: Element | null | undefined) {
+++  return act(async () => {
+++    elemento?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+++  });
+++}
+++
+++test("CSV no habla de Excel y Excel conserva su límite", async () => {
+++  const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Descargar resultados"),
+++  );
+++  expect(contenedor.textContent).not.toContain(
+++    "supera el límite de una hoja de Excel",
+++  );
+++  expect(contenedor.textContent).not.toContain(
+++    "Máximo permitido: 1.048.575 registros",
+++  );
+++
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Cambiar formato",
+++    ),
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Aplicar para esta descarga"),
+++  );
+++  await clic(
+++    contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain(
+++      "El reporte supera el límite de una hoja de Excel.",
+++    ),
+++  );
+++  const unico = contenedor.querySelector<HTMLInputElement>(
+++    'input[name="distribucion-descarga"][value="unico"]',
+++  );
+++  expect(unico?.disabled).toBe(true);
+++
+++  const maximo =
+++    contenedor.querySelector<HTMLInputElement>("#maximo-registros");
+++  await cambiarEntrada(maximo as HTMLInputElement, "2000000");
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain(
+++      "Máximo permitido: 1.048.575 registros",
+++    ),
+++  );
+++
+++  await clic(
+++    contenedor.querySelector('input[name="formato-descarga"][value="csv"]'),
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).not.toContain(
+++      "Máximo permitido: 1.048.575 registros",
+++    ),
+++  );
+++  expect(contenedor.textContent).not.toContain(
+++    "supera el límite de una hoja de Excel",
+++  );
+++});
+++
+++test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async () => {
+++  const { contenedor } = await montar();
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Ventas propias"),
+++  );
+++  const abrir = [...contenedor.querySelectorAll("button")].find(
+++    (boton) => boton.textContent === "Preferencias",
+++  );
+++  await clic(abrir);
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Registros por archivo CSV"),
+++  );
+++
+++  await cambiarEntrada(
+++    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
+++    "unico",
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).not.toContain("Registros por archivo CSV"),
+++  );
+++  const guardar = [...contenedor.querySelectorAll("button")].find(
+++    (boton) => boton.textContent === "Guardar cambios",
+++  );
+++  expect((guardar as HTMLButtonElement).disabled).toBe(false);
+++  await clic(guardar);
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Preferencias guardadas."),
+++  );
+++  expect(
+++    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+++  ).toMatchObject({ distribucionCsv: "unico" });
+++
+++  await cambiarEntrada(
+++    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+++    "xlsx",
+++  );
+++  expect(contenedor.textContent).toContain("Registros por archivo Excel");
+++  await cambiarEntrada(
+++    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
+++    "unico",
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
+++  );
+++  await cambiarEntrada(
+++    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+++    "csv",
+++  );
+++  await vi.waitFor(() => {
+++    const select =
+++      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion");
+++    expect(select?.value).toBe("unico");
+++  });
+++});
+++
+++test("los resultados incompletos se advierten antes de descargar", async () => {
+++  api.listarDescargas.mockResolvedValueOnce([
+++    ejecucion({
+++      id: "e-parcial",
+++      flujoIdQlik: "df-parcial",
+++      reporteNombre: "Ventas parciales",
+++      estado: "completada",
+++      resultado: {
+++        estado: "error_parcial",
+++        partesDescarga: 1,
+++        filasExportadas: "10",
+++        tamanoBytes: "1024",
+++      },
+++    }),
+++  ]);
+++  const { contenedor } = await montar({
+++    params: { ejecucionId: "e-parcial" },
+++  });
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Resultados incompletos"),
+++  );
+++  expect(contenedor.textContent).not.toContain("Completada");
+++  const texto = contenedor.textContent ?? "";
+++  expect(texto.indexOf("Resultados incompletos")).toBeLessThan(
+++    texto.indexOf("Descargar resultados"),
+++  );
+++});
+++
+++test("una ejecución fallida no ofrece resultados ni acciones inútiles", async () => {
+++  api.listarDescargas.mockResolvedValueOnce([
+++    ejecucion({
+++      id: "e-error",
+++      flujoIdQlik: "df-error",
+++      reporteNombre: "Ventas fallidas",
+++      estado: "error",
+++      resultado: null,
+++      mensajeError:
+++        "BigQuery rechazó la consulta: invalid reference to table ventas",
+++    }),
+++  ]);
+++  const { contenedor } = await montar({ params: { ejecucionId: "e-error" } });
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("No se pudo completar el reporte"),
+++  );
+++  expect(contenedor.textContent).toContain(
+++    "La consulta contiene una referencia que no es válida.",
+++  );
+++  expect(contenedor.textContent).not.toContain("BigQuery rechazó");
+++  expect(contenedor.textContent).not.toContain("Compartir resultados");
+++  expect(contenedor.textContent).not.toContain("Descargar resultados");
+++  const volver = [...contenedor.querySelectorAll("button")].filter(
+++    (boton) => boton.textContent === "Volver al reporte",
+++  );
+++  expect(volver).toHaveLength(1);
+++});
+++
+++test("las pestañas responden al teclado", async () => {
+++  const { contenedor } = await montar();
+++  const tab = [...contenedor.querySelectorAll("button")].find(
+++    (boton) =>
+++      boton.getAttribute("role") === "tab" &&
+++      boton.textContent === "Mis ejecuciones",
+++  );
+++  await act(async () => {
+++    tab?.dispatchEvent(
+++      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+++    );
+++  });
+++  expect(router.navigate).toHaveBeenCalledWith({
+++    to: "/descargas",
+++    search: { vista: "compartidos" },
+++  });
+++});
+++
+++test("aplicar y guardar configuración actualizan la descarga sin iniciarla", async () => {
+++  const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Cambiar formato"),
+++  );
+++
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Cambiar formato",
+++    ),
+++  );
+++  await clic(
+++    contenedor.querySelector(
+++      'input[name="distribucion-descarga"][value="unico"]',
+++    ),
+++  );
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Aplicar para esta descarga",
+++    ),
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Un solo archivo"),
+++  );
+++  expect(
+++    contenedor.querySelector('a[href="/api/descargas/e-1/csv"]'),
+++  ).toBeTruthy();
+++
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Cambiar formato",
+++    ),
+++  );
+++  await clic(
+++    contenedor.querySelector(
+++      'input[name="distribucion-descarga"][value="dividir"]',
+++    ),
+++  );
+++  await cambiarEntrada(
+++    contenedor.querySelector("#maximo-registros") as HTMLInputElement,
+++    "500000",
+++  );
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Cancelar",
+++    ),
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Un solo archivo"),
+++  );
+++
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Cambiar formato",
+++    ),
+++  );
+++  await clic(
+++    contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
+++  );
+++  await clic(
+++    [...contenedor.querySelectorAll("button")].find(
+++      (boton) => boton.textContent === "Guardar preferencias",
+++    ),
+++  );
+++  await vi.waitFor(() =>
+++    expect(contenedor.textContent).toContain("Preferencias guardadas."),
+++  );
+++  expect(
+++    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+++  ).toMatchObject({ formato: "xlsx" });
+++  expect(
+++    contenedor.querySelector(
+++      'a[href*="/api/descargas/e-1/zip"][href*="formato=xlsx"]',
+++    ),
+++  ).toBeTruthy();
+++});
++diff --git a/apps/web/src/modulos/descargas/presentacion-ejecucion.ts b/apps/web/src/modulos/descargas/presentacion-ejecucion.ts
++index 70ea04c..8f1e78c 100644
++--- a/apps/web/src/modulos/descargas/presentacion-ejecucion.ts
+++++ b/apps/web/src/modulos/descargas/presentacion-ejecucion.ts
++@@ -50,12 +50,21 @@ const ESTADOS_EJECUCION: Record<string, EstadoDescargaPresentado> = {
++   cancelando: { etiqueta: "Cancelando", tono: "progreso", activo: true },
++   completada: { etiqueta: "Completada", tono: "exito", activo: false },
++   error: { etiqueta: "Error de ejecución", tono: "error", activo: false },
+++  fallida: { etiqueta: "Fallida", tono: "error", activo: false },
++   detenida: { etiqueta: "Detenida", tono: "neutral", activo: false },
++ };
++ 
++ export function presentarEstadoEjecucionDescarga(
++   estado: string,
+++  estadoResultado?: string | null,
++ ): EstadoDescargaPresentado {
+++  if (estadoResultado === "error_parcial") {
+++    return {
+++      etiqueta: "Resultados incompletos",
+++      tono: "progreso",
+++      activo: false,
+++    };
+++  }
++   return (
++     ESTADOS_EJECUCION[estado] ?? {
++       etiqueta: `Estado: ${estado}`,
++diff --git a/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx b/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx
++index 8f1f64c..8344e06 100644
++--- a/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx
+++++ b/apps/web/src/modulos/reportes/componentes/panel-estado-ejecucion.tsx
++@@ -68,7 +68,6 @@ export function PanelEstadoEjecucion({
++               </span>
++             )}
++           </div>
++-          <output className="sr-only">{estado.etiqueta}</output>
++           {ejecucion.progreso?.mensaje && (
++             <p className="mt-1 text-sm text-ink-700">
++               {ejecucion.progreso.mensaje}
++@@ -85,17 +84,6 @@ export function PanelEstadoEjecucion({
++         </div>
++       </div>
++ 
++-      <div
++-        aria-hidden="true"
++-        className="mt-5 h-1.5 overflow-hidden rounded-full bg-app"
++-      >
++-        <div
++-          aria-hidden="true"
++-          className="h-full w-1/3 animate-pulse rounded-full bg-brand-500 motion-reduce:animate-none"
++-        />
++-      </div>
++-      <span className="sr-only">Progreso indeterminado</span>
++-
++       <p className="mt-3 text-[13px] text-ink-500">
++         Puedes salir de esta pantalla. La ejecución continuará en segundo plano.
++       </p>
++diff --git a/evidencias/des-ui-04/CATALOGO-MENSAJES.md b/evidencias/des-ui-04/CATALOGO-MENSAJES.md
++new file mode 100644
++index 0000000..437fba6
++--- /dev/null
+++++ b/evidencias/des-ui-04/CATALOGO-MENSAJES.md
++@@ -0,0 +1,30 @@
+++# Catálogo de mensajes · DES-UI-04
+++
+++## Eliminados
+++
+++- «Este archivo supera el límite de filas de Excel…» en CSV.
+++- «1 archivo CSV» / «1 archivo XLSX» como resumen de archivo único.
+++- «Tamaño reportado».
+++- «Archivos existentes» y «Descargar existentes (.zip)».
+++- «No se pudo completar el reporte» repetido con etiqueta de estado y acciones
+++  duplicadas.
+++- Barra de progreso indeterminada de ancho fijo.
+++- «Descarga solicitada. El navegador controla la transferencia.»
+++
+++## Nuevos o ajustados
+++
+++- «Descarga solicitada.»
+++- «Cambiar formato».
+++- «Aplicar para esta descarga».
+++- «Guardar preferencias».
+++- «Preferencias guardadas.»
+++- «El reporte supera el límite de una hoja de Excel.»
+++- «No se conoce el total de registros. Selecciona varios archivos.»
+++- «Máximo permitido: 1.048.575 registros».
+++- «La consulta contiene una referencia que no es válida.»
+++- «Resultados incompletos».
+++- «Algunos archivos no están disponibles».
+++- «Archivos generados en esta ejecución».
+++- «No usan la configuración de descarga anterior.»
+++- «Descargar todos (.zip)» (solo en el listado de partes existentes).
+++- «Generar y descargar ZIP» cuando la preparación aún no existe.
++diff --git a/evidencias/des-ui-04/DES-UI-04.md b/evidencias/des-ui-04/DES-UI-04.md
++new file mode 100644
++index 0000000..081ed83
++--- /dev/null
+++++ b/evidencias/des-ui-04/DES-UI-04.md
++@@ -0,0 +1,84 @@
+++# DES-UI-04 · Contexto, descarga directa y preferencias
+++
+++## Implementado
+++
+++- CSV ya no muestra advertencias de Excel ni aplica su límite. El límite y la
+++  validación de 1.048.575 registros quedan solo en Excel.
+++- Descarga directa: región compacta con total, formato/disposición aplicada,
+++  acción principal y «Cambiar formato». La configuración completa ya no está
+++  siempre visible.
+++- «Cambiar formato» expande formato, distribución y máximo por archivo (solo
+++  cuando la distribución es varios archivos), con resumen del resultado.
+++- Acciones separadas: «Aplicar para esta descarga», «Guardar preferencias» y
+++  «Cancelar». Aplicar o guardar no inicia la transferencia y actualiza la
+++  región compacta.
+++- Preferencias CSV/Excel independientes. Los campos y la validación son
+++  contextuales; un campo oculto no bloquea el guardado.
+++- Excel único incompatible se muestra como varios archivos con una explicación
+++  breve, sin reescribir la preferencia guardada sin autorización.
+++- Cantidades rápidas con tratamiento neutro; el verde sólido queda para la
+++  acción principal.
+++- Resumen de archivo único eliminado; el total de registros permanece visible.
+++- Resultados incompletos muestran «Resultados incompletos» como estado
+++  principal, con la explicación antes de la descarga.
+++- La configuración personalizada solo aparece cuando hay resultados
+++  descargables (`disponible` o `error_parcial`).
+++- Ejecución fallida: un título, una causa operativa segura, una sola acción
+++  «Volver al reporte»; sin «Compartir resultados» ni descargas inexistentes.
+++- Detalle móvil: resumen en una línea y acción de descarga dentro del primer
+++  viewport a 390 px. Metadatos en dos columnas desde 640 px.
+++- Listado: badges de estado compactos; pestañas en una fila con desplazamiento
+++  horizontal a 320 px.
+++- Progreso de ejecución: sin barra de ancho fijo ni porcentaje implícito; se
+++  mantienen indicador de actividad, estado y tiempo transcurrido.
+++- «Tamaño reportado» ambiguo eliminado; el tamaño visible es el de los archivos
+++  generados.
+++- Archivos existentes: título «Archivos generados en esta ejecución», una sola
+++  explicación y acciones ZIP ajustadas al empaquetado real.
+++
+++## Pruebas ejecutadas
+++
+++- `tsc --noEmit` en `apps/web`: OK.
+++- Suite frontend completa: 63 archivos, 307 pruebas, 0 fallos.
+++- Pruebas de Descargas: 8 archivos, 45 pruebas, 0 fallos.
+++- `biome check` sobre Descargas y el panel de ejecución: OK.
+++- `vite build` de producción: OK.
+++
+++Cobertura específica añadida:
+++
+++- CSV no muestra mensajes de Excel y al volver desde Excel desaparecen.
+++- Excel conserva el error de máximo y deshabilita Excel único no válido.
+++- Aplicar cambia la descarga sin iniciarla.
+++- Guardar preferencias actualiza la preconfiguración sin descargar.
+++- Cancelar descarta cambios pendientes.
+++- Preferencias ocultan campos irrelevantes y mantienen valores al cambiar de formato.
+++- Resultados incompletos se advierten antes de la descarga.
+++- Ejecución fallida sin acciones inútiles ni causa técnica arbitraria.
+++- Pestañas responden al teclado.
+++
+++## Evidencias
+++
+++12 imágenes renderizadas desde la compilación de trabajo con el fixture local
+++(`apps/web/fixtures-space.ts`, WebKit headless) y metadatos verificados en
+++`MANIFIESTO.json`:
+++
+++- `01`: listado 1440.
+++- `02`: descarga directa con preferencias existentes.
+++- `03`: configuración expandida.
+++- `04`: preferencia Excel única incompatible con 1.284.500 registros.
+++- `05`: CSV único aplicado.
+++- `06`: preferencias sin contenedor interno y acciones unificadas.
+++- `07`: ejecución fallida simplificada.
+++- `08`: resultados incompletos antes de descargar.
+++- `09`–`11`: detalle 390, listado 390 y listado 320.
+++- `mosaico-general.png`: mosaico de todas las capturas.
+++
+++## Límites
+++
+++- El fixture local sirve datos simulados; no se consultaron BigQuery ni Qlik.
+++- Preparación persistente, progreso real de conversión y confirmación de
+++  transferencia siguen fuera del alcance (ver `PENDIENTES-TECNICOS.md`).
+++- La captura del flujo completo de ejecución (POST) sigue bloqueada por el
+++  fixture; no se simuló una ejecución aceptada.
+++- Las preferencias siguen siendo locales al navegador.
+++- El explorador GCS no se validó con datos reales.
++diff --git a/evidencias/des-ui-04/MANIFIESTO.json b/evidencias/des-ui-04/MANIFIESTO.json
++new file mode 100644
++index 0000000..0135fdf
++--- /dev/null
+++++ b/evidencias/des-ui-04/MANIFIESTO.json
++@@ -0,0 +1,153 @@
+++{
+++  "generadoEn": "2026-12-08T13:22:00.313Z",
+++  "directorio": "evidencias/des-ui-04",
+++  "navegador": "capturas existentes; metadatos de navegador no declarados",
+++  "deviceScaleFactor": 1,
+++  "imagenes": [
+++    {
+++      "archivo": "01-listado-1440x900.png",
+++      "escenario": "01 listado",
+++      "bytes": 74645,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "5001fc1afc306598df303c16628c3c23b9171e89c29216838681adba0b28c5b7"
+++    },
+++    {
+++      "archivo": "02-descarga-directa-1440x900.png",
+++      "escenario": "02 descarga directa",
+++      "bytes": 126728,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "9e7655dadd534e7792ae062306ec1362e8e503224c5230417cb1a0e5d0499715"
+++    },
+++    {
+++      "archivo": "03-configuracion-expandida-1440x900.png",
+++      "escenario": "03 configuracion expandida",
+++      "bytes": 126604,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "ef2ca8823849850a011acb0ac4604acd8eb656cb8f026cb3239cc12f29fe634f"
+++    },
+++    {
+++      "archivo": "04-preferencia-incompatible-1440x900.png",
+++      "escenario": "04 preferencia incompatible",
+++      "bytes": 125291,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "9e3eee12925f0edbb6af633a9e1fadcaf1aab53d6e615d54704e60166b8beb32"
+++    },
+++    {
+++      "archivo": "05-csv-unico-aplicado-1440x900.png",
+++      "escenario": "05 csv unico aplicado",
+++      "bytes": 125377,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "eda4e2d98427fffc3632d47728a95c3de28055331448c2d2202ba9032b3623ef"
+++    },
+++    {
+++      "archivo": "06-preferencias-1440x900.png",
+++      "escenario": "06 preferencias",
+++      "bytes": 92901,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "82ec0f27d50cfa412a05ddd4c99d2cb120e7b99e0d3caff599afdd82dd070c4c"
+++    },
+++    {
+++      "archivo": "07-ejecucion-fallida-1440x900.png",
+++      "escenario": "07 ejecucion fallida",
+++      "bytes": 49362,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "8c92cf9ba61aceb0670b74401a5fff199065f94336c0b26400b043735dd8941c"
+++    },
+++    {
+++      "archivo": "08-resultados-incompletos-1440x900.png",
+++      "escenario": "08 resultados incompletos",
+++      "bytes": 120954,
+++      "ancho": 1440,
+++      "alto": 900,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "d9ef28197af184f92ced38e91350e5f05096e060a1657977cda9b32cc4dd1ffc"
+++    },
+++    {
+++      "archivo": "09-detalle-movil-390x844.png",
+++      "escenario": "09 detalle movil 390x844",
+++      "bytes": 72081,
+++      "ancho": 390,
+++      "alto": 844,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "0aa475696fb44b93cf9cae8bc98b9cd387034dd9a15c2c636a3a509840254150"
+++    },
+++    {
+++      "archivo": "10-listado-movil-390x844.png",
+++      "escenario": "10 listado movil 390x844",
+++      "bytes": 59735,
+++      "ancho": 390,
+++      "alto": 844,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "b65999d2f7ae431b00c3397aa17178d190c8f32288bb3378d71135418ec616a6"
+++    },
+++    {
+++      "archivo": "11-listado-movil-320x844.png",
+++      "escenario": "11 listado movil 320x844",
+++      "bytes": 58831,
+++      "ancho": 320,
+++      "alto": 844,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "6e4d65e98909ea593d12ae4d0974f9483a32e341c3535dbda53b00b57b67a980"
+++    },
+++    {
+++      "archivo": "mosaico-general.png",
+++      "escenario": "mosaico general",
+++      "bytes": 664330,
+++      "ancho": 1500,
+++      "alto": 3118,
+++      "tipoColorPng": 6,
+++      "opacidad": "opaca",
+++      "navegador": "WebKit headless (omp)",
+++      "datos": "fixture simulado",
+++      "sha256": "2d61a4d911d175c5edf52a27545d4bc29242ba084407f78c10925af81089be79"
+++    }
+++  ],
+++  "duplicados": []
+++}
++diff --git a/evidencias/des-ui-04/MANIFIESTO.md b/evidencias/des-ui-04/MANIFIESTO.md
++new file mode 100644
++index 0000000..94a7122
++--- /dev/null
+++++ b/evidencias/des-ui-04/MANIFIESTO.md
++@@ -0,0 +1,20 @@
+++# Manifiesto de evidencias
+++
+++Generado automáticamente. No editar a mano.
+++
+++| Archivo | Dimensiones | Bytes | SHA-256 |
+++| --- | ---: | ---: | --- |
+++| `01-listado-1440x900.png` | 1440x900 | 74645 | `5001fc1afc306598df303c16628c3c23b9171e89c29216838681adba0b28c5b7` |
+++| `02-descarga-directa-1440x900.png` | 1440x900 | 126728 | `9e7655dadd534e7792ae062306ec1362e8e503224c5230417cb1a0e5d0499715` |
+++| `03-configuracion-expandida-1440x900.png` | 1440x900 | 126604 | `ef2ca8823849850a011acb0ac4604acd8eb656cb8f026cb3239cc12f29fe634f` |
+++| `04-preferencia-incompatible-1440x900.png` | 1440x900 | 125291 | `9e3eee12925f0edbb6af633a9e1fadcaf1aab53d6e615d54704e60166b8beb32` |
+++| `05-csv-unico-aplicado-1440x900.png` | 1440x900 | 125377 | `eda4e2d98427fffc3632d47728a95c3de28055331448c2d2202ba9032b3623ef` |
+++| `06-preferencias-1440x900.png` | 1440x900 | 92901 | `82ec0f27d50cfa412a05ddd4c99d2cb120e7b99e0d3caff599afdd82dd070c4c` |
+++| `07-ejecucion-fallida-1440x900.png` | 1440x900 | 49362 | `8c92cf9ba61aceb0670b74401a5fff199065f94336c0b26400b043735dd8941c` |
+++| `08-resultados-incompletos-1440x900.png` | 1440x900 | 120954 | `d9ef28197af184f92ced38e91350e5f05096e060a1657977cda9b32cc4dd1ffc` |
+++| `09-detalle-movil-390x844.png` | 390x844 | 72081 | `0aa475696fb44b93cf9cae8bc98b9cd387034dd9a15c2c636a3a509840254150` |
+++| `10-listado-movil-390x844.png` | 390x844 | 59735 | `b65999d2f7ae431b00c3397aa17178d190c8f32288bb3378d71135418ec616a6` |
+++| `11-listado-movil-320x844.png` | 320x844 | 58831 | `6e4d65e98909ea593d12ae4d0974f9483a32e341c3535dbda53b00b57b67a980` |
+++| `mosaico-general.png` | 1500x3118 | 664330 | `2d61a4d911d175c5edf52a27545d4bc29242ba084407f78c10925af81089be79` |
+++
+++Duplicados: ninguno
++diff --git a/evidencias/des-ui-04/PENDIENTES-TECNICOS.md b/evidencias/des-ui-04/PENDIENTES-TECNICOS.md
++new file mode 100644
++index 0000000..54fe3b9
++--- /dev/null
+++++ b/evidencias/des-ui-04/PENDIENTES-TECNICOS.md
++@@ -0,0 +1,17 @@
+++# Pendientes técnicos · DES-UI-04
+++
+++| Hallazgo | Impacto UX | Prioridad | Responsable |
+++| --- | --- | --- | --- |
+++| Sin progreso persistente de conversión | No se puede mostrar «3 de 8 archivos» | P1 | Backend/exportaciones |
+++| Sin preparaciones recuperables | Repetir descarga vuelve a generar | P2 | Backend |
+++| Entrega por streaming | El cliente solo sabe que solicitó la descarga | P2 | Backend/frontend |
+++| Preferencias locales | No viajan entre equipos ni cuentas | P2 | Backend/preferencias |
+++| Integridad CSV/XLSX | Riesgo de ceros, fechas y decimales | P1 | Backend/exportaciones |
+++| Límite de columnas Excel | No se valida >16.384 columnas | P2 | Backend/exportaciones |
+++| Límite real del exportador CSV | La UI no conoce cotas del exportador | P2 | Backend |
+++| Archivos grandes | Riesgo de timeout/memoria | P2 | Backend |
+++| Enlaces expirados | Requiere recuperación específica | P2 | Backend/GCS |
+++| Explorador GCS | Sin datos reales para auditar | P3 | QA/backend |
+++| Evidencia del flujo de ejecución | Fixture POST no completó la secuencia | P3 | QA/UI |
+++
+++No se promete progreso, transferencia completada ni preparación persistente.
++diff --git a/evidencias/des-ui-04/mosaico.html b/evidencias/des-ui-04/mosaico.html
++new file mode 100644
++index 0000000..42bd95e
++--- /dev/null
+++++ b/evidencias/des-ui-04/mosaico.html
++@@ -0,0 +1,31 @@
+++<!doctype html>
+++<html lang="es">
+++<head>
+++<meta charset="utf-8" />
+++<title>DES-UI-04 · Mosaico</title>
+++<style>
+++  body { margin: 0; padding: 24px; background: #eef1f4; color: #1f2933; font: 14px/1.4 system-ui, sans-serif; }
+++  h1 { font-size: 20px; margin: 0 0 16px; }
+++  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+++  figure { margin: 0; background: #fff; border: 1px solid #d5dce4; border-radius: 8px; overflow: hidden; }
+++  img { display: block; width: 100%; height: auto; }
+++  figcaption { padding: 6px 8px; font-size: 12px; color: #52606d; }
+++</style>
+++</head>
+++<body>
+++<h1>DES-UI-04 · Descargas</h1>
+++<div class="grid">
+++  <figure><img src="01-listado-1440x900.png" alt=""><figcaption>01 · Listado 1440</figcaption></figure>
+++  <figure><img src="02-descarga-directa-1440x900.png" alt=""><figcaption>02 · Descarga directa</figcaption></figure>
+++  <figure><img src="03-configuracion-expandida-1440x900.png" alt=""><figcaption>03 · Configuración expandida</figcaption></figure>
+++  <figure><img src="04-preferencia-incompatible-1440x900.png" alt=""><figcaption>04 · Preferencia incompatible</figcaption></figure>
+++  <figure><img src="05-csv-unico-aplicado-1440x900.png" alt=""><figcaption>05 · CSV único aplicado</figcaption></figure>
+++  <figure><img src="06-preferencias-1440x900.png" alt=""><figcaption>06 · Preferencias</figcaption></figure>
+++  <figure><img src="07-ejecucion-fallida-1440x900.png" alt=""><figcaption>07 · Ejecución fallida</figcaption></figure>
+++  <figure><img src="08-resultados-incompletos-1440x900.png" alt=""><figcaption>08 · Resultados incompletos</figcaption></figure>
+++  <figure><img src="09-detalle-movil-390x844.png" alt=""><figcaption>09 · Detalle móvil 390</figcaption></figure>
+++  <figure><img src="10-listado-movil-390x844.png" alt=""><figcaption>10 · Listado móvil 390</figcaption></figure>
+++  <figure><img src="11-listado-movil-320x844.png" alt=""><figcaption>11 · Listado móvil 320</figcaption></figure>
+++</div>
+++</body>
+++</html>
+diff --git a/evidencias/des-ui-05/CATALOGO-MENSAJES.md b/evidencias/des-ui-05/CATALOGO-MENSAJES.md
+new file mode 100644
+index 0000000..29396c4
+--- /dev/null
++++ b/evidencias/des-ui-05/CATALOGO-MENSAJES.md
+@@ -0,0 +1,35 @@
++# Catálogo de mensajes · DES-UI-05
++
++## Nuevos o ajustados
++
++- «Configurar descarga» (sustituye a «Cambiar formato»).
++- «Guardar como mi preferencia» (casilla dentro de la configuración).
++- «Aplicar» y «Cancelar» en la configuración.
++- «Descargar resultados disponibles» para resultados parciales.
++- «Total de registros no confirmado» cuando no hay cifra fiable.
++- «Varios archivos» sin cantidad exacta si el total no está confirmado.
++- «Archivos originales».
++- «Ver los N archivos» para listas extensas.
++- «Se guardan en este navegador» (sin prometer sincronización).
++- «Formato predeterminado» y «Configuración a editar».
++- «Descarga solicitada.» con desaparición temporal.
++
++## Eliminados
++
++- «Cambiar formato».
++- «Guardar preferencias» como acción separada de la configuración.
++- «Aplicar para esta descarga».
++- «Archivos generados en esta ejecución».
++- «No se sincronizan entre equipos».
++- Recuento de registros duplicado en el encabezado de archivos.
++- Badge verde de ejecución completada junto a «Archivos disponibles» en el
++  detalle de Descargas.
++
++## Conservados
++
++- «Archivos disponibles», «Resultados incompletos», «Algunos archivos no están
++  disponibles».
++- «La consulta contiene una referencia que no es válida.»
++- «Máximo permitido: 1.048.575 registros».
++- «El reporte supera el límite de una hoja de Excel.»
++- «No se conoce el total de registros. Selecciona varios archivos.»
+diff --git a/evidencias/des-ui-05/DES-UI-05.md b/evidencias/des-ui-05/DES-UI-05.md
+new file mode 100644
+index 0000000..fcaace4
+--- /dev/null
++++ b/evidencias/des-ui-05/DES-UI-05.md
+@@ -0,0 +1,74 @@
++# DES-UI-05 · Cierre visual de Descargas y preferencias
++
++## Implementado
++
++- «Configurar descarga» sustituye a «Cambiar formato» y mantiene cerrada la
++  configuración por defecto.
++- Formulario simplificado: casilla «Guardar como mi preferencia», Cancelar y
++  Aplicar. Ninguna acción inicia una descarga.
++- Aplicar actualiza solo la descarga actual; si la casilla está marcada, también
++  persiste la preferencia. Cancelar conserva la configuración aplicada.
++- Preferencias separadas: «Formato predeterminado» y «Configuración a editar»
++  (CSV/Excel) son controles independientes. Editar Excel no cambia el formato
++  predeterminado ni la configuración CSV.
++- Los valores de cada formato se conservan; un campo oculto inválido no bloquea
++  el guardado y se conserva el último valor válido guardado.
++- Jerarquía del detalle: un solo badge verde («Archivos disponibles»), resumen
++  con menor protagonismo y total de registros fuera del encabezado de archivos.
++- Sección «Archivos originales» con cantidad y tamaño; listas extensas
++  plegables desde 9 archivos.
++- Resultados parciales: no se usa el total de la ejecución como cantidad
++  descargable, no se muestra un número exacto de archivos resultantes y la
++  acción principal es «Descargar resultados disponibles».
++- Feedback «Descarga solicitada.» temporal (4 s), sin modal ni promesa de
++  transferencia.
++- Ejecución fallida con icono discreto y acciones «Volver al reporte» /
++  «Volver a Descargas».
++- Móvil: selector de sección en lugar de pestañas por debajo de 640 px; las
++  pestañas se mantienen en escritorio.
++- Se pasa `motivoDetencion` al estado del seguimiento para mostrar «Cancelada»
++  cuando corresponde.
++- Revisión de límites: el frontend y el backend comparten 1.048.575 registros
++  para Excel y 1.000.000 por archivo como predeterminado CSV. No existía un
++  límite de cantidad de archivos que se haya eliminado; tampoco se añadió uno.
++
++## Evidencias
++
++22 imágenes nuevas en `evidencias/des-ui-05`, renderizadas con WebKit headless
++sobre el fixture local y verificadas por estado antes de capturar (doble captura
++para evitar frames atrasados). Incluyen:
++
++- Descarga directa CSV único y por partes, Excel por partes.
++- Configuración desplegada, aplicar, aplicar + guardar, cancelar.
++- Preferencia Excel incompatible con 1.284.500 registros.
++- Preferencias con CSV predeterminado mientras se edita Excel.
++- Resultados parciales y detalle móvil 390.
++- Listado 320 con selector de sección.
++- Feedback temporal de solicitud.
++- Preferencias para usuario operativo.
++- Seguimiento: En espera, Procesando datos, Preparando archivos, Cancelación
++  solicitada, Cancelada, Completada y Fallida.
++
++Las capturas 03, 04 y 05 de DES-UI-04 quedan superadas por esta entrega.
++
++## Pruebas ejecutadas
++
++- `tsc --noEmit`: OK.
++- Suite frontend completa: 63 archivos, 308 pruebas, 0 fallos.
++- Pruebas de Descargas: 8 archivos, 46 pruebas, 0 fallos.
++- `biome check` sobre Descargas y seguimiento: OK.
++- `vite build` de producción: OK.
++
++Cobertura añadida: independencia de preferencias, campos ocultos que no bloquean,
++aplicar/guardar/cancelar sin descargar, feedback temporal, resultados parciales
++sin cantidades ficticias y estados de seguimiento.
++
++## Límites
++
++- El fixture POST de ejecución sigue sin completar la secuencia real; los
++  estados de seguimiento se renderizaron de forma aislada, no como recorrido
++  continuo.
++- El contrato no expone registros realmente disponibles en `error_parcial`; la
++  UI muestra la cantidad como desconocida.
++- No hay progreso persistente de conversión ni confirmación de transferencia.
++- Las preferencias son locales al navegador.
+diff --git a/evidencias/des-ui-05/MANIFIESTO.json b/evidencias/des-ui-05/MANIFIESTO.json
+new file mode 100644
+index 0000000..2e08317
+--- /dev/null
++++ b/evidencias/des-ui-05/MANIFIESTO.json
+@@ -0,0 +1,273 @@
++{
++  "generadoEn": "2026-12-08T13:34:37.820Z",
++  "directorio": "evidencias/des-ui-05",
++  "navegador": "capturas existentes; metadatos de navegador no declarados",
++  "deviceScaleFactor": 1,
++  "imagenes": [
++    {
++      "archivo": "01-descarga-csv-unico-1440x900.png",
++      "escenario": "01 descarga csv unico",
++      "bytes": 117293,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "cc6f7e5b42864eb26258374d5ce5b97e2418c580962de51de193562a6f3918f2"
++    },
++    {
++      "archivo": "02-descarga-csv-partes-1440x900.png",
++      "escenario": "02 descarga csv partes",
++      "bytes": 119455,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "9ed7370e3d4ca3cfe9552206503dfd1c8bf61858a311b474705b2bcec9e33c5c"
++    },
++    {
++      "archivo": "03-descarga-excel-partes-1440x900.png",
++      "escenario": "03 descarga excel partes",
++      "bytes": 119619,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "ea2098f4ec48e6eefa8572a2ed1ffa870e1878222aec5f60210c04f2ea9ae39b"
++    },
++    {
++      "archivo": "04-configuracion-desplegada-1440x900.png",
++      "escenario": "04 configuracion desplegada",
++      "bytes": 116825,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "cfb788dd677f4358e3e72b509699f9abe542ee2f500f43cf44999dcb83be1e93"
++    },
++    {
++      "archivo": "05-aplicar-sin-descargar-1440x900.png",
++      "escenario": "05 aplicar sin descargar",
++      "bytes": 125262,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "3c1883580b72dc218e81d4cd2b3c7db275825986d6af5d9d3bcd5bd1880c185c"
++    },
++    {
++      "archivo": "06-aplicar-guardar-preferencia-1440x900.png",
++      "escenario": "06 aplicar guardar preferencia",
++      "bytes": 117138,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "9edec293b925cef7a5d9091d04b9f9fc82434719f9ff9d741da006123fadb8c3"
++    },
++    {
++      "archivo": "07-cancelar-sin-descargar-1440x900.png",
++      "escenario": "07 cancelar sin descargar",
++      "bytes": 119785,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "767ef0e85f6739077a4b1935546022c577bc316eaad18fa71dd29e7bbcf821bc"
++    },
++    {
++      "archivo": "08-preferencia-incompatible-1440x900.png",
++      "escenario": "08 preferencia incompatible",
++      "bytes": 120042,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "e3f339861b537020d96e17c546278e3159bd9550774b134e189b79158666c56d"
++    },
++    {
++      "archivo": "09-configurar-excel-csv-default-1440x900.png",
++      "escenario": "09 configurar excel csv default",
++      "bytes": 96005,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "eeb0e5d96167ed6a2882f7bb08130fe0cd4cf45457aec7f6e672976edb8e335c"
++    },
++    {
++      "archivo": "10-resultados-parciales-1440x900.png",
++      "escenario": "10 resultados parciales",
++      "bytes": 119417,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "070eaf0e7be857bc8d6ee994aa8f29fd884b8d3a00fb15a28e4b78813b9706b1"
++    },
++    {
++      "archivo": "11-detalle-movil-390x844.png",
++      "escenario": "11 detalle movil 390x844",
++      "bytes": 73426,
++      "ancho": 390,
++      "alto": 844,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "87f45cb16bad014e55b86cd7593f00b90b74eb2e6ca6862de1b6411113c99ee0"
++    },
++    {
++      "archivo": "12-listado-320x844.png",
++      "escenario": "12 listado 320x844",
++      "bytes": 56297,
++      "ancho": 320,
++      "alto": 844,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "4341a0b17c3dc6823339eb75a295d2c2d440bc2d97bac825488788def4ba4aa8"
++    },
++    {
++      "archivo": "13-feedback-temporal-1440x900.png",
++      "escenario": "13 feedback temporal",
++      "bytes": 119523,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "8aa4dfb5ad22974571fc3e138cfe9db3fd38dece554f32707d939850a6704fa5"
++    },
++    {
++      "archivo": "14-preferencias-usuario-operativo-1440x900.png",
++      "escenario": "14 preferencias usuario operativo",
++      "bytes": 94328,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "77640277f469850cbb28961f66573193804fa6aca28202ba71ce89b3fc034e8b"
++    },
++    {
++      "archivo": "15-seguimiento-espera-1440x900.png",
++      "escenario": "15 seguimiento espera",
++      "bytes": 54032,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "8be193f5a51584965b1cb229b3f97e2288826c759b20a239ec7570a9944c6f62"
++    },
++    {
++      "archivo": "16-seguimiento-procesando-1440x900.png",
++      "escenario": "16 seguimiento procesando",
++      "bytes": 63700,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "6919d6d8198c9b02547a6b984ea51babd7324fff7a5e7d2d61125563472ab62d"
++    },
++    {
++      "archivo": "17-seguimiento-preparando-archivos-1440x900.png",
++      "escenario": "17 seguimiento preparando archivos",
++      "bytes": 63803,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "6952b287a301eaa2539e13d7f2a1fecf5efd4b42bcf62f02097cc724ad2e8535"
++    },
++    {
++      "archivo": "18-seguimiento-cancelacion-solicitada-1440x900.png",
++      "escenario": "18 seguimiento cancelacion solicitada",
++      "bytes": 63976,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "71b905a7d286cf6f806773102c2e0cc50f4a02579a1995ad22d818c263a658fa"
++    },
++    {
++      "archivo": "19-seguimiento-cancelada-1440x900.png",
++      "escenario": "19 seguimiento cancelada",
++      "bytes": 62247,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "e77ef3d49b173911fb845d05ffea8f3e73e423f3927499aa953498257980997b"
++    },
++    {
++      "archivo": "20-seguimiento-completada-1440x900.png",
++      "escenario": "20 seguimiento completada",
++      "bytes": 65846,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "1b060ba0f23cf6080dc754ceaa524981d8140ceab1ba2da84a045169f9958fa3"
++    },
++    {
++      "archivo": "21-seguimiento-fallida-1440x900.png",
++      "escenario": "21 seguimiento fallida",
++      "bytes": 69882,
++      "ancho": 1440,
++      "alto": 900,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "8274c2d92ebe2c4181d1d2d76b7319ecdf1761db6b034376bf271e34189722d6"
++    },
++    {
++      "archivo": "mosaico-general.png",
++      "escenario": "mosaico general",
++      "bytes": 720643,
++      "ancho": 1500,
++      "alto": 3411,
++      "tipoColorPng": 6,
++      "opacidad": "opaca",
++      "navegador": "WebKit headless (omp)",
++      "datos": "fixture simulado",
++      "sha256": "1d2da56a5f76b104611451035800cdd2c73b6f0e9d2471d5a4c877b48e2c42b4"
++    }
++  ],
++  "duplicados": []
++}
+diff --git a/evidencias/des-ui-05/MANIFIESTO.md b/evidencias/des-ui-05/MANIFIESTO.md
+new file mode 100644
+index 0000000..d8f80fc
+--- /dev/null
++++ b/evidencias/des-ui-05/MANIFIESTO.md
+@@ -0,0 +1,30 @@
++# Manifiesto de evidencias
++
++Generado automáticamente. No editar a mano.
++
++| Archivo | Dimensiones | Bytes | SHA-256 |
++| --- | ---: | ---: | --- |
++| `01-descarga-csv-unico-1440x900.png` | 1440x900 | 117293 | `cc6f7e5b42864eb26258374d5ce5b97e2418c580962de51de193562a6f3918f2` |
++| `02-descarga-csv-partes-1440x900.png` | 1440x900 | 119455 | `9ed7370e3d4ca3cfe9552206503dfd1c8bf61858a311b474705b2bcec9e33c5c` |
++| `03-descarga-excel-partes-1440x900.png` | 1440x900 | 119619 | `ea2098f4ec48e6eefa8572a2ed1ffa870e1878222aec5f60210c04f2ea9ae39b` |
++| `04-configuracion-desplegada-1440x900.png` | 1440x900 | 116825 | `cfb788dd677f4358e3e72b509699f9abe542ee2f500f43cf44999dcb83be1e93` |
++| `05-aplicar-sin-descargar-1440x900.png` | 1440x900 | 125262 | `3c1883580b72dc218e81d4cd2b3c7db275825986d6af5d9d3bcd5bd1880c185c` |
++| `06-aplicar-guardar-preferencia-1440x900.png` | 1440x900 | 117138 | `9edec293b925cef7a5d9091d04b9f9fc82434719f9ff9d741da006123fadb8c3` |
++| `07-cancelar-sin-descargar-1440x900.png` | 1440x900 | 119785 | `767ef0e85f6739077a4b1935546022c577bc316eaad18fa71dd29e7bbcf821bc` |
++| `08-preferencia-incompatible-1440x900.png` | 1440x900 | 120042 | `e3f339861b537020d96e17c546278e3159bd9550774b134e189b79158666c56d` |
++| `09-configurar-excel-csv-default-1440x900.png` | 1440x900 | 96005 | `eeb0e5d96167ed6a2882f7bb08130fe0cd4cf45457aec7f6e672976edb8e335c` |
++| `10-resultados-parciales-1440x900.png` | 1440x900 | 119417 | `070eaf0e7be857bc8d6ee994aa8f29fd884b8d3a00fb15a28e4b78813b9706b1` |
++| `11-detalle-movil-390x844.png` | 390x844 | 73426 | `87f45cb16bad014e55b86cd7593f00b90b74eb2e6ca6862de1b6411113c99ee0` |
++| `12-listado-320x844.png` | 320x844 | 56297 | `4341a0b17c3dc6823339eb75a295d2c2d440bc2d97bac825488788def4ba4aa8` |
++| `13-feedback-temporal-1440x900.png` | 1440x900 | 119523 | `8aa4dfb5ad22974571fc3e138cfe9db3fd38dece554f32707d939850a6704fa5` |
++| `14-preferencias-usuario-operativo-1440x900.png` | 1440x900 | 94328 | `77640277f469850cbb28961f66573193804fa6aca28202ba71ce89b3fc034e8b` |
++| `15-seguimiento-espera-1440x900.png` | 1440x900 | 54032 | `8be193f5a51584965b1cb229b3f97e2288826c759b20a239ec7570a9944c6f62` |
++| `16-seguimiento-procesando-1440x900.png` | 1440x900 | 63700 | `6919d6d8198c9b02547a6b984ea51babd7324fff7a5e7d2d61125563472ab62d` |
++| `17-seguimiento-preparando-archivos-1440x900.png` | 1440x900 | 63803 | `6952b287a301eaa2539e13d7f2a1fecf5efd4b42bcf62f02097cc724ad2e8535` |
++| `18-seguimiento-cancelacion-solicitada-1440x900.png` | 1440x900 | 63976 | `71b905a7d286cf6f806773102c2e0cc50f4a02579a1995ad22d818c263a658fa` |
++| `19-seguimiento-cancelada-1440x900.png` | 1440x900 | 62247 | `e77ef3d49b173911fb845d05ffea8f3e73e423f3927499aa953498257980997b` |
++| `20-seguimiento-completada-1440x900.png` | 1440x900 | 65846 | `1b060ba0f23cf6080dc754ceaa524981d8140ceab1ba2da84a045169f9958fa3` |
++| `21-seguimiento-fallida-1440x900.png` | 1440x900 | 69882 | `8274c2d92ebe2c4181d1d2d76b7319ecdf1761db6b034376bf271e34189722d6` |
++| `mosaico-general.png` | 1500x3411 | 720643 | `1d2da56a5f76b104611451035800cdd2c73b6f0e9d2471d5a4c877b48e2c42b4` |
++
++Duplicados: ninguno
+diff --git a/evidencias/des-ui-05/PENDIENTES-TECNICOS.md b/evidencias/des-ui-05/PENDIENTES-TECNICOS.md
+new file mode 100644
+index 0000000..e977b13
+--- /dev/null
++++ b/evidencias/des-ui-05/PENDIENTES-TECNICOS.md
+@@ -0,0 +1,19 @@
++# Pendientes técnicos · DES-UI-05
++
++| Hallazgo | Impacto UX | Prioridad | Responsable |
++| --- | --- | --- | --- |
++| Contrato sin registros disponibles en `error_parcial` | La UI no puede mostrar una cantidad exacta descargable | P1 | Backend/contratos |
++| Sin progreso persistente de conversión | No se puede mostrar «3 de 8 archivos» | P1 | Backend/exportaciones |
++| Sin preparaciones recuperables | Repetir descarga vuelve a generar | P2 | Backend |
++| Entrega por streaming | El cliente solo sabe que solicitó la descarga | P2 | Backend/frontend |
++| Preferencias locales | No viajan entre equipos ni cuentas | P2 | Backend/preferencias |
++| Integridad CSV/XLSX | Riesgo de ceros, fechas y decimales | P1 | Backend/exportaciones |
++| Límite de columnas Excel | No se valida >16.384 columnas | P2 | Backend/exportaciones |
++| Límite real del exportador CSV | La UI no conoce cotas del exportador | P2 | Backend |
++| Límite de cantidad de archivos | No existe límite implementado; no hay discrepancia actual | P3 | Backend |
++| Archivos grandes | Riesgo de timeout/memoria | P2 | Backend |
++| Enlaces expirados | Requiere recuperación específica | P2 | Backend/GCS |
++| Explorador GCS | Sin datos reales para auditar | P3 | QA/backend |
++| Recorrido completo de ejecución | El fixture POST no completó la secuencia | P3 | QA/UI |
++
++No se promete progreso, transferencia completada ni preparación persistente.
+diff --git a/evidencias/des-ui-05/mosaico.html b/evidencias/des-ui-05/mosaico.html
+new file mode 100644
+index 0000000..abb0c99
+--- /dev/null
++++ b/evidencias/des-ui-05/mosaico.html
+@@ -0,0 +1,41 @@
++<!doctype html>
++<html lang="es">
++<head>
++<meta charset="utf-8" />
++<title>DES-UI-05 · Mosaico</title>
++<style>
++  body { margin: 0; padding: 24px; background: #eef1f4; color: #1f2933; font: 14px/1.4 system-ui, sans-serif; }
++  h1 { font-size: 20px; margin: 0 0 16px; }
++  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
++  figure { margin: 0; background: #fff; border: 1px solid #d5dce4; border-radius: 8px; overflow: hidden; }
++  img { display: block; width: 100%; height: auto; }
++  figcaption { padding: 6px 8px; font-size: 12px; color: #52606d; }
++</style>
++</head>
++<body>
++<h1>DES-UI-05 · Descargas y preferencias</h1>
++<div class="grid">
++  <figure><img src="01-descarga-csv-unico-1440x900.png" alt=""><figcaption>01 · Descarga CSV único</figcaption></figure>
++  <figure><img src="02-descarga-csv-partes-1440x900.png" alt=""><figcaption>02 · Descarga CSV por partes</figcaption></figure>
++  <figure><img src="03-descarga-excel-partes-1440x900.png" alt=""><figcaption>03 · Descarga Excel por partes</figcaption></figure>
++  <figure><img src="04-configuracion-desplegada-1440x900.png" alt=""><figcaption>04 · Configuración desplegada</figcaption></figure>
++  <figure><img src="05-aplicar-sin-descargar-1440x900.png" alt=""><figcaption>05 · Aplicar sin descargar</figcaption></figure>
++  <figure><img src="06-aplicar-guardar-preferencia-1440x900.png" alt=""><figcaption>06 · Guardar preferencia al aplicar</figcaption></figure>
++  <figure><img src="07-cancelar-sin-descargar-1440x900.png" alt=""><figcaption>07 · Cancelar sin descargar</figcaption></figure>
++  <figure><img src="08-preferencia-incompatible-1440x900.png" alt=""><figcaption>08 · Preferencia incompatible</figcaption></figure>
++  <figure><img src="09-configurar-excel-csv-default-1440x900.png" alt=""><figcaption>09 · Excel con CSV predeterminado</figcaption></figure>
++  <figure><img src="10-resultados-parciales-1440x900.png" alt=""><figcaption>10 · Resultados parciales</figcaption></figure>
++  <figure><img src="11-detalle-movil-390x844.png" alt=""><figcaption>11 · Detalle móvil 390</figcaption></figure>
++  <figure><img src="12-listado-320x844.png" alt=""><figcaption>12 · Listado 320 con selector</figcaption></figure>
++  <figure><img src="13-feedback-temporal-1440x900.png" alt=""><figcaption>13 · Feedback temporal</figcaption></figure>
++  <figure><img src="14-preferencias-usuario-operativo-1440x900.png" alt=""><figcaption>14 · Preferencias operativas</figcaption></figure>
++  <figure><img src="15-seguimiento-espera-1440x900.png" alt=""><figcaption>15 · En espera</figcaption></figure>
++  <figure><img src="16-seguimiento-procesando-1440x900.png" alt=""><figcaption>16 · Procesando datos</figcaption></figure>
++  <figure><img src="17-seguimiento-preparando-archivos-1440x900.png" alt=""><figcaption>17 · Preparando archivos</figcaption></figure>
++  <figure><img src="18-seguimiento-cancelacion-solicitada-1440x900.png" alt=""><figcaption>18 · Cancelación solicitada</figcaption></figure>
++  <figure><img src="19-seguimiento-cancelada-1440x900.png" alt=""><figcaption>19 · Cancelada</figcaption></figure>
++  <figure><img src="20-seguimiento-completada-1440x900.png" alt=""><figcaption>20 · Completada</figcaption></figure>
++  <figure><img src="21-seguimiento-fallida-1440x900.png" alt=""><figcaption>21 · Fallida</figcaption></figure>
++</div>
++</body>
++</html>

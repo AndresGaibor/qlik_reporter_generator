@@ -14,7 +14,11 @@ export interface EstadoPresentado {
 const ESTADOS_REPORTE: Record<EstadoEjecucionReporte, EstadoPresentado> = {
   preparando: { etiqueta: "Preparando", tono: "progreso", enCurso: true },
   iniciada: { etiqueta: "En ejecución", tono: "progreso", enCurso: true },
-  cancelando: { etiqueta: "Cancelando", tono: "progreso", enCurso: true },
+  cancelando: {
+    etiqueta: "Cancelación solicitada",
+    tono: "progreso",
+    enCurso: true,
+  },
   completada: { etiqueta: "Completada", tono: "exito", enCurso: false },
   error: { etiqueta: "Fallida", tono: "error", enCurso: false },
   detenida: { etiqueta: "Detenida", tono: "neutral", enCurso: false },

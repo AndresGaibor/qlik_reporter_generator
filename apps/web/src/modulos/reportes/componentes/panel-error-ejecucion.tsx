@@ -1,9 +1,9 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+import { mensajeOperativo } from "@/compartido/utiles/mensajes-error";
 import { EnlaceAutomatizacionQlik } from "@/modulos/reportes/componentes/enlace-automatizacion-qlik";
 import {
   formatearFechaHora,
-  presentarEstadoEjecucionReporte,
   presentarEtapaError,
 } from "@/modulos/reportes/utiles-ejecucion";
 import type { DetalleEjecucionReporte } from "@qlik/contratos";
@@ -23,8 +23,6 @@ export function PanelErrorEjecucion({
 }) {
   const etapa = presentarEtapaError(ejecucion.etapaError);
   const mensaje = mensajeAmigable(ejecucion);
-  const titulo = tituloError(ejecucion.etapaError);
-  const estado = presentarEstadoEjecucionReporte(ejecucion.estado);
 
   return (
     <section className="rounded-lg border border-red-200 bg-surface p-5">
@@ -33,15 +31,9 @@ export function PanelErrorEjecucion({
           <CircleX className="h-5 w-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
-              {estado.etiqueta}
-            </span>
-            {etapa && (
-              <span className="text-[13px] text-ink-500">Etapa: {etapa}</span>
-            )}
-          </div>
-          <h2 className="mt-3 text-xl font-semibold text-ink-900">{titulo}</h2>
+          <h2 className="text-xl font-semibold text-ink-900">
+            No se pudo completar el reporte
+          </h2>
           <p className="mt-1 text-sm text-ink-700">{mensaje}</p>
           <p className="mt-2 text-[13px] text-ink-500">
             Finalizada el {formatearFechaHora(ejecucion.finalizadoEn)}.
@@ -55,6 +47,9 @@ export function PanelErrorEjecucion({
             Ver detalles técnicos
           </summary>
           <div className="space-y-3 border-t border-line-200 p-4 text-sm text-ink-700">
+            {etapa && (
+              <p className="text-[13px] text-ink-500">Etapa: {etapa}</p>
+            )}
             <p>
               <span className="font-semibold">Mensaje original:</span>{" "}
               <span className="break-words">
@@ -76,29 +71,29 @@ export function PanelErrorEjecucion({
                 {ejecucion.scriptExportacion}
               </Bloque>
             )}
+            <div className="flex flex-wrap gap-2">
+              <Tooltip contenido="Abre el centro de diagnóstico filtrado por esta ejecución.">
+                <Button variant="outline" asChild>
+                  <Link
+                    to="/configuracion/diagnostico"
+                    search={{ ejecucion: ejecucion.id }}
+                  >
+                    Ver diagnóstico
+                  </Link>
+                </Button>
+              </Tooltip>
+              {hostQlik && ejecucion.automatizacionIdQlik && (
+                <EnlaceAutomatizacionQlik
+                  host={hostQlik}
+                  automatizacionId={ejecucion.automatizacionIdQlik}
+                />
+              )}
+            </div>
           </div>
         </details>
       )}
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
-        {esAdmin && (
-          <Tooltip contenido="Abre el centro de diagnóstico filtrado por esta ejecución.">
-            <Button variant="outline" asChild>
-              <Link
-                to="/configuracion/diagnostico"
-                search={{ ejecucion: ejecucion.id }}
-              >
-                Ver diagnóstico
-              </Link>
-            </Button>
-          </Tooltip>
-        )}
-        {hostQlik && ejecucion.automatizacionIdQlik && (
-          <EnlaceAutomatizacionQlik
-            host={hostQlik}
-            automatizacionId={ejecucion.automatizacionIdQlik}
-          />
-        )}
         <Tooltip contenido="Abre el reporte para revisar su configuración.">
           <Button variant="outline" asChild>
             <Link to="/reportes/$id" params={{ id: ejecucion.flujoIdQlik }}>
@@ -119,25 +114,6 @@ export function PanelErrorEjecucion({
   );
 }
 
-function tituloError(etapa: string | null | undefined): string {
-  switch (etapa) {
-    case "talend-autenticacion":
-      return "Talend rechazó la autenticación";
-    case "talend":
-      return "Error de Talend";
-    case "bigquery":
-      return "Error de BigQuery";
-    case "despacho":
-      return "No se confirmó el inicio";
-    case "auditoria":
-      return "Error al registrar la ejecución";
-    case "ejecucion":
-      return "Error del proveedor de ejecución";
-    default:
-      return etapa ? `Error en ${etapa}` : "La ejecución terminó con error";
-  }
-}
-
 function mensajeAmigable(ejecucion: DetalleEjecucionReporte): string {
   const mensaje = ejecucion.mensajeError?.toLowerCase() ?? "";
   if (
@@ -147,9 +123,9 @@ function mensajeAmigable(ejecucion: DetalleEjecucionReporte): string {
   ) {
     return "La exportación no pudo iniciarse porque ya existe una solicitud con el mismo identificador. Intenta nuevamente en unos minutos.";
   }
-  return (
-    ejecucion.mensajeError ??
-    `El proveedor no devolvió detalle textual. Referencia: ${ejecucion.id}.`
+  return mensajeOperativo(
+    ejecucion.mensajeError,
+    "No se pudo completar la ejecución.",
   );
 }
 

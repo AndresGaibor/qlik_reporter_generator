@@ -208,12 +208,13 @@ export function PaginaEjecucionReporte({
         }
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
-        <span className="font-mono text-xs text-ink-500">
-          Ejecución {ejecucionValida.id}
-        </span>
-      </div>
+      {!enCurso &&
+        ejecucionValida.estado !== "error" &&
+        ejecucionValida.estado !== "detenida" && (
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+          </div>
+        )}
 
       {ejecucion.isError && ejecucion.data && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

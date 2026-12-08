@@ -83,15 +83,21 @@ export function ResumenResultadoEjecucion({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold text-ink-900">
-            Resultado de la ejecución
+            {ejecucion.estado === "detenida"
+              ? ejecucion.motivoDetencion === "usuario"
+                ? "Ejecución cancelada"
+                : "Ejecución detenida"
+              : "Resultado de la ejecución"}
           </h2>
           <p className="mt-1 text-sm text-ink-500">
             {ejecucion.estado === "detenida"
-              ? "La ejecución se detuvo antes de finalizar."
+              ? ejecucion.motivoDetencion === "usuario"
+                ? "La ejecución se canceló antes de finalizar."
+                : "La ejecución se detuvo antes de finalizar."
               : "Métricas reportadas por el procesamiento del reporte."}
           </p>
         </div>
-        {estadoResultado && (
+        {estadoResultado && accesoArchivos !== "denegado" && (
           <span className="rounded-full border border-line-200 bg-app px-2.5 py-1 text-xs font-semibold text-ink-700">
             {presentarEstadoResultado(estadoResultado)}
           </span>
@@ -113,7 +119,7 @@ export function ResumenResultadoEjecucion({
         </dl>
       ) : (
         <p className="mt-5 text-sm text-ink-500">
-          El backend todavía no reportó métricas para esta ejecución.
+          Todavía no hay métricas para esta ejecución.
         </p>
       )}
 
@@ -121,6 +127,7 @@ export function ResumenResultadoEjecucion({
         <EstadoArchivos
           estado={estadoResultado}
           accesoArchivos={accesoArchivos}
+          cancelada={ejecucion.estado === "detenida"}
           onVerArchivos={() =>
             void navegar({
               to: "/descargas/ejecuciones/$ejecucionId",
@@ -136,10 +143,12 @@ export function ResumenResultadoEjecucion({
 function EstadoArchivos({
   estado,
   accesoArchivos,
+  cancelada,
   onVerArchivos,
 }: {
   estado: string | null;
   accesoArchivos: AccesoArchivos;
+  cancelada: boolean;
   onVerArchivos: () => void;
 }) {
   if (estado === "disponible") {
@@ -158,7 +167,8 @@ function EstadoArchivos({
     if (accesoArchivos === "denegado") {
       return (
         <Mensaje icono={<AlertTriangle className="h-4 w-4" />}>
-          Los archivos de esta ejecución no están compartidos contigo.
+          No tienes acceso a los archivos. Los resultados de esta ejecución no
+          se compartieron contigo.
         </Mensaje>
       );
     }
@@ -170,7 +180,7 @@ function EstadoArchivos({
         <Tooltip contenido="Abre los archivos generados por esta ejecución.">
           <Button size="sm" onClick={onVerArchivos}>
             <Icon name="download" size="sm" />
-            Ver archivos generados
+            Ver descargas
           </Button>
         </Tooltip>
       </div>
@@ -209,6 +219,14 @@ function EstadoArchivos({
       <Mensaje icono={<AlertTriangle className="h-4 w-4" />}>
         Algunos archivos no pudieron generarse. Revisa la auditoría de la
         ejecución para más detalle.
+      </Mensaje>
+    );
+  }
+
+  if (cancelada) {
+    return (
+      <Mensaje icono={<Clock3 className="h-4 w-4" />}>
+        No hay archivos parciales para descargar.
       </Mensaje>
     );
   }

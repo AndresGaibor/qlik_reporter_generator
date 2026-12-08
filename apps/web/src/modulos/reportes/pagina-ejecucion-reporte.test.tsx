@@ -142,7 +142,7 @@ test("muestra el seguimiento de una ejecución activa y se actualiza sola", asyn
     ...base,
     progreso: {
       fase: "procesando",
-      mensaje: "Procesando datos en BigQuery",
+      mensaje: "Procesando en BigQuery",
       sigueTrabajando: true,
       tardaMasDeLoHabitual: false,
       altaDemanda: false,
@@ -152,7 +152,7 @@ test("muestra el seguimiento de una ejecución activa y se actualiza sola", asyn
   });
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Procesando datos en BigQuery"),
+    expect(montado.textContent).toContain("Procesando en BigQuery"),
   );
   expect(montado.textContent).toContain("Procesando en BigQuery");
   expect(montado.textContent).toContain("Puedes salir de esta pantalla");
@@ -189,7 +189,7 @@ test("muestra el seguimiento de una ejecución activa y se actualiza sola", asyn
   );
   expect(montado.textContent).toContain("2.458.729");
   expect(montado.textContent).toContain("$0.25 USD");
-  expect(montado.textContent).toContain("Ver archivos generados");
+  expect(montado.textContent).toContain("Ver descargas");
 });
 
 test("el historial se puede recargar y muestra los archivos disponibles", async () => {
@@ -208,7 +208,7 @@ test("el historial se puede recargar y muestra los archivos disponibles", async 
     expect(montado.textContent).toContain("Los archivos están disponibles"),
   );
   const boton = [...montado.querySelectorAll("button")].find((item) =>
-    item.textContent?.includes("Ver archivos generados"),
+    item.textContent?.includes("Ver descargas"),
   );
   await vi.waitFor(() =>
     expect((boton as HTMLButtonElement | undefined)?.disabled).toBe(false),
@@ -234,7 +234,7 @@ test("explica una ejecución completada sin archivos sin tratarla como error", a
     expect(montado.textContent).toContain("no se generaron archivos"),
   );
   expect(montado.textContent).not.toContain("Error de ejecución");
-  expect(montado.textContent).not.toContain("Ver archivos generados");
+  expect(montado.textContent).not.toContain("Ver descargas");
 });
 
 test("muestra el error, su etapa y los detalles técnicos solo al administrador", async () => {
@@ -248,7 +248,7 @@ test("muestra el error, su etapa y los detalles técnicos solo al administrador"
   });
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Error de Talend"),
+    expect(montado.textContent).toContain("No se pudo completar el reporte"),
   );
   expect(montado.textContent).toContain("Exportación de archivos");
   expect(montado.textContent).toContain("ya existe una solicitud");
@@ -267,7 +267,7 @@ test("oculta los detalles técnicos de una ejecución con error al usuario", asy
   });
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Error de Talend"),
+    expect(montado.textContent).toContain("No se pudo completar el reporte"),
   );
   expect(montado.textContent).toContain("ya existe una solicitud");
   expect(montado.textContent).not.toContain("Ver detalles técnicos");
@@ -280,7 +280,7 @@ test("conserva el último estado cuando falla una actualización temporal", asyn
     ...base,
     progreso: {
       fase: "leyendo",
-      mensaje: "Leyendo datos",
+      mensaje: "Leyendo los datos de origen",
       sigueTrabajando: true,
       tardaMasDeLoHabitual: false,
       altaDemanda: false,
@@ -290,7 +290,7 @@ test("conserva el último estado cuando falla una actualización temporal", asyn
   });
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Leyendo datos"),
+    expect(montado.textContent).toContain("Leyendo los datos de origen"),
   );
   api.obtenerEjecucionReporte.mockRejectedValueOnce(new Error("sin red"));
   await act(async () => {
@@ -299,7 +299,7 @@ test("conserva el último estado cuando falla una actualización temporal", asyn
   await vi.waitFor(() =>
     expect(montado.textContent).toContain("No se pudo actualizar el estado"),
   );
-  expect(montado.textContent).toContain("Leyendo datos");
+  expect(montado.textContent).toContain("Leyendo los datos de origen");
   expect(montado.textContent).not.toContain("Error de ejecución");
 });
 
@@ -319,9 +319,7 @@ test("pide cancelación y no la muestra como completada mientras está pendiente
   });
   api.cancelarEjecucionReporte.mockReturnValueOnce(diferido.promise);
   const montado = await montar();
-  await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Procesando datos"),
-  );
+  await vi.waitFor(() => expect(montado.textContent).toContain("En ejecución"));
   const abrirCancelacion = [...montado.querySelectorAll("button")].find(
     (item) => item.textContent?.includes("Cancelar ejecución"),
   );
@@ -357,7 +355,7 @@ test("no muestra una ejecución de otro tenant", async () => {
   await vi.waitFor(() =>
     expect(montado.textContent).toContain("Ejecución no encontrada"),
   );
-  expect(montado.textContent).not.toContain("Procesando datos");
+  expect(montado.textContent).not.toContain("Procesando en BigQuery");
 });
 
 test("consulta las descargas de administración o de usuario según el modo", async () => {

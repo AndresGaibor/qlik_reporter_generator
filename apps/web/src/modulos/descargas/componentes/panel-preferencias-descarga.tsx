@@ -1,15 +1,17 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
-import { Select } from "@/compartido/componentes/ui/select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   PREFERENCIAS_DESCARGA_INICIALES,
   type PreferenciasDescarga,
   guardarPreferenciasDescarga,
   leerPreferenciasDescarga,
 } from "../preferencias-descarga";
+import { SelectorDistribucion, SelectorFormato } from "./selectores-descarga";
 
 const LIMITE_REGISTROS_EXCEL = 1_048_575;
+const OPCIONES_CSV = [500_000, 1_000_000, 2_000_000];
+const OPCIONES_EXCEL = [500_000, 1_000_000, LIMITE_REGISTROS_EXCEL];
 
 function errorMaximo(esCsv: boolean, valor: number): string | null {
   if (!Number.isSafeInteger(valor) || valor <= 0)
@@ -34,13 +36,20 @@ export function PanelPreferenciasDescarga({
 } = {}) {
   const [guardadas, setGuardadas] = useState(leerPreferenciasDescarga);
   const [preferencias, setPreferencias] = useState(guardadas);
-  const [configuracion, setConfiguracion] = useState<"csv" | "xlsx">(
-    guardadas.formato,
-  );
+  const [ultimos, setUltimos] = useState({
+    csv: guardadas.maximoCsv,
+    excel: guardadas.maximoExcel,
+  });
   const [guardado, setGuardado] = useState(false);
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
 
-  const esCsv = configuracion === "csv";
+  useEffect(() => {
+    if (!guardado) return;
+    const temporizador = window.setTimeout(() => setGuardado(false), 3_000);
+    return () => window.clearTimeout(temporizador);
+  }, [guardado]);
+
+  const esCsv = preferencias.formato === "csv";
   const distribucion = esCsv
     ? preferencias.distribucionCsv
     : preferencias.distribucionExcel;
@@ -54,6 +63,21 @@ export function PanelPreferenciasDescarga({
   function actualizar(cambios: Partial<PreferenciasDescarga>) {
     setGuardado(false);
     setErrorGuardado(null);
+    if (
+      cambios.maximoCsv !== undefined &&
+      !errorMaximo(true, cambios.maximoCsv)
+    ) {
+      setUltimos((actuales) => ({ ...actuales, csv: cambios.maximoCsv ?? 0 }));
+    }
+    if (
+      cambios.maximoExcel !== undefined &&
+      !errorMaximo(false, cambios.maximoExcel)
+    ) {
+      setUltimos((actuales) => ({
+        ...actuales,
+        excel: cambios.maximoExcel ?? 0,
+      }));
+    }
     setPreferencias((actuales) => ({ ...actuales, ...cambios }));
   }
 
@@ -61,20 +85,17 @@ export function PanelPreferenciasDescarga({
     try {
       const aGuardar = {
         ...preferencias,
-        maximoCsv: maximoSeguro(
-          preferencias.maximoCsv,
-          guardadas.maximoCsv,
-          true,
-        ),
+        maximoCsv: maximoSeguro(preferencias.maximoCsv, ultimos.csv, true),
         maximoExcel: maximoSeguro(
           preferencias.maximoExcel,
-          guardadas.maximoExcel,
+          ultimos.excel,
           false,
         ),
       };
       guardarPreferenciasDescarga(aGuardar);
       setPreferencias(aGuardar);
       setGuardadas(aGuardar);
+      setUltimos({ csv: aGuardar.maximoCsv, excel: aGuardar.maximoExcel });
       setErrorGuardado(null);
       setGuardado(true);
     } catch {
@@ -104,96 +125,84 @@ export function PanelPreferenciasDescarga({
           </p>
         </>
       )}
+
+      <SelectorFormato
+        name="pref-formato"
+        valor={preferencias.formato}
+        onCambio={(formato) => actualizar({ formato })}
+      />
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <label
-          htmlFor="pref-formato"
-          className="text-sm font-semibold text-ink-800"
-        >
-          Formato predeterminado
-          <Select
-            id="pref-formato"
-            className="mt-1"
-            value={preferencias.formato}
-            onChange={(evento) =>
-              actualizar({
-                formato: evento.target.value === "xlsx" ? "xlsx" : "csv",
-              })
-            }
-          >
-            <option value="csv">CSV</option>
-            <option value="xlsx">Excel (.xlsx)</option>
-          </Select>
-        </label>
-        <label
-          htmlFor="pref-configuracion"
-          className="text-sm font-semibold text-ink-800"
-        >
-          Configuración a editar
-          <Select
-            id="pref-configuracion"
-            className="mt-1"
-            value={configuracion}
-            onChange={(evento) => {
-              setGuardado(false);
-              setErrorGuardado(null);
-              setConfiguracion(evento.target.value === "xlsx" ? "xlsx" : "csv");
-            }}
-          >
-            <option value="csv">CSV</option>
-            <option value="xlsx">Excel (.xlsx)</option>
-          </Select>
-        </label>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label
-          htmlFor="pref-distribucion"
-          className="text-sm font-semibold text-ink-800"
-        >
-          Distribución {esCsv ? "CSV" : "Excel"}
-          <Select
-            id="pref-distribucion"
-            className="mt-1"
-            value={distribucion}
-            onChange={(evento) => {
-              const siguiente =
-                evento.target.value === "unico" ? "unico" : "dividir";
-              actualizar(
-                esCsv
-                  ? { distribucionCsv: siguiente }
-                  : { distribucionExcel: siguiente },
-              );
-            }}
-          >
-            <option value="dividir">Dividir en varios archivos</option>
-            <option value="unico">Un solo archivo</option>
-          </Select>
-        </label>
+        <SelectorDistribucion
+          name="pref-distribucion"
+          valor={distribucion}
+          onCambio={(siguiente) =>
+            actualizar(
+              esCsv
+                ? { distribucionCsv: siguiente }
+                : { distribucionExcel: siguiente },
+            )
+          }
+        />
         {usaVarios && (
-          <label
-            htmlFor="pref-maximo"
-            className="text-sm font-semibold text-ink-800"
-          >
-            Registros por archivo {esCsv ? "CSV" : "Excel"}
-            <Input
-              id="pref-maximo"
-              className="mt-1"
-              type="number"
-              min={1}
-              max={esCsv ? undefined : LIMITE_REGISTROS_EXCEL}
-              value={esCsv ? preferencias.maximoCsv : preferencias.maximoExcel}
-              aria-invalid={Boolean(errorVisible)}
-              aria-describedby={errorVisible ? "pref-error-maximo" : undefined}
-              onChange={(evento) =>
-                actualizar(
-                  esCsv
-                    ? { maximoCsv: Number(evento.target.value) }
-                    : { maximoExcel: Number(evento.target.value) },
-                )
-              }
-            />
-          </label>
+          <div>
+            <label
+              htmlFor="pref-maximo"
+              className="block text-sm font-semibold text-ink-800"
+            >
+              Registros por archivo
+              <Input
+                id="pref-maximo"
+                className="mt-1"
+                type="number"
+                min={1}
+                max={esCsv ? undefined : LIMITE_REGISTROS_EXCEL}
+                value={
+                  esCsv ? preferencias.maximoCsv : preferencias.maximoExcel
+                }
+                aria-invalid={Boolean(errorVisible)}
+                aria-describedby={
+                  errorVisible ? "pref-error-maximo" : undefined
+                }
+                onChange={(evento) =>
+                  actualizar(
+                    esCsv
+                      ? { maximoCsv: Number(evento.target.value) }
+                      : { maximoExcel: Number(evento.target.value) },
+                  )
+                }
+              />
+            </label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(esCsv ? OPCIONES_CSV : OPCIONES_EXCEL).map((valor) => {
+                const seleccionado = maximo === valor;
+                return (
+                  <Button
+                    key={valor}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={seleccionado}
+                    className={
+                      seleccionado
+                        ? "border-brand-600 bg-brand-50 text-ink-900"
+                        : undefined
+                    }
+                    onClick={() =>
+                      actualizar(
+                        esCsv ? { maximoCsv: valor } : { maximoExcel: valor },
+                      )
+                    }
+                  >
+                    {valor.toLocaleString("es-EC")}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
+
       {errorVisible && (
         <p
           id="pref-error-maximo"
@@ -203,6 +212,12 @@ export function PanelPreferenciasDescarga({
           {errorVisible}
         </p>
       )}
+      {!errorVisible && !esCsv && usaVarios && (
+        <p className="text-xs text-ink-500">
+          Máximo permitido: 1.048.575 registros
+        </p>
+      )}
+
       {errorGuardado && (
         <p role="alert" className="text-sm text-danger-700">
           {errorGuardado}
@@ -214,7 +229,10 @@ export function PanelPreferenciasDescarga({
           className="mr-auto"
           onClick={() => {
             setPreferencias({ ...PREFERENCIAS_DESCARGA_INICIALES });
-            setConfiguracion(PREFERENCIAS_DESCARGA_INICIALES.formato);
+            setUltimos({
+              csv: PREFERENCIAS_DESCARGA_INICIALES.maximoCsv,
+              excel: PREFERENCIAS_DESCARGA_INICIALES.maximoExcel,
+            });
             setGuardado(false);
             setErrorGuardado(null);
           }}

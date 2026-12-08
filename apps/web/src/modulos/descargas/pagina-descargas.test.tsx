@@ -569,7 +569,7 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
   );
   await vi.waitFor(() =>
     expect(contenedor.textContent).toContain(
-      "El reporte supera el límite de una hoja de Excel.",
+      "Este reporte necesita varios archivos Excel",
     ),
   );
   const unico = contenedor.querySelector<HTMLInputElement>(
@@ -581,9 +581,7 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
     contenedor.querySelector<HTMLInputElement>("#maximo-registros");
   await cambiarEntrada(maximo as HTMLInputElement, "2000000");
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain(
-      "Máximo permitido: 1.048.575 registros",
-    ),
+    expect(maximo?.getAttribute("aria-invalid")).toBe("true"),
   );
 
   await clic(
@@ -591,7 +589,7 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
   );
   await vi.waitFor(() =>
     expect(contenedor.textContent).not.toContain(
-      "Máximo permitido: 1.048.575 registros",
+      "Este reporte necesita varios archivos Excel",
     ),
   );
   expect(contenedor.textContent).not.toContain(
@@ -599,7 +597,7 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
   );
 });
 
-test("preferencias separan formato predeterminado y configuración", async () => {
+test("preferencias muestran solo el formato seleccionado y conservan ambos", async () => {
   const { contenedor } = await montar();
   await vi.waitFor(() =>
     expect(contenedor.textContent).toContain("Ventas propias"),
@@ -609,46 +607,43 @@ test("preferencias separan formato predeterminado y configuración", async () =>
   );
   await clic(abrir);
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("Registros por archivo CSV"),
+    expect(contenedor.textContent).toContain("Registros por archivo"),
   );
 
+  expect(contenedor.querySelector("#pref-configuracion")).toBeNull();
+  expect(contenedor.textContent).toContain("CSV (.csv)");
+  expect(contenedor.textContent).toContain("Excel (.xlsx)");
   expect(
-    contenedor.querySelector<HTMLSelectElement>("#pref-formato")?.value,
-  ).toBe("csv");
+    contenedor.querySelector<HTMLInputElement>(
+      'input[name="pref-formato"][value="csv"]',
+    )?.checked,
+  ).toBe(true);
 
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
-    "xlsx",
-  );
-  await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("Registros por archivo Excel"),
-  );
-  expect(
-    contenedor.querySelector<HTMLSelectElement>("#pref-formato")?.value,
-  ).toBe("csv");
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
-    "unico",
-  );
-  await vi.waitFor(() =>
-    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
-  );
+  const maximo = () =>
+    contenedor.querySelector<HTMLInputElement>("#pref-maximo");
+  await cambiarEntrada(maximo() as HTMLInputElement, "3000000");
 
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
-    "csv",
+  await clic(
+    contenedor.querySelector('input[name="pref-formato"][value="xlsx"]'),
   );
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-maximo") as HTMLInputElement,
-    "0",
+  await vi.waitFor(() => expect(maximo()?.value).toBe("1000000"));
+  await cambiarEntrada(maximo() as HTMLInputElement, "500000");
+
+  await clic(
+    contenedor.querySelector('input[name="pref-formato"][value="csv"]'),
   );
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
-    "xlsx",
+  await vi.waitFor(() => expect(maximo()?.value).toBe("3000000"));
+  await clic(
+    contenedor.querySelector('input[name="pref-formato"][value="xlsx"]'),
   );
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
-    "xlsx",
+  await vi.waitFor(() => expect(maximo()?.value).toBe("500000"));
+
+  await clic(
+    contenedor.querySelector('input[name="pref-formato"][value="csv"]'),
+  );
+  await cambiarEntrada(maximo() as HTMLInputElement, "0");
+  await clic(
+    contenedor.querySelector('input[name="pref-formato"][value="xlsx"]'),
   );
   const guardar = [...contenedor.querySelectorAll("button")].find(
     (boton) => boton.textContent === "Guardar cambios",
@@ -658,26 +653,12 @@ test("preferencias separan formato predeterminado y configuración", async () =>
   await vi.waitFor(() =>
     expect(contenedor.textContent).toContain("Preferencias guardadas."),
   );
-  const guardadas = JSON.parse(
-    localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}",
-  );
-  expect(guardadas).toMatchObject({
+  expect(
+    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+  ).toMatchObject({
     formato: "xlsx",
-    distribucionExcel: "unico",
-    maximoCsv: 1_000_000,
-  });
-
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
-    "csv",
-  );
-  await vi.waitFor(() => {
-    expect(
-      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion")?.value,
-    ).toBe("dividir");
-    expect(
-      contenedor.querySelector<HTMLInputElement>("#pref-maximo")?.value,
-    ).toBe("1000000");
+    maximoCsv: 3_000_000,
+    maximoExcel: 500_000,
   });
 });
 
@@ -708,7 +689,7 @@ test("los resultados incompletos se advierten antes de descargar", async () => {
     texto.indexOf("Descargar resultados"),
   );
   expect(texto).toContain("Descargar resultados disponibles");
-  expect(texto).toContain("Total de registros no confirmado");
+  expect(texto).toContain("Registros disponibles: sin confirmar");
   expect(texto).toContain("Varios archivos");
   expect(texto).not.toContain("CSV · 2 archivos");
   expect(texto).not.toContain("Excel · 2 archivos");

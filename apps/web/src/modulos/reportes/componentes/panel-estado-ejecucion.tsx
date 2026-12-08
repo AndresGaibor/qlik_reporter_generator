@@ -52,15 +52,7 @@ export function PanelEstadoEjecucion({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 className="text-lg font-semibold text-ink-900">
-              {cancelando
-                ? "Cancelación solicitada"
-                : enCancelacion
-                  ? "Cancelación solicitada"
-                  : ejecucion.progreso?.fase === "generando_archivos"
-                    ? "Preparando archivos"
-                    : ejecucion.progreso?.fase === "preparando"
-                      ? "En espera"
-                      : "Procesando datos"}
+              {estado.etiqueta}
             </h2>
             {transcurrido && (
               <span className="text-sm text-ink-500">
@@ -68,12 +60,7 @@ export function PanelEstadoEjecucion({
               </span>
             )}
           </div>
-          {ejecucion.progreso?.mensaje && (
-            <p className="mt-1 text-sm text-ink-700">
-              {ejecucion.progreso.mensaje}
-            </p>
-          )}
-          {fase && fase !== "Preparando la ejecución" && (
+          {!enCancelacion && fase && fase !== "Preparando la ejecución" && (
             <p className="mt-2 text-[13px] text-ink-500">{fase}</p>
           )}
           {ejecucion.mensajeEstado && (

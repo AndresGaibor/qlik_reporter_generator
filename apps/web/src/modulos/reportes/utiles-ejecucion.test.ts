@@ -4,7 +4,7 @@ import { presentarEstadoEjecucionReporte } from "./utiles-ejecucion";
 test.each([
   ["preparando", "Preparando"],
   ["iniciada", "En ejecución"],
-  ["cancelando", "Cancelando"],
+  ["cancelando", "Cancelación solicitada"],
   ["completada", "Completada"],
   ["error", "Fallida"],
   ["detenida", "Detenida"],

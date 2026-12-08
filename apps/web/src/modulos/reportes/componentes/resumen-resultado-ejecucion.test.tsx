@@ -83,14 +83,14 @@ test("distingue archivos pendientes, eliminados y con error parcial", () => {
   });
   expect(pendiente).toContain("todavía se están preparando");
   expect(pendiente).toContain("se actualiza automáticamente");
-  expect(pendiente).not.toContain("Ver archivos generados");
+  expect(pendiente).not.toContain("Ver descargas");
 
   const eliminado = renderizar({
     ...base,
     resultado: { estado: "eliminado", partesDescarga: null, tamanoBytes: null },
   });
   expect(eliminado).toContain("fueron eliminados");
-  expect(eliminado).not.toContain("Ver archivos generados");
+  expect(eliminado).not.toContain("Ver descargas");
 
   const parcial = renderizar({
     ...base,
@@ -101,14 +101,14 @@ test("distingue archivos pendientes, eliminados y con error parcial", () => {
     },
   });
   expect(parcial).toContain("Algunos archivos no pudieron generarse");
-  expect(parcial).not.toContain("Ver archivos generados");
+  expect(parcial).not.toContain("Ver descargas");
 });
 
 test("solo habilita la descarga cuando el usuario tiene acceso", () => {
-  expect(renderizar(base, "permitido")).toContain("Ver archivos generados");
+  expect(renderizar(base, "permitido")).toContain("Ver descargas");
   const denegado = renderizar(base, "denegado");
-  expect(denegado).toContain("no están compartidos contigo");
-  expect(denegado).not.toContain("Ver archivos generados");
+  expect(denegado).toContain("No tienes acceso a los archivos");
+  expect(denegado).not.toContain("Ver descargas");
   const cargando = renderizar(base, "cargando");
   expect(cargando).toContain("Verificando tus permisos");
   expect(cargando).toContain("disabled");
@@ -124,6 +124,8 @@ test("informa una ejecución detenida sin inventar métricas", () => {
     costo: null,
   });
   expect(html).toContain("La ejecución se detuvo antes de finalizar");
-  expect(html).toContain("todavía no reportó métricas");
+  expect(html).toContain("Ejecución detenida");
+  expect(html).toContain("No hay archivos parciales para descargar");
+  expect(html).toContain("Todavía no hay métricas");
   expect(html).not.toContain("Costo calculado");
 });

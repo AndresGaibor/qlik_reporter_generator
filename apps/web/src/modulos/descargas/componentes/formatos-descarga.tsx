@@ -1,6 +1,6 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
-import { Download } from "lucide-react";
+import { Download, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   urlCsvUnicoEjecucion,
@@ -13,6 +13,7 @@ import {
   guardarPreferenciasDescarga,
   leerPreferenciasDescarga,
 } from "../preferencias-descarga";
+import { SelectorDistribucion, SelectorFormato } from "./selectores-descarga";
 
 const MAXIMO_REGISTROS_EXCEL = 1_048_575;
 const OPCIONES_CSV = [500_000, 1_000_000, 2_000_000];
@@ -118,9 +119,7 @@ export function FormatosDescarga({
         : null;
   const avisoExcelUnico =
     formatoBorrador === "xlsx" && !excelUnicoPermitido
-      ? total == null
-        ? "No se conoce el total de registros. Selecciona varios archivos."
-        : "El reporte supera el límite de una hoja de Excel."
+      ? "Este reporte necesita varios archivos Excel"
       : null;
   const archivosBorrador =
     distribucionBorrador === "dividir" && total != null && maximoValido
@@ -141,7 +140,9 @@ export function FormatosDescarga({
       ? formatoAplicado === "csv"
         ? "Descargar CSV"
         : "Descargar Excel"
-      : "Descargar ZIP";
+      : formatoAplicado === "csv"
+        ? "Descargar CSV (.zip)"
+        : "Descargar Excel (.zip)";
   const url =
     distribucionAplicada === "unico"
       ? formatoAplicado === "csv"
@@ -197,11 +198,11 @@ export function FormatosDescarga({
         >
           Descargar resultados
         </h2>
-        <span className="text-sm text-ink-500">
-          {total != null
-            ? `${total.toLocaleString("es-EC")} registros`
-            : "Total de registros no confirmado"}
-        </span>
+        {parcial && (
+          <span className="text-sm text-ink-500">
+            Registros disponibles: sin confirmar
+          </span>
+        )}
       </div>
 
       <div className="rounded-lg border border-line-200 bg-surface p-4">
@@ -209,17 +210,17 @@ export function FormatosDescarga({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-ink-800">
-                {formatoAplicado === "csv" ? "CSV" : "Excel"}
-                {" · "}
                 {distribucionAplicada === "unico"
                   ? "Un solo archivo"
-                  : `${archivosAplicados ?? "Varios"} archivos · Hasta ${maximoAplicado.toLocaleString("es-EC")} registros por archivo`}
+                  : `${formatoAplicado === "csv" ? "CSV" : "Excel"} · ${
+                      archivosAplicados === 1
+                        ? "1 archivo"
+                        : `${archivosAplicados ?? "Varios"} archivos`
+                    } · Hasta ${maximoAplicado.toLocaleString("es-EC")} registros por archivo`}
               </p>
               {excelUnicoIncompatible && (
                 <p className="mt-1 text-sm text-ink-600">
-                  {total == null
-                    ? "No se conoce el total de registros. Se usarán varios archivos."
-                    : "El reporte supera el límite de una hoja de Excel. Se usarán varios archivos."}
+                  Este reporte necesita varios archivos Excel
                 </p>
               )}
             </div>
@@ -234,6 +235,7 @@ export function FormatosDescarga({
                 </a>
               </Button>
               <Button variant="outline" onClick={abrirConfiguracion}>
+                <Settings2 className="h-4 w-4" aria-hidden="true" />
                 Configurar descarga
               </Button>
             </div>
@@ -241,75 +243,25 @@ export function FormatosDescarga({
         ) : (
           <div>
             <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-              <fieldset>
-                <legend className="text-sm font-semibold text-ink-800">
-                  Formato
-                </legend>
-                <div className="mt-2 flex gap-2">
-                  {(["csv", "xlsx"] as const).map((opcion) => (
-                    <label
-                      key={opcion}
-                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
-                        formatoBorrador === opcion
-                          ? "border-brand-600 bg-brand-50 text-ink-900"
-                          : "border-line-200 text-ink-700"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="formato-descarga"
-                        value={opcion}
-                        className="accent-brand-600"
-                        checked={formatoBorrador === opcion}
-                        onChange={() =>
-                          actualizar({ formato: opcion as Formato })
-                        }
-                      />
-                      {opcion === "csv" ? "CSV" : "Excel (.xlsx)"}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <fieldset>
-                <legend className="text-sm font-semibold text-ink-800">
-                  Distribución
-                </legend>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(["unico", "dividir"] as const).map((opcion) => (
-                    <label
-                      key={opcion}
-                      className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
-                        distribucionBorrador === opcion
-                          ? "border-brand-600 bg-brand-50 text-ink-900"
-                          : "border-line-200 text-ink-700"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="distribucion-descarga"
-                        value={opcion}
-                        className="accent-brand-600"
-                        checked={distribucionBorrador === opcion}
-                        disabled={
-                          opcion === "unico" &&
-                          formatoBorrador === "xlsx" &&
-                          !excelUnicoPermitido
-                        }
-                        onChange={() =>
-                          actualizar(
-                            formatoBorrador === "csv"
-                              ? { distribucionCsv: opcion }
-                              : { distribucionExcel: opcion },
-                          )
-                        }
-                      />
-                      {opcion === "unico"
-                        ? "Un solo archivo"
-                        : "Varios archivos"}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+              <SelectorFormato
+                name="formato-descarga"
+                valor={formatoBorrador}
+                onCambio={(siguiente) => actualizar({ formato: siguiente })}
+              />
+              <SelectorDistribucion
+                name="distribucion-descarga"
+                valor={distribucionBorrador}
+                deshabilitarUnico={
+                  formatoBorrador === "xlsx" && !excelUnicoPermitido
+                }
+                onCambio={(siguiente) =>
+                  actualizar(
+                    formatoBorrador === "csv"
+                      ? { distribucionCsv: siguiente }
+                      : { distribucionExcel: siguiente },
+                  )
+                }
+              />
             </div>
 
             {avisoExcelUnico && (
@@ -388,6 +340,11 @@ export function FormatosDescarga({
                     {error}
                   </p>
                 )}
+                {formatoBorrador === "xlsx" && !error && (
+                  <p className="mt-2 text-xs text-ink-500">
+                    Máximo permitido: 1.048.575 registros
+                  </p>
+                )}
               </div>
             )}
 
@@ -409,7 +366,7 @@ export function FormatosDescarga({
                   checked={recordar}
                   onChange={(evento) => setRecordar(evento.target.checked)}
                 />
-                Guardar como mi preferencia
+                Usar esta configuración en futuras descargas
               </label>
               <Button variant="ghost" onClick={cancelar}>
                 Cancelar
