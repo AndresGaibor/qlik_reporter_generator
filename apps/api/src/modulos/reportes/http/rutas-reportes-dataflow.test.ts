@@ -1777,6 +1777,66 @@ describe("espacios de Dataflows", () => {
     });
   });
 
+  it("rechaza crear en Personal sin identidad efectiva de Qlik", async () => {
+    const copiarDataflow = vi.fn(async () => ({ id: "copia-1" }));
+    const app = appCon(
+      {
+        listarFlujos: vi.fn(async () => [
+          { id: "base-1", name: "Base", spaceId: "shared-1" },
+        ]),
+        copiarDataflow,
+        listarEspacios: vi.fn(async () => [
+          { id: "personal-1", name: "", type: "personal", ownerId: "qlik-1" },
+        ]),
+      },
+      {
+        resolverSesion: async () => ({
+          ...sesion,
+          usuarioIdQlik: undefined,
+        }),
+        dependenciasClonado: {
+          creacionEspacioHabilitada: true,
+          resolverSesion: async () => ({ tenantId: "tenant-1" }),
+          obtenerTenant: async () => ({ dataflowBaseIdQlik: "base-1" }),
+          resolverQlik: async () =>
+            ({
+              listarFlujos: async () => [
+                {
+                  id: "base-1",
+                  appId: "app-base",
+                  name: "Base",
+                  spaceId: "shared-1",
+                },
+              ],
+              listarEspacios: async () => [
+                {
+                  id: "personal-1",
+                  name: "",
+                  type: "personal",
+                  ownerId: "qlik-1",
+                },
+              ],
+              copiarDataflow,
+            }) as never,
+        },
+      },
+    );
+    const respuesta = await app.request("/api/reportes/desde-plantilla", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nombre: "Copia",
+        plantillaId: "base-1",
+        espacioId: null,
+      }),
+    });
+    expect(respuesta.status).toBe(409);
+    expect((await respuesta.json()).error.codigo).toBe(
+      "ESPACIO_PERSONAL_NO_CONFIRMADO",
+    );
+    expect(copiarDataflow).not.toHaveBeenCalled();
+  });
+
   it("expone capacidades y bloquea movimiento cuando está deshabilitado", async () => {
     const moverDataflow = vi.fn(async () => undefined);
     const app = appCon(
@@ -1985,6 +2045,7 @@ describe("espacios de Dataflows", () => {
       hashSolicitud: "hash",
       estado: "fallida",
       respuesta: {
+        operacionId: "operacion-1",
         estado: "desconocido",
         appId: "app-1",
         espacioOrigenId: "shared-1",

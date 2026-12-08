@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { esquemaCompartirReporte } from "@qlik/contratos";
 import { type Context, Hono } from "hono";
+import { z } from "zod";
 import { ErrorAplicacion } from "../../../nucleo/errores/error-aplicacion.js";
 import {
   responderError,
@@ -67,6 +68,39 @@ function claveOperacion(tenantId: string, appId: string) {
   return `${tenantId}:${appId}`;
 }
 
+async function obtenerOperacionCompatible(
+  idempotencia: DependenciasRutasReportesDataflow["idempotencia"],
+  organizacionId: string,
+  tenantId: string,
+  appId: string,
+): Promise<{
+  registro: NonNullable<
+    Awaited<ReturnType<NonNullable<typeof idempotencia>["obtener"]>>
+  >;
+  clave: string;
+  heredada: boolean;
+} | null> {
+  if (!idempotencia) return null;
+  const actual = await idempotencia.obtener(
+    organizacionId,
+    ALCANCE_MOVIMIENTO_ESPACIO,
+    claveOperacion(tenantId, appId),
+  );
+  if (actual) {
+    return {
+      registro: actual,
+      clave: claveOperacion(tenantId, appId),
+      heredada: false,
+    };
+  }
+  const antigua = await idempotencia.obtener(
+    organizacionId,
+    ALCANCE_MOVIMIENTO_ESPACIO,
+    appId,
+  );
+  return antigua ? { registro: antigua, clave: appId, heredada: true } : null;
+}
+
 type DetalleOperacionEspacio = {
   operacionId: string;
   estado: "enviando" | "desconocido" | "confirmado" | "rechazado";
@@ -79,22 +113,29 @@ type DetalleOperacionEspacio = {
   referencia?: string;
 };
 
+const esquemaDetalleOperacion = z
+  .object({
+    operacionId: z.string().min(1),
+    estado: z.enum(["enviando", "desconocido", "confirmado", "rechazado"]),
+    appId: z.string().min(1),
+    tenantId: z.string().min(1).optional(),
+    usuarioIdQlik: z.string().min(1).optional(),
+    espacioOrigenId: z.string().min(1).nullable(),
+    espacioDestinoId: z.string().min(1).nullable(),
+    espacioDestinoNombre: z.string().min(1),
+    referencia: z.string().min(1).optional(),
+  })
+  .refine(
+    (detalle) => detalle.espacioOrigenId !== detalle.espacioDestinoId,
+    "origen y destino deben ser distintos",
+  );
+
 function respuestaOperacion(registro: {
   estado: string;
   respuesta?: unknown;
 }): DetalleOperacionEspacio | null {
-  const respuesta = registro.respuesta;
-  if (!respuesta || typeof respuesta !== "object") return null;
-  const detalle = respuesta as Partial<DetalleOperacionEspacio>;
-  if (
-    !detalle.estado ||
-    !["enviando", "desconocido", "confirmado", "rechazado"].includes(
-      detalle.estado,
-    )
-  ) {
-    return null;
-  }
-  return detalle as DetalleOperacionEspacio;
+  const resultado = esquemaDetalleOperacion.safeParse(registro.respuesta);
+  return resultado.success ? resultado.data : null;
 }
 
 async function registrarOperacionEspacio(
@@ -476,7 +517,13 @@ export function crearRutasReportesDataflow(
   dependencias: DependenciasRutasReportesDataflow,
 ) {
   const rutas = new Hono();
-  rutas.route("/", crearRutasClonadoDataflow(dependencias.dependenciasClonado));
+  rutas.route(
+    "/",
+    crearRutasClonadoDataflow({
+      ...dependencias.dependenciasClonado,
+      idempotencia: dependencias.idempotencia,
+    }),
+  );
   const obtenerFlujo = async (c: Context) => {
     const flujoId = c.req.param("flujoId")?.trim() ?? "";
     const flujos = await (
@@ -556,7 +603,10 @@ export function crearRutasReportesDataflow(
     if (!flujo) return noEncontradoDataflow(c);
     const esAdministrador =
       sesion.esSuperadmin === true || sesion.roles?.includes("admin") === true;
-    if (flujo.propietarioId !== sesion.usuarioIdQlik && !esAdministrador) {
+    const propietarioConfirmado =
+      Boolean(sesion.usuarioIdQlik) &&
+      flujo.propietarioId === sesion.usuarioIdQlik;
+    if (!propietarioConfirmado && !esAdministrador) {
       return responderError(
         c,
         "No tienes permiso para consultar este reporte",
@@ -575,14 +625,24 @@ export function crearRutasReportesDataflow(
         { codigo: "RECUPERACION_NO_DISPONIBLE", mensajeSeguro: true },
       );
     }
-    const registro = await dependencias.idempotencia.obtener(
+    const operacion = await obtenerOperacionCompatible(
+      dependencias.idempotencia,
       sesion.organizacionId,
-      ALCANCE_MOVIMIENTO_ESPACIO,
-      claveOperacion(sesion.tenantId, flujo.appId ?? flujo.id),
+      sesion.tenantId,
+      flujo.appId ?? flujo.id,
     );
-    if (!registro) return responderExito(c, { pendiente: null });
+    if (!operacion) return responderExito(c, { pendiente: null });
+    const { registro, heredada } = operacion;
     const detalle = respuestaOperacion(registro);
-    if (detalle?.tenantId && detalle.tenantId !== sesion.tenantId) {
+    if (!detalle) {
+      return responderError(
+        c,
+        "El estado durable del reporte no es válido. Inténtalo nuevamente",
+        409,
+        { codigo: "REGISTRO_OPERACION_INVALIDO", mensajeSeguro: true },
+      );
+    }
+    if (detalle.tenantId && detalle.tenantId !== sesion.tenantId) {
       return responderError(
         c,
         "No tienes permiso para consultar este reporte",
@@ -593,7 +653,7 @@ export function crearRutasReportesDataflow(
         },
       );
     }
-    if (registro.estado !== "procesando" && detalle?.estado !== "desconocido") {
+    if (registro.estado !== "procesando" && detalle.estado !== "desconocido") {
       return responderExito(c, { pendiente: null });
     }
     return responderExito(c, {
@@ -604,7 +664,8 @@ export function crearRutasReportesDataflow(
         espacioOrigenId: detalle?.espacioOrigenId ?? flujo.espacioId ?? null,
         espacioDestinoId: detalle?.espacioDestinoId ?? null,
         espacioDestinoNombre:
-          detalle?.espacioDestinoNombre ?? "Espacio no disponible",
+          detalle.espacioDestinoNombre ?? "Espacio no disponible",
+        claveHeredada: heredada || undefined,
       },
     });
   });
@@ -617,7 +678,10 @@ export function crearRutasReportesDataflow(
     if (!flujo) return noEncontradoDataflow(c);
     const esAdministrador =
       sesion.esSuperadmin === true || sesion.roles?.includes("admin") === true;
-    if (flujo.propietarioId !== sesion.usuarioIdQlik && !esAdministrador) {
+    const propietarioConfirmado =
+      Boolean(sesion.usuarioIdQlik) &&
+      flujo.propietarioId === sesion.usuarioIdQlik;
+    if (!propietarioConfirmado && !esAdministrador) {
       return responderError(
         c,
         "No tienes permiso para mover este reporte",
@@ -637,18 +701,40 @@ export function crearRutasReportesDataflow(
       );
     }
     const appId = flujo.appId ?? flujo.id;
-    const registro = await dependencias.idempotencia.obtener(
+    const operacion = await obtenerOperacionCompatible(
+      dependencias.idempotencia,
       sesion.organizacionId,
-      ALCANCE_MOVIMIENTO_ESPACIO,
-      claveOperacion(sesion.tenantId, appId),
+      sesion.tenantId,
+      appId,
     );
-    if (!registro) return responderExito(c, { resultado: "sin_pendiente" });
+    if (!operacion) return responderExito(c, { resultado: "sin_pendiente" });
+    const { registro, clave, heredada } = operacion;
     const detalle = respuestaOperacion(registro);
-    if (
-      !detalle ||
-      detalle.estado === "confirmado" ||
-      detalle.estado === "rechazado"
-    ) {
+    if (!detalle) {
+      return responderError(
+        c,
+        "El estado durable del reporte no es válido. Inténtalo nuevamente",
+        409,
+        { codigo: "REGISTRO_OPERACION_INVALIDO", mensajeSeguro: true },
+      );
+    }
+    if (heredada && !detalle.tenantId) {
+      return responderError(
+        c,
+        "La operación anterior no tiene tenant acreditable. No se reconciliará automáticamente",
+        409,
+        { codigo: "OPERACION_HEREDADA_AMBIGUA", mensajeSeguro: true },
+      );
+    }
+    if (detalle.tenantId && detalle.tenantId !== sesion.tenantId) {
+      return responderError(
+        c,
+        "No tienes permiso para consultar este reporte",
+        403,
+        { codigo: "FORBIDDEN", mensajeSeguro: true },
+      );
+    }
+    if (detalle.estado === "confirmado" || detalle.estado === "rechazado") {
       return responderExito(c, { resultado: "sin_pendiente" });
     }
     let confirmado = false;
@@ -686,7 +772,7 @@ export function crearRutasReportesDataflow(
     const actualizado = await dependencias.idempotencia.actualizarSiOperacion(
       sesion.organizacionId,
       ALCANCE_MOVIMIENTO_ESPACIO,
-      claveOperacion(sesion.tenantId, appId),
+      clave,
       detalle.operacionId,
       "completada",
       { ...detalle, estado: "confirmado" },
@@ -738,7 +824,10 @@ export function crearRutasReportesDataflow(
     }
     const esAdministrador =
       sesion.esSuperadmin === true || sesion.roles?.includes("admin") === true;
-    if (flujo.propietarioId !== sesion.usuarioIdQlik && !esAdministrador) {
+    const propietarioConfirmado =
+      Boolean(sesion.usuarioIdQlik) &&
+      flujo.propietarioId === sesion.usuarioIdQlik;
+    if (!propietarioConfirmado && !esAdministrador) {
       return responderError(
         c,
         "No tienes permiso para mover este reporte",
@@ -749,21 +838,7 @@ export function crearRutasReportesDataflow(
         },
       );
     }
-    if (
-      cuerpo.espacioId === null &&
-      (!sesion.usuarioIdQlik || flujo.propietarioId !== sesion.usuarioIdQlik)
-    ) {
-      return responderError(
-        c,
-        "No se pudo confirmar el espacio personal del usuario",
-        409,
-        { codigo: "ESPACIO_PERSONAL_NO_CONFIRMADO", mensajeSeguro: true },
-      );
-    }
-    if (
-      cuerpo.espacioId === null &&
-      (!sesion.usuarioIdQlik || flujo.propietarioId !== sesion.usuarioIdQlik)
-    ) {
+    if (cuerpo.espacioId === null && !propietarioConfirmado) {
       return responderError(
         c,
         "No se pudo confirmar el espacio personal del usuario",
@@ -868,6 +943,46 @@ export function crearRutasReportesDataflow(
         409,
         { codigo: "EJECUCION_ACTIVA", mensajeSeguro: true },
       );
+    }
+    const previa = await obtenerOperacionCompatible(
+      dependencias.idempotencia,
+      sesion.organizacionId,
+      sesion.tenantId,
+      flujo.appId ?? flujo.id,
+    );
+    if (previa) {
+      const detallePrevio = respuestaOperacion(previa.registro);
+      if (!detallePrevio) {
+        return responderError(
+          c,
+          "El estado durable del reporte no es válido. Inténtalo nuevamente",
+          409,
+          { codigo: "REGISTRO_OPERACION_INVALIDO", mensajeSeguro: true },
+        );
+      }
+      if (
+        detallePrevio.tenantId &&
+        detallePrevio.tenantId !== sesion.tenantId
+      ) {
+        return responderError(
+          c,
+          "No tienes permiso para mover este reporte",
+          403,
+          { codigo: "FORBIDDEN", mensajeSeguro: true },
+        );
+      }
+      if (
+        detallePrevio.estado === "enviando" ||
+        detallePrevio.estado === "desconocido" ||
+        (previa.heredada && !detallePrevio.tenantId)
+      ) {
+        return responderError(
+          c,
+          "Hay una operación pendiente. Comprueba el estado antes de solicitar otro cambio",
+          409,
+          { codigo: "OPERACION_PENDIENTE", mensajeSeguro: true },
+        );
+      }
     }
     if (!qlik.moverDataflow) {
       return responderError(

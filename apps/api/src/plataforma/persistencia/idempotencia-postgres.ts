@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type {
   PuertoIdempotencia,
   RegistroIdempotencia,
@@ -123,6 +123,60 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
     return filas.length > 0 ? "iniciada" : "existente";
   }
 
+  async buscarPendiente(
+    organizacionId: string,
+    alcance: string,
+    tenantId: string,
+    usuarioId: string,
+  ) {
+    const fila = await this.db.query.solicitudesIdempotentes.findFirst({
+      where: and(
+        eq(solicitudesIdempotentes.organizacionId, organizacionId),
+        eq(solicitudesIdempotentes.alcance, alcance),
+        eq(solicitudesIdempotentes.estado, "procesando"),
+        sql`${solicitudesIdempotentes.respuesta}->>'tenantId' = ${tenantId}`,
+        sql`${solicitudesIdempotentes.respuesta}->>'usuarioId' = ${usuarioId}`,
+      ),
+      orderBy: desc(solicitudesIdempotentes.actualizadoEn),
+    });
+    return fila
+      ? {
+          organizacionId: fila.organizacionId,
+          alcance: fila.alcance,
+          clave: fila.clave,
+          hashSolicitud: fila.hashSolicitud,
+          estado: fila.estado as RegistroIdempotencia["estado"],
+          ...(fila.estadoHttp !== null ? { estadoHttp: fila.estadoHttp } : {}),
+          ...(fila.respuesta !== null ? { respuesta: fila.respuesta } : {}),
+        }
+      : null;
+  }
+
+  async actualizarCreacion(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+    operacionId: string,
+    etapaEsperada: string,
+    estadoFila: "procesando" | "completada" | "fallida",
+    respuesta: unknown,
+  ): Promise<boolean> {
+    const filas = await this.db
+      .update(solicitudesIdempotentes)
+      .set({ estado: estadoFila, respuesta, actualizadoEn: new Date() })
+      .where(
+        and(
+          eq(solicitudesIdempotentes.organizacionId, organizacionId),
+          eq(solicitudesIdempotentes.alcance, alcance),
+          eq(solicitudesIdempotentes.clave, clave),
+          sql`${solicitudesIdempotentes.respuesta}->>'operacionId' = ${operacionId}`,
+          sql`${solicitudesIdempotentes.respuesta}->>'etapa' = ${etapaEsperada}`,
+          sql`${solicitudesIdempotentes.respuesta}->>'estado' IS NULL`,
+        ),
+      )
+      .returning({ id: solicitudesIdempotentes.id });
+    return filas.length > 0;
+  }
   async actualizarSiOperacion(
     organizacionId: string,
     alcance: string,
@@ -144,10 +198,10 @@ export class IdempotenciaPostgres implements PuertoIdempotencia {
             WHEN ${estado} = 'completada'
               THEN ${solicitudesIdempotentes.estado} = 'procesando'
                 OR (${solicitudesIdempotentes.estado} = 'fallida'
-                  AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') <> 'confirmado')
+                  AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') NOT IN ('confirmado', 'rechazado'))
             WHEN ${estado} = 'fallida'
               THEN ${solicitudesIdempotentes.estado} IN ('procesando', 'fallida')
-                AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') <> 'confirmado'
+                AND COALESCE(${solicitudesIdempotentes.respuesta}->>'estado', '') NOT IN ('confirmado', 'rechazado')
             ELSE FALSE
           END`,
         ),

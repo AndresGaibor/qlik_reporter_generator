@@ -48,6 +48,21 @@ export interface PuertoIdempotencia {
     expiraEn: Date,
     respuesta: unknown,
   ): Promise<"iniciada" | "existente">;
+  buscarPendiente?(
+    organizacionId: string,
+    alcance: string,
+    tenantId: string,
+    usuarioId: string,
+  ): Promise<RegistroIdempotencia | null>;
+  actualizarCreacion?(
+    organizacionId: string,
+    alcance: string,
+    clave: string,
+    operacionId: string,
+    etapaEsperada: string,
+    estadoFila: "procesando" | "completada" | "fallida",
+    respuesta: unknown,
+  ): Promise<boolean>;
   actualizarSiOperacion?(
     organizacionId: string,
     alcance: string,
