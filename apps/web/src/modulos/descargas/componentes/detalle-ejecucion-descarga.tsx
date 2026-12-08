@@ -127,7 +127,7 @@ export function DetalleEjecucionDescarga({
                 </Tooltip>
               )}
               {puedeCompartir && puedeDescargar && (
-                <Tooltip contenido="Gestiona quién puede descargar los resultados de esta ejecución.">
+                <Tooltip contenido="Comparte los resultados de esta ejecución.">
                   <Button variant="outline" size="sm" onClick={onCompartir}>
                     <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
                     Compartir resultados

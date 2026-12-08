@@ -107,7 +107,9 @@ test("distingue archivos pendientes, eliminados y con error parcial", () => {
 test("solo habilita la descarga cuando el usuario tiene acceso", () => {
   expect(renderizar(base, "permitido")).toContain("Ver descargas");
   const denegado = renderizar(base, "denegado");
-  expect(denegado).toContain("No tienes acceso a los archivos");
+  expect(denegado).toContain("No tienes acceso a los resultados.");
+  expect(denegado).toContain("Reporte completado");
+  expect(denegado).not.toContain("Tamaño de los resultados");
   expect(denegado).not.toContain("Ver descargas");
   const cargando = renderizar(base, "cargando");
   expect(cargando).toContain("Verificando tus permisos");

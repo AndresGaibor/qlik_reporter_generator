@@ -424,7 +424,7 @@ function MenuAccionesReporte({
               className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <Icon name="users" size="sm" className="text-ink-500" />
-              Compartir
+              Compartir reporte
             </button>
           )}
         </div>

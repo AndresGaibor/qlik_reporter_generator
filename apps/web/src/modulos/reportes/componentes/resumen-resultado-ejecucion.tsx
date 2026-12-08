@@ -76,7 +76,15 @@ export function ResumenResultadoEjecucion({
       etiqueta: "Tamaño de los resultados",
       valor: tamano,
     },
-  ].filter((metrica) => metrica.valor != null);
+  ].filter(
+    (metrica) =>
+      metrica.valor != null &&
+      !(
+        accesoArchivos === "denegado" &&
+        (metrica.etiqueta === "Archivos" ||
+          metrica.etiqueta === "Tamaño de los resultados")
+      ),
+  );
 
   return (
     <section className="rounded-lg border border-line-200 bg-surface p-5">
@@ -87,7 +95,9 @@ export function ResumenResultadoEjecucion({
               ? ejecucion.motivoDetencion === "usuario"
                 ? "Ejecución cancelada"
                 : "Ejecución detenida"
-              : "Resultado de la ejecución"}
+              : accesoArchivos === "denegado"
+                ? "Reporte completado"
+                : "Resultado de la ejecución"}
           </h2>
           {ejecucion.estado === "detenida" && (
             <p className="mt-1 text-sm text-ink-500">
@@ -169,8 +179,7 @@ function EstadoArchivos({
     if (accesoArchivos === "denegado") {
       return (
         <Mensaje icono={<AlertTriangle className="h-4 w-4" />}>
-          No tienes acceso a los archivos. Los resultados de esta ejecución no
-          se compartieron contigo.
+          No tienes acceso a los resultados.
         </Mensaje>
       );
     }

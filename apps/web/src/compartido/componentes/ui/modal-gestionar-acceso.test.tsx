@@ -172,17 +172,18 @@ test("muestra recurso, alcance, propietario, destinatarios y usuarios no disponi
   });
   await esperarCargado();
 
-  expect(container.textContent).toContain("Gestionar acceso");
-  expect(container.textContent).toContain("Reporte");
+  expect(container.textContent).toContain("Compartir");
   expect(container.textContent).toContain("Consolidado de ventas");
   expect(container.textContent).toContain("Espacio: Comercial");
   expect(container.textContent).toContain(
-    "Compartir este reporte no concede acceso a los archivos de sus ejecuciones",
+    "No incluye los archivos de las ejecuciones.",
   );
   expect(container.textContent).toContain("Ana Torres");
   expect(container.textContent).toContain("Propietario");
   expect(container.textContent).toContain("Beto Pérez");
-  expect(container.textContent).toContain("Puede acceder");
+  expect(container.textContent).toContain(
+    "Todas las personas de la lista pueden acceder al reporte.",
+  );
   expect(container.textContent).toContain("Usuario no disponible");
   expect(boton("Guardar cambios")?.hasAttribute("disabled")).toBe(true);
 });
@@ -244,7 +245,7 @@ test("ampliar a toda la organización exige confirmación y guarda el payload co
   );
   expect(guardarPermisos).not.toHaveBeenCalled();
 
-  await act(async () => boton("Confirmar y guardar")?.click());
+  await act(async () => boton("Compartir y guardar")?.click());
   await vi.waitFor(() =>
     expect(guardarPermisos).toHaveBeenCalledWith({
       todaOrganizacion: true,
@@ -271,7 +272,7 @@ test("revocar todos los accesos compartidos exige confirmación", async () => {
   );
   expect(guardarPermisos).not.toHaveBeenCalled();
 
-  await act(async () => boton("Confirmar y guardar")?.click());
+  await act(async () => boton("Retirar accesos")?.click());
   await vi.waitFor(() =>
     expect(guardarPermisos).toHaveBeenCalledWith({
       todaOrganizacion: false,
@@ -289,7 +290,7 @@ test("un error consultando permisos bloquea el guardado y permite reintentar", a
   await montar({ consultarPermisos });
   await vi.waitFor(() =>
     expect(container.textContent).toContain(
-      "No se pudieron consultar los permisos actuales",
+      "No se pudo consultar quién tiene acceso",
     ),
   );
   expect(boton("Guardar cambios")).toBeUndefined();
@@ -307,9 +308,7 @@ test("un error consultando usuarios conserva los permisos y permite reintentar",
 
   await montar({ consultarUsuarios });
   await esperarCargado();
-  expect(container.textContent).toContain(
-    "No se pudo consultar la lista de usuarios",
-  );
+  expect(container.textContent).toContain("No se pudieron buscar personas.");
   expect(container.textContent).toContain("Persona con acceso");
 
   await act(async () => boton("Reintentar")?.click());
@@ -336,7 +335,7 @@ test("un error de guardado conserva el borrador y permite reintentar", async () 
 
   await vi.waitFor(() =>
     expect(container.textContent).toContain(
-      "No tienes permisos para modificar el acceso de este recurso.",
+      "No tienes permiso para modificar el acceso.",
     ),
   );
   expect(listaAcceso()?.textContent).toContain("Carla Ruiz");
@@ -392,15 +391,15 @@ test("detecta cambios externos y permite revisar antes de guardar", async () => 
   });
   await vi.waitFor(() =>
     expect(container.textContent).toContain(
-      "Los permisos cambiaron desde que abriste el formulario",
+      "El acceso cambió mientras editabas.",
     ),
   );
   expect(boton("Guardar cambios")?.hasAttribute("disabled")).toBe(true);
 
-  await act(async () => boton("Revisar permisos")?.click());
+  await act(async () => boton("Revisar acceso")?.click());
   await vi.waitFor(() => expect(container.textContent).toContain("Carla Ruiz"));
   expect(container.textContent).not.toContain(
-    "Los permisos cambiaron desde que abriste el formulario",
+    "El acceso cambió mientras editabas.",
   );
 });
 
@@ -438,4 +437,42 @@ test("al cambiar de tenant reinicia el formulario con los permisos del nuevo ent
   );
   expect(listaAcceso()?.textContent).not.toContain("Beto Pérez");
   expect(consultarPermisos).toHaveBeenCalled();
+});
+
+test("excluye al propietario de la búsqueda aunque no esté añadido", async () => {
+  await montar({
+    recurso: {
+      ...recurso,
+      propietarioId: usuarios[0].id,
+      propietarioNombre: "Beto Pérez",
+      propietarioCorreo: "beto@empresa.com",
+    },
+    permisos: { todaOrganizacion: false, usuarios: [] },
+  });
+  await esperarCargado();
+  escribir("beto");
+  expect(listaSugerencias()?.textContent).not.toContain("Beto Pérez");
+  expect(listaSugerencias()?.textContent).toContain(
+    "No encontramos personas con ese nombre o correo.",
+  );
+});
+
+test("avisa cuando hay más coincidencias que las visibles", async () => {
+  const muchos = Array.from({ length: 10 }, (_, indice) => ({
+    id: `0000000${indice}-0000-4000-8000-00000000000${indice}`,
+    nombre: `Persona ${indice}`,
+    correo: `persona${indice}@empresa.com`,
+  }));
+  await montar({
+    consultarUsuarios: async () => muchos,
+    permisos: { todaOrganizacion: false, usuarios: [] },
+  });
+  await esperarCargado();
+  escribir("Persona");
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain(
+      "Mostrando las primeras 8 coincidencias.",
+    ),
+  );
+  expect(container.querySelectorAll('[role="option"]')).toHaveLength(8);
 });

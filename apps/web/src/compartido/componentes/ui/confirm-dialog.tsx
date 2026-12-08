@@ -10,6 +10,7 @@ interface Props {
   variant?: "danger" | "default";
   confirmDisabled?: boolean;
   cancelDisabled?: boolean;
+  superpuesto?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   variant = "default",
   confirmDisabled = false,
   cancelDisabled = false,
+  superpuesto = false,
   onConfirm,
   onCancel,
 }: Props) {
@@ -65,7 +67,11 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      className={
+        superpuesto
+          ? "fixed inset-0 z-50 flex items-center justify-center bg-ink-900/25 p-4"
+          : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150"
+      }
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}

@@ -27,6 +27,7 @@ export function ModalCompartirReporte({
   return (
     <ModalGestionarAcceso
       abierto
+      titulo="Compartir reporte"
       recurso={{
         tipo: "reporte",
         id: reporte.id,
@@ -34,6 +35,7 @@ export function ModalCompartirReporte({
         detalle: reporte.espacioNombre
           ? `Espacio: ${reporte.espacioNombre}`
           : undefined,
+        propietarioId: reporte.propietarioIdQlik ?? null,
         propietarioNombre:
           reporte.creadoPorNombre ?? (reporte.esPropietario ? "Tú" : null),
       }}

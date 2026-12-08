@@ -39,7 +39,7 @@ import {
 export function PaginaDescargas() {
   const { esAdmin, modoUsuarioFinal } = useContextoVista();
   const { tenant } = useTenantActivo();
-  const { mostrarError, mostrarExito } = useNotificaciones();
+  const { mostrarAdvertencia, mostrarExito } = useNotificaciones();
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const navegacion = useNavegacionDescargas();
@@ -197,7 +197,7 @@ export function PaginaDescargas() {
             onCerrar={() => setCompartiendo(null)}
             onGuardado={(aviso) => {
               setCompartiendo(null);
-              if (aviso) mostrarError(aviso);
+              if (aviso) mostrarAdvertencia(aviso);
               else mostrarExito("Acceso actualizado.");
             }}
           />
@@ -315,7 +315,7 @@ export function PaginaDescargas() {
             onCerrar={() => setCompartiendo(null)}
             onGuardado={(aviso) => {
               setCompartiendo(null);
-              if (aviso) mostrarError(aviso);
+              if (aviso) mostrarAdvertencia(aviso);
               else mostrarExito("Acceso actualizado.");
             }}
           />
@@ -396,12 +396,12 @@ export function PaginaDescargas() {
             onAbrir={(reporte) => navegacion.abrirReporte(reporte.flujoIdQlik)}
             vacioTitulo={
               navegacion.vista === "compartidos"
-                ? "Todavía no tienes reportes compartidos"
+                ? "Todavía no han compartido resultados contigo"
                 : "Aún no tienes descargas"
             }
             vacioDescripcion={
               navegacion.vista === "compartidos"
-                ? "Los resultados que otras personas compartan contigo aparecerán aquí"
+                ? ""
                 : "Cuando ejecutes un reporte, sus resultados aparecerán aquí."
             }
           />
@@ -419,7 +419,7 @@ export function PaginaDescargas() {
           onCerrar={() => setCompartiendo(null)}
           onGuardado={(aviso) => {
             setCompartiendo(null);
-            if (aviso) mostrarError(aviso);
+            if (aviso) mostrarAdvertencia(aviso);
             else mostrarExito("Acceso actualizado.");
           }}
         />

@@ -56,15 +56,9 @@ interface Props {
 type Confirmacion = "organizacion" | "revocacion" | "descartar" | null;
 
 const TEXTO_ALCANCE: Record<RecursoGestionAcceso["tipo"], string> = {
-  reporte:
-    "Compartir este reporte no concede acceso a los archivos de sus ejecuciones.",
+  reporte: "No incluye los archivos de las ejecuciones.",
   descarga:
-    "Compartir esta ejecución concede acceso únicamente a sus resultados, no al reporte original ni a otras ejecuciones.",
-};
-
-const ETIQUETA_ACCESO: Record<RecursoGestionAcceso["tipo"], string> = {
-  reporte: "Puede acceder",
-  descarga: "Puede descargar",
+    "Solo se comparten los resultados de esta ejecución. No incluye el reporte original ni otras ejecuciones.",
 };
 
 function normalizarSnapshot(permisos: PermisosRecurso): PermisosRecurso {
@@ -94,14 +88,13 @@ function mensajeErrorGuardado(error: unknown): string {
       return "Tu sesión expiró. Inicia sesión nuevamente para guardar los cambios.";
     }
     if (error.estado === 403) {
-      return "No tienes permisos para modificar el acceso de este recurso.";
+      return "No tienes permiso para modificar el acceso.";
     }
     if (error.estado === 404) {
       return "El recurso ya no está disponible.";
     }
-    return error.message;
   }
-  return "No se pudieron guardar los cambios. Inténtalo nuevamente.";
+  return "No se pudieron guardar los cambios. Tus cambios siguen pendientes.";
 }
 
 export function ModalGestionarAcceso({
@@ -172,8 +165,7 @@ export function ModalGestionarAcceso({
       try {
         await invalidarConsultas();
       } catch {
-        aviso =
-          "Los permisos se guardaron, pero no se pudo actualizar el listado.";
+        aviso = "Acceso guardado. No se pudo actualizar la lista.";
       }
       onGuardado(aviso);
     },
@@ -300,21 +292,28 @@ export function ModalGestionarAcceso({
   }, [usuarios.data, borrador?.usuarios, recurso.propietarioId]);
 
   const busquedaNormalizada = normalizarTexto(busqueda.trim());
-  const resultados = useMemo(() => {
-    if (!busquedaNormalizada) return usuariosDisponibles.slice(0, 8);
-    return usuariosDisponibles
-      .filter(
-        (usuario) =>
-          normalizarTexto(usuario.nombre).includes(busquedaNormalizada) ||
-          normalizarTexto(usuario.correo ?? "").includes(busquedaNormalizada),
-      )
-      .slice(0, 8);
+  const coincidencias = useMemo(() => {
+    if (!busquedaNormalizada) return usuariosDisponibles;
+    return usuariosDisponibles.filter(
+      (usuario) =>
+        normalizarTexto(usuario.nombre).includes(busquedaNormalizada) ||
+        normalizarTexto(usuario.correo ?? "").includes(busquedaNormalizada),
+    );
   }, [usuariosDisponibles, busquedaNormalizada]);
+  const resultados = coincidencias.slice(0, 8);
+  const hayMasCoincidencias = coincidencias.length > 8;
 
   if (!abierto) return null;
 
   const todaOrganizacion = borrador?.todaOrganizacion ?? false;
   const seleccionados = borrador?.usuarios ?? [];
+  const accesosIndividuales = inicial?.usuarios.length ?? 0;
+  const sustitucionIndividuales =
+    accesosIndividuales === 1
+      ? "Se sustituirá 1 acceso individual actual."
+      : accesosIndividuales > 1
+        ? `Se sustituirán ${accesosIndividuales} accesos individuales actuales.`
+        : "";
   const cambioAOrganizacion =
     Boolean(borrador?.todaOrganizacion) &&
     Boolean(inicial && !inicial.todaOrganizacion);
@@ -389,18 +388,21 @@ export function ModalGestionarAcceso({
     setErrorGuardado(undefined);
   };
 
-  const nombreEntorno =
-    contexto.tenantNombre?.trim() || contexto.tenantHost || "Entorno activo";
-  const mostrarHost = Boolean(
-    contexto.tenantNombre?.trim() && contexto.tenantHost,
-  );
   const IconoRecurso = recurso.tipo === "reporte" ? FileText : FileArchive;
-  const nombrePropietario = recurso.propietarioNombre?.trim();
-  const correoPropietario = recurso.propietarioCorreo?.trim();
+  const propietarioUsuario = recurso.propietarioId
+    ? usuarios.data?.find((usuario) => usuario.id === recurso.propietarioId)
+    : undefined;
+  const nombrePropietario =
+    propietarioUsuario?.nombre ?? recurso.propietarioNombre?.trim();
+  const correoPropietario =
+    propietarioUsuario?.correo ?? recurso.propietarioCorreo?.trim();
   const propietarioVisible =
     recurso.tipo === "reporte"
       ? Boolean(nombrePropietario)
       : Boolean(nombrePropietario || correoPropietario);
+  const propietarioEsUsuarioActual =
+    Boolean(recurso.propietarioId) &&
+    recurso.propietarioId === contexto.usuarioId;
 
   return (
     <div
@@ -419,23 +421,30 @@ export function ModalGestionarAcceso({
         aria-labelledby={tituloId}
         aria-describedby={descripcionId}
         aria-busy={guardando || permisos.isLoading}
-        className="relative m-0 flex max-h-[90vh] w-full max-w-[600px] flex-col overflow-hidden rounded-xl border border-line-200 bg-surface shadow-xl"
+        className="relative m-0 flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-xl border border-line-200 bg-surface shadow-xl"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line-200 px-6 py-5">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-app text-brand-700">
-              <IconoRecurso className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
-                {titulo ?? "Gestionar acceso"}
+        <div className="flex items-start justify-between gap-4 border-b border-line-200 px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <IconoRecurso
+                className="h-5 w-5 shrink-0 text-brand-700"
+                aria-hidden="true"
+              />
+              <h2 id={tituloId} className="text-lg font-semibold text-ink-900">
+                {titulo ?? "Compartir"}
               </h2>
-              <p className="mt-0.5 text-[13px] text-ink-500">
-                {recurso.tipo === "reporte"
-                  ? "Reporte"
-                  : "Resultado de ejecución"}
-              </p>
             </div>
+            <p className="mt-1 break-words text-sm font-semibold text-ink-900">
+              {recurso.nombre}
+            </p>
+            {recurso.detalle && (
+              <p className="mt-0.5 break-words text-[13px] text-ink-500">
+                {recurso.detalle}
+              </p>
+            )}
+            <p id={descripcionId} className="mt-1 text-[13px] text-ink-500">
+              {TEXTO_ALCANCE[recurso.tipo]}
+            </p>
           </div>
           <button
             ref={cerrarRef}
@@ -449,35 +458,9 @@ export function ModalGestionarAcceso({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-          <div className="rounded-lg border border-line-200 bg-app/40 p-3">
-            <p className="truncate text-base font-semibold text-ink-900">
-              {recurso.nombre}
-            </p>
-            {recurso.detalle && (
-              <p className="mt-0.5 text-[13px] text-ink-600">
-                {recurso.detalle}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-ink-500">
-              {nombreEntorno}
-              {mostrarHost && (
-                <span className="ml-1 font-mono text-[12px] text-ink-400">
-                  · {contexto.tenantHost}
-                </span>
-              )}
-            </p>
-          </div>
-
-          <p
-            id={descripcionId}
-            className="mt-3 rounded-lg border border-line-200 bg-app/30 p-3 text-[13px] text-ink-600"
-          >
-            {TEXTO_ALCANCE[recurso.tipo]}
-          </p>
-
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {permisos.isLoading ? (
-            <div className="mt-5 space-y-3" aria-busy="true">
+            <div className="space-y-3" aria-busy="true">
               <output className="block text-[13px] text-ink-500">
                 Consultando permisos actuales…
               </output>
@@ -487,14 +470,10 @@ export function ModalGestionarAcceso({
           ) : permisos.isError ? (
             <div
               role="alert"
-              className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4"
+              className="rounded-lg border border-red-200 bg-red-50 p-4"
             >
               <p className="text-sm font-semibold text-red-800">
-                No se pudieron consultar los permisos actuales
-              </p>
-              <p className="mt-1 text-[13px] text-red-700">
-                No puedes modificar el acceso hasta que se cargue correctamente
-                la configuración existente.
+                No se pudo consultar quién tiene acceso
               </p>
               <button
                 type="button"
@@ -512,31 +491,28 @@ export function ModalGestionarAcceso({
                   className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[13px] text-amber-900"
                 >
                   <p className="font-semibold">
-                    Los permisos cambiaron desde que abriste el formulario.
-                  </p>
-                  <p className="mt-1">
-                    Revisa la configuración actual antes de guardar.
+                    El acceso cambió mientras editabas.
                   </p>
                   <button
                     type="button"
                     className="mt-2 text-sm font-semibold underline"
                     onClick={revisarPermisos}
                   >
-                    Revisar permisos
+                    Revisar acceso
                   </button>
                 </div>
               )}
 
-              <fieldset className="mt-5">
+              <fieldset className="mt-4">
                 <legend className="text-sm font-medium text-ink-800">
                   Acceso general
                 </legend>
-                <div className="mt-2 space-y-2">
-                  <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line-200 p-3 transition-colors has-[:checked]:border-brand-600 has-[:checked]:ring-2 has-[:checked]:ring-brand-100 has-[:focus-visible]:ring-2">
+                <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-800">
                     <input
                       type="radio"
                       name="acceso-general"
-                      className="sr-only"
+                      className="h-4 w-4 accent-brand-600"
                       checked={!todaOrganizacion}
                       disabled={!habilitado || guardando}
                       onChange={() =>
@@ -547,24 +523,16 @@ export function ModalGestionarAcceso({
                       }
                     />
                     <Lock
-                      className="mt-0.5 h-4 w-4 shrink-0 text-ink-500"
+                      className="h-4 w-4 shrink-0 text-ink-500"
                       aria-hidden="true"
                     />
-                    <span>
-                      <span className="block text-sm font-medium text-ink-800">
-                        Restringido
-                      </span>
-                      <span className="mt-0.5 block text-[13px] text-ink-500">
-                        El acceso compartido se limita a las personas
-                        seleccionadas.
-                      </span>
-                    </span>
+                    <span>Personas seleccionadas</span>
                   </label>
-                  <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line-200 p-3 transition-colors has-[:checked]:border-brand-600 has-[:checked]:ring-2 has-[:checked]:ring-brand-100 has-[:focus-visible]:ring-2">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-800">
                     <input
                       type="radio"
                       name="acceso-general"
-                      className="sr-only"
+                      className="h-4 w-4 accent-brand-600"
                       checked={todaOrganizacion}
                       disabled={!habilitado || guardando}
                       onChange={() =>
@@ -575,30 +543,28 @@ export function ModalGestionarAcceso({
                       }
                     />
                     <Building2
-                      className="mt-0.5 h-4 w-4 shrink-0 text-ink-500"
+                      className="h-4 w-4 shrink-0 text-ink-500"
                       aria-hidden="true"
                     />
-                    <span>
-                      <span className="block text-sm font-medium text-ink-800">
-                        Toda la organización
-                      </span>
-                      <span className="mt-0.5 block text-[13px] text-ink-500">
-                        Todas las personas de la organización podrán acceder a
-                        este recurso, conforme a los permisos aplicables.
-                      </span>
-                    </span>
+                    <span>Toda la organización</span>
                   </label>
                 </div>
+                <p className="mt-1.5 text-[13px] text-ink-500">
+                  {todaOrganizacion
+                    ? "Todas las personas de la organización podrán acceder conforme a los permisos aplicables."
+                    : "Solo las personas de la lista tendrán acceso directo."}
+                </p>
               </fieldset>
 
               {todaOrganizacion ? (
-                <p className="mt-4 rounded-lg border border-line-200 bg-app/30 p-3 text-[13px] text-ink-600">
-                  Al guardar, los permisos individuales actuales se sustituirán
-                  por el acceso a toda la organización.
+                <p className="mt-3 rounded-md border border-line-200 bg-app/30 px-3 py-2 text-[13px] text-ink-600">
+                  {sustitucionIndividuales
+                    ? `Al guardar, ${sustitucionIndividuales.charAt(0).toLowerCase()}${sustitucionIndividuales.slice(1)} El acceso quedará disponible para toda la organización.`
+                    : "Al guardar, el acceso quedará disponible para toda la organización."}
                 </p>
               ) : (
                 <>
-                  <div className="mt-5">
+                  <div className="mt-4">
                     <label
                       htmlFor={`${listboxId}-buscador`}
                       className="text-sm font-medium text-ink-800"
@@ -629,7 +595,9 @@ export function ModalGestionarAcceso({
                         }
                         placeholder="Buscar por nombre o correo electrónico…"
                         onFocus={() => {
-                          if (resultados.length > 0) setListaAbierta(true);
+                          if (!usuarios.isError && resultados.length > 0) {
+                            setListaAbierta(true);
+                          }
                         }}
                         onBlur={() => setListaAbierta(false)}
                         onChange={(evento) => {
@@ -666,21 +634,23 @@ export function ModalGestionarAcceso({
                         }}
                         className="h-10 w-full rounded-md border border-line-200 bg-surface pl-9 pr-3 text-sm text-ink-900 outline-none transition placeholder:text-ink-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:opacity-60"
                       />
-                      {listaAbierta && (
+                      {listaAbierta && !usuarios.isError && (
                         <div
                           id={listboxId}
                           role="listbox"
                           tabIndex={-1}
                           aria-label="Usuarios disponibles"
-                          className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-line-200 bg-surface p-1 shadow-panel"
+                          className="absolute inset-x-0 top-full z-20 mt-1 max-h-40 overflow-y-auto rounded-lg border border-line-200 bg-surface p-1 shadow-panel"
                         >
+                          {hayMasCoincidencias && (
+                            <p className="border-b border-line-200 px-3 py-2 text-[12px] text-ink-500">
+                              Mostrando las primeras 8 coincidencias. Escribe un
+                              nombre o correo más específico.
+                            </p>
+                          )}
                           {usuarios.isLoading ? (
                             <p className="px-3 py-2 text-[13px] text-ink-500">
                               Cargando personas…
-                            </p>
-                          ) : usuarios.isError ? (
-                            <p className="px-3 py-2 text-[13px] text-red-700">
-                              No se pudo consultar la lista de usuarios.
                             </p>
                           ) : resultados.length === 0 ? (
                             <p className="px-3 py-2 text-[13px] text-ink-500">
@@ -710,11 +680,11 @@ export function ModalGestionarAcceso({
                                   tam="md"
                                 />
                                 <span className="min-w-0">
-                                  <span className="block truncate text-sm font-medium text-ink-800">
+                                  <span className="block break-words text-sm font-medium text-ink-800">
                                     {usuario.nombre}
                                   </span>
                                   {usuario.correo && (
-                                    <span className="block truncate text-[13px] text-ink-400">
+                                    <span className="block break-all text-[13px] text-ink-400">
                                       {usuario.correo}
                                     </span>
                                   )}
@@ -730,7 +700,7 @@ export function ModalGestionarAcceso({
                         role="alert"
                         className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800"
                       >
-                        No se pudo consultar la lista de usuarios.{" "}
+                        No se pudieron buscar personas.{" "}
                         <button
                           type="button"
                           className="font-semibold underline"
@@ -742,43 +712,54 @@ export function ModalGestionarAcceso({
                     )}
                   </div>
 
-                  <div className="mt-5">
+                  <div className="mt-4">
                     <p className="text-sm font-medium text-ink-800">
                       Personas con acceso
                     </p>
-                    {propietarioVisible && (
-                      <div className="mt-2 flex min-h-[52px] items-center gap-3 rounded-lg border border-line-200 bg-app/20 px-3 py-2">
-                        <Avatar
-                          iniciales={inicialesDe(
-                            nombrePropietario || correoPropietario || "P",
-                          )}
-                          tam="md"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-ink-800">
-                            {nombrePropietario || "Propietario"}
-                          </p>
-                          {correoPropietario && (
-                            <p className="truncate text-[13px] text-ink-400">
-                              {correoPropietario}
-                            </p>
-                          )}
-                        </div>
-                        <span className="shrink-0 rounded-full bg-app px-2 py-0.5 text-[11px] font-semibold text-ink-500">
-                          Propietario
-                        </span>
-                      </div>
+                    {seleccionados.length > 0 && (
+                      <p className="mt-0.5 text-[13px] text-ink-500">
+                        {recurso.tipo === "reporte"
+                          ? "Todas las personas de la lista pueden acceder al reporte."
+                          : "Todas las personas de la lista pueden descargar los resultados."}
+                      </p>
                     )}
-
                     <ul
                       aria-label="Personas con acceso"
-                      className="mt-2 max-h-64 divide-y divide-line-200 overflow-y-auto rounded-lg border border-line-200"
+                      className="mt-2 max-h-56 divide-y divide-line-200 overflow-y-auto rounded-lg border border-line-200"
                     >
+                      {propietarioVisible && (
+                        <li className="flex min-h-[48px] items-center gap-3 bg-app/20 px-3 py-2">
+                          <Avatar
+                            iniciales={inicialesDe(
+                              nombrePropietario || correoPropietario || "P",
+                            )}
+                            tam="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-sm font-medium text-ink-800">
+                              {nombrePropietario || "Propietario"}
+                              {propietarioEsUsuarioActual && (
+                                <span className="ml-1 text-[13px] font-normal text-ink-500">
+                                  (tú)
+                                </span>
+                              )}
+                            </p>
+                            {correoPropietario && (
+                              <p className="break-all text-[13px] text-ink-400">
+                                {correoPropietario}
+                              </p>
+                            )}
+                          </div>
+                          <span className="shrink-0 rounded-full bg-app px-2 py-0.5 text-[11px] font-semibold text-ink-500">
+                            Propietario
+                          </span>
+                        </li>
+                      )}
                       {seleccionados.length === 0 ? (
                         <li className="px-3 py-3 text-[13px] text-ink-500">
-                          Sin accesos individuales. El propietario y los
-                          permisos administrativos se mantienen según las
-                          políticas existentes.
+                          Sin accesos individuales. Nadie más tendrá acceso
+                          directo; la propiedad y los permisos administrativos
+                          se mantienen.
                         </li>
                       ) : (
                         seleccionados.map((id) => {
@@ -789,7 +770,7 @@ export function ModalGestionarAcceso({
                           return (
                             <li
                               key={id}
-                              className="flex min-h-[52px] items-center gap-3 px-3 py-2"
+                              className="flex min-h-[48px] items-center gap-3 px-3 py-2"
                             >
                               <Avatar
                                 iniciales={inicialesDe(
@@ -798,26 +779,28 @@ export function ModalGestionarAcceso({
                                 tam="md"
                               />
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-medium text-ink-800">
+                                <p className="break-words text-sm font-medium text-ink-800">
                                   {usuario?.nombre ??
                                     (usuarios.isLoading
                                       ? "Cargando persona…"
                                       : usuarios.isError
                                         ? "Persona con acceso"
                                         : "Usuario no disponible")}
+                                  {id === contexto.usuarioId && (
+                                    <span className="ml-1 text-[13px] font-normal text-ink-500">
+                                      (tú)
+                                    </span>
+                                  )}
                                 </p>
-                                <p className="truncate text-[13px] text-ink-400">
+                                <p className="break-all text-[13px] text-ink-400">
                                   {usuario?.correo ??
                                     (noDisponible
-                                      ? `ID: ${id}`
+                                      ? "Permiso conservado"
                                       : usuarios.isError
                                         ? "No se pudo cargar su información"
                                         : "Permiso conservado")}
                                 </p>
                               </div>
-                              <span className="shrink-0 text-[12px] text-ink-500">
-                                {ETIQUETA_ACCESO[recurso.tipo]}
-                              </span>
                               <button
                                 type="button"
                                 onClick={() => retirarUsuario(id)}
@@ -837,20 +820,20 @@ export function ModalGestionarAcceso({
                   </div>
                 </>
               )}
-
-              {errorGuardado && (
-                <p
-                  role="alert"
-                  className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[13px] text-red-800"
-                >
-                  {errorGuardado}
-                </p>
-              )}
             </>
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line-200 px-6 py-4">
+        {errorGuardado && (
+          <p
+            role="alert"
+            className="border-t border-red-200 bg-red-50 px-5 py-3 text-[13px] text-red-800"
+          >
+            {errorGuardado}
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2 border-t border-line-200 px-5 py-3">
           {permisos.isError && !permisos.data ? (
             <Button variant="outline" onClick={onCerrar}>
               Cerrar
@@ -882,12 +865,13 @@ export function ModalGestionarAcceso({
       <ConfirmDialog
         open={confirmacion === "organizacion"}
         titulo="¿Compartir con toda la organización?"
+        superpuesto
         mensaje={
           recurso.tipo === "reporte"
-            ? "Todas las personas de la organización podrán acceder a este reporte conforme a los permisos aplicables. Los archivos de sus ejecuciones no se compartirán automáticamente. Esta configuración sustituirá los permisos individuales actuales."
-            : "Todas las personas de la organización podrán acceder a los archivos de esta ejecución. Esto no concederá acceso a otras ejecuciones ni al reporte original. Esta configuración sustituirá los permisos individuales actuales."
+            ? `Todas las personas de la organización podrán acceder al reporte. ${sustitucionIndividuales ? `${sustitucionIndividuales} ` : ""}Los archivos de las ejecuciones no se comparten.`
+            : `Todas las personas de la organización podrán acceder a los resultados de esta ejecución. ${sustitucionIndividuales}`.trim()
         }
-        confirmText="Confirmar y guardar"
+        confirmText="Compartir y guardar"
         cancelText="Volver"
         confirmDisabled={guardando}
         onConfirm={() => {
@@ -899,8 +883,9 @@ export function ModalGestionarAcceso({
       <ConfirmDialog
         open={confirmacion === "revocacion"}
         titulo="¿Retirar todos los accesos compartidos?"
-        mensaje="Se eliminarán los permisos compartidos explícitos de este recurso. La propiedad y los permisos administrativos independientes no se modifican."
-        confirmText="Confirmar y guardar"
+        superpuesto
+        mensaje="Se eliminarán los accesos compartidos explícitos de este recurso. La propiedad y los permisos administrativos independientes no se modifican."
+        confirmText="Retirar accesos"
         cancelText="Volver"
         variant="danger"
         confirmDisabled={guardando}
@@ -913,6 +898,7 @@ export function ModalGestionarAcceso({
       <ConfirmDialog
         open={confirmacion === "descartar"}
         titulo="¿Descartar los cambios?"
+        superpuesto
         mensaje="Los cambios de acceso que no has guardado se perderán."
         confirmText="Descartar cambios"
         cancelText="Seguir editando"

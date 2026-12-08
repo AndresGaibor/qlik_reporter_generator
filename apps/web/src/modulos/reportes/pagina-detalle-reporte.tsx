@@ -458,12 +458,12 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               <Button
                 variant="outline"
                 className="order-5 h-9 whitespace-nowrap sm:order-none"
-                aria-label="Gestionar acceso"
+                aria-label="Compartir reporte"
                 onClick={() => setMostrarAcceso(true)}
               >
                 <Icon name="users" size="sm" />
-                <span className="sm:hidden">Acceso</span>
-                <span className="hidden sm:inline">Gestionar acceso</span>
+                <span className="sm:hidden">Compartir</span>
+                <span className="hidden sm:inline">Compartir reporte</span>
               </Button>
             )}
             <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
@@ -500,13 +500,13 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
               )}
               <Tooltip
                 className="order-3 w-full sm:order-none sm:w-auto"
-                contenido="Actualiza el reporte con los cambios realizados en Qlik Cloud."
+                contenido="Actualiza la información mostrada desde Qlik Cloud."
               >
                 <Button
                   variant="outline"
                   className="h-9 w-full sm:w-auto"
                   disabled={sincronizando}
-                  aria-label="Actualizar el reporte con los cambios realizados en Qlik Cloud"
+                  aria-label="Actualizar la información desde Qlik Cloud"
                   onClick={() => void sincronizar()}
                 >
                   <RefreshCw
@@ -517,7 +517,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
                     {sincronizando ? "Actualizando…" : "Actualizar"}
                   </span>
                   <span className="hidden sm:inline">
-                    {sincronizando ? "Actualizando…" : "Actualizar reporte"}
+                    {sincronizando ? "Actualizando…" : "Actualizar información"}
                   </span>
                 </Button>
               </Tooltip>
@@ -600,7 +600,7 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
           onCerrar={() => setMostrarAcceso(false)}
           onGuardado={(aviso) => {
             setMostrarAcceso(false);
-            if (aviso) mostrarError("No se pudieron guardar los cambios");
+            if (aviso) mostrarAdvertencia(aviso);
             else mostrarExito("Acceso actualizado");
           }}
         />

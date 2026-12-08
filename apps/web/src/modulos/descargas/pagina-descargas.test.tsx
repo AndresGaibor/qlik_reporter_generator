@@ -511,7 +511,7 @@ test("compartir exige confirmación explícita para toda la organización", asyn
   expect(api.guardarCompartidoDescarga).not.toHaveBeenCalled();
 
   const confirmar = [...contenedor.querySelectorAll("button")].find(
-    (boton) => boton.textContent === "Confirmar y guardar",
+    (boton) => boton.textContent === "Compartir y guardar",
   );
   await act(async () =>
     confirmar?.dispatchEvent(new MouseEvent("click", { bubbles: true })),

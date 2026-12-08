@@ -153,13 +153,13 @@ export function ListaEjecucionesDescarga({
                     </Tooltip>
                   )}
                   {onCompartir && (puedeCompartir?.(ejecucion) ?? false) && (
-                    <Tooltip contenido="Gestiona quién puede descargar esta ejecución.">
+                    <Tooltip contenido="Comparte los resultados de esta ejecución.">
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() => onCompartir(ejecucion)}
                       >
-                        Compartir
+                        Compartir resultados
                       </Button>
                     </Tooltip>
                   )}
