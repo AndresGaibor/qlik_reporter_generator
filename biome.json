@@ -23,6 +23,7 @@
       "**/drizzle/meta/**",
       "**/*.tsbuildinfo",
       "docs/toolkits/**",
+      "evidencias/**",
       "scratch/**",
       "preview.html"
     ]
