@@ -284,7 +284,7 @@ test("distingue una sesión caducada", async () => {
 
   expect(vista.textContent).toContain("Tu sesión ha caducado.");
   expect(vista.textContent).toContain(
-    "Vuelve a iniciar sesión para continuar.",
+    "Inicia sesión para continuar trabajando.",
   );
 });
 

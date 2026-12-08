@@ -343,6 +343,69 @@ describe("rutas OAuth Qlik", () => {
     expect(predeterminados).toBe(1);
   });
 
+  it("revoca la sesión local y entrega el tenant validado a la pantalla de cierre", async () => {
+    let consultado = "";
+    let revocado = "";
+    let tenantConsultado = "";
+    const servicio = {
+      consultarSesion: async (token: string) => {
+        consultado = token;
+        return { tenantActivoId: "tenant-1" };
+      },
+      cerrarSesion: async (token: string) => {
+        revocado = token;
+      },
+      obtenerEntornoCierre: async (tenantQlikId: string) => {
+        tenantConsultado = tenantQlikId;
+        return {
+          host: "empresa.qlikcloud.com",
+          nombre: "Producción",
+          organizacionNombre: "Corporación Favorita",
+        };
+      },
+    } as unknown as ServicioAutenticacionQlik;
+    const app = new Hono();
+    app.route(
+      "/api/auth/qlik",
+      crearRutasAutenticacionQlik(servicio, {
+        frontendUrl: "https://app.example.com",
+        produccion: true,
+      }),
+    );
+
+    const respuesta = await app.request("/api/auth/qlik/cerrar-sesion", {
+      method: "POST",
+      headers: { Cookie: "sesion_usuario=token-1" },
+    });
+    const cuerpo = await respuesta.json();
+
+    expect(respuesta.status).toBe(200);
+    expect(cuerpo.datos).toEqual({ cerrada: true });
+    expect(consultado).toBe("token-1");
+    expect(revocado).toBe("token-1");
+    expect(respuesta.headers.get("set-cookie")).toContain("sesion_usuario=;");
+    expect(respuesta.headers.get("set-cookie")).toContain(
+      "oauth_cierre_tenant=tenant-1",
+    );
+    expect(respuesta.headers.get("set-cookie")).toContain("oauth_estado=;");
+    expect(respuesta.headers.get("set-cookie")).toContain("oauth_verifier=;");
+    expect(respuesta.headers.get("set-cookie")).toContain(
+      "oauth_tenant_qlik=;",
+    );
+
+    const cierre = await app.request("/api/auth/qlik/cierre-sesion", {
+      headers: { Cookie: "oauth_cierre_tenant=tenant-1" },
+    });
+    const cuerpoCierre = await cierre.json();
+
+    expect(tenantConsultado).toBe("tenant-1");
+    expect(cuerpoCierre.datos.tenant).toEqual({
+      host: "empresa.qlikcloud.com",
+      nombre: "Producción",
+      organizacionNombre: "Corporación Favorita",
+    });
+  });
+
   it("no usa /login como destino de retorno", async () => {
     const app = new Hono();
     app.route(

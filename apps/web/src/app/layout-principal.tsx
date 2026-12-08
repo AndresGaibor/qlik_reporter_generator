@@ -9,7 +9,13 @@ import {
   cerrarSesion,
   obtenerSesion,
 } from "@/modulos/autenticacion/api";
+import {
+  emitirCierreSesion,
+  limpiarAlmacenamientoPrivado,
+  suscribirCierreSesion,
+} from "@/modulos/autenticacion/cierre-sesion";
 import { recordarEntorno } from "@/modulos/autenticacion/entorno-recordado";
+import { urlQlikCloud as crearUrlQlikCloud } from "@/modulos/autenticacion/url-entorno";
 import {
   decidirAccionSesionWebQlik,
   verificarSesionWebQlik,
@@ -44,7 +50,9 @@ export function LayoutPrincipal() {
   const cierreAutomaticoEnCurso = useRef(false);
 
   const esLogin = ubicacion.pathname === "/login";
+  const esSesionCerrada = ubicacion.pathname === "/sesion-cerrada";
   const esSetup = ubicacion.pathname === "/setup";
+  const esRutaPublica = esLogin || esSesionCerrada;
 
   const consultaSetup = useQuery({
     queryKey: ["setup-status"],
@@ -56,7 +64,7 @@ export function LayoutPrincipal() {
     queryKey: ["sesion"],
     queryFn: obtenerSesion,
     retry: false,
-    enabled: !esLogin && !esSetup,
+    enabled: !esRutaPublica && !esSetup,
   });
 
   useEffect(() => {
@@ -77,16 +85,52 @@ export function LayoutPrincipal() {
   });
   const cerrar = useMutation({
     mutationFn: cerrarSesion,
-    onSuccess: async () => {
+    onSuccess: () => {
       queryClient.clear();
-      navegar({ to: "/login", replace: true });
+      limpiarAlmacenamientoPrivado();
+      emitirCierreSesion("voluntario");
+      navegar({ to: "/sesion-cerrada", replace: true });
     },
-    onError: (error: Error) => mostrarError(error.message),
+    onError: () => {
+      mostrarError(
+        "No se pudo confirmar el cierre de sesión. Intenta nuevamente.",
+      );
+      void consulta.refetch();
+    },
   });
+  const cierreSolicitado = useRef(false);
+  const solicitarCierre = () => {
+    if (cierreSolicitado.current) return;
+    cierreSolicitado.current = true;
+    cerrar.mutate(undefined, {
+      onSettled: () => {
+        cierreSolicitado.current = false;
+      },
+    });
+  };
+
+  useEffect(() => {
+    return suscribirCierreSesion((evento) => {
+      queryClient.clear();
+      limpiarAlmacenamientoPrivado();
+      if (evento.motivo === "voluntario") {
+        navegar({ to: "/sesion-cerrada", replace: true });
+        return;
+      }
+      navegar({
+        to: "/login",
+        search: {
+          motivo: "sesion",
+          retorno: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+        },
+        replace: true,
+      });
+    });
+  }, [navegar, queryClient]);
 
   useEffect(() => {
     const sesion = consulta.data;
-    if (!sesion || esLogin || esSetup || !WEB_INTEGRATION_ID) return;
+    if (!sesion || esRutaPublica || esSetup || !WEB_INTEGRATION_ID) return;
 
     let cancelada = false;
     const claveVerificada = claveSesionWebVerificada(sesion.tenantHost);
@@ -120,7 +164,16 @@ export function LayoutPrincipal() {
       try {
         await cerrarSesion();
         queryClient.clear();
-        navegar({ to: "/login", replace: true });
+        limpiarAlmacenamientoPrivado();
+        emitirCierreSesion("caducada");
+        navegar({
+          to: "/login",
+          search: {
+            motivo: "sesion",
+            retorno: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+          },
+          replace: true,
+        });
       } catch (error) {
         cierreAutomaticoEnCurso.current = false;
         mostrarError(
@@ -149,14 +202,21 @@ export function LayoutPrincipal() {
       window.removeEventListener("focus", alRecuperarFoco);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
     };
-  }, [consulta.data, esLogin, esSetup, mostrarError, navegar, queryClient]);
+  }, [
+    consulta.data,
+    esRutaPublica,
+    esSetup,
+    mostrarError,
+    navegar,
+    queryClient,
+  ]);
 
   useEffect(() => {
     if (consulta.data) recordarEntorno(consulta.data.tenantActivoId);
   }, [consulta.data]);
 
   useEffect(() => {
-    if (!esLogin && consulta.error instanceof ErrorClienteApi) {
+    if (!esRutaPublica && consulta.error instanceof ErrorClienteApi) {
       if (consulta.error.estado === 401)
         navegar({
           to: "/login",
@@ -168,7 +228,7 @@ export function LayoutPrincipal() {
         });
       else mostrarError(consulta.error.message);
     }
-  }, [consulta.error, esLogin, mostrarError, navegar]);
+  }, [consulta.error, esRutaPublica, mostrarError, navegar]);
 
   useEffect(() => {
     persistirModoUsuarioFinal(modoUsuarioFinal);
@@ -215,7 +275,7 @@ export function LayoutPrincipal() {
     );
   }
 
-  if (esLogin) return <Outlet />;
+  if (esRutaPublica) return <Outlet />;
 
   if (consulta.isError) {
     return (
@@ -266,6 +326,11 @@ export function LayoutPrincipal() {
     esSuperadmin || sesion.membresias.some((m) => m.rol === "admin");
   const puedeVerAdministracion = esAdmin && !modoUsuarioFinal;
   const nombre = sesion.usuario?.nombre?.trim() || "Usuario Qlik";
+  const organizacion =
+    sesion.tenantsDisponibles.find(
+      (tenant) => tenant.id === sesion.tenantActivoId,
+    )?.organizacionNombre ?? sesion.membresias[0]?.organizacionNombre;
+  const enlaceQlikCloud = crearUrlQlikCloud(sesion.tenantHost) ?? undefined;
 
   return (
     <div className="ambient min-h-screen overflow-x-hidden bg-app text-ink-900">
@@ -302,11 +367,14 @@ export function LayoutPrincipal() {
 
             <BarraUsuario
               nombre={nombre}
+              organizacion={organizacion}
               avatarUrl={sesion.usuario?.avatarUrl ?? undefined}
+              urlQlikCloud={enlaceQlikCloud}
               esAdmin={esAdmin}
               modoUsuarioFinal={modoUsuarioFinal}
+              cerrando={cerrar.isPending}
               onCambiarModoUsuarioFinal={setModoUsuarioFinal}
-              onCerrarSesion={() => cerrar.mutate()}
+              onCerrarSesion={solicitarCierre}
             />
           </div>
 
@@ -361,9 +429,10 @@ export function LayoutPrincipal() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => cerrar.mutate()}
+                onClick={solicitarCierre}
+                disabled={cerrar.isPending}
               >
-                Cerrar sesión
+                {cerrar.isPending ? "Cerrando sesión…" : "Cerrar sesión"}
               </Button>
             </div>
           </div>

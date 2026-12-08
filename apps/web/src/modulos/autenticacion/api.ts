@@ -20,6 +20,16 @@ export function cerrarSesion() {
   return clienteApi.post<{ cerrada: true }>("/auth/qlik/cerrar-sesion");
 }
 
+export function obtenerEntornoCierre() {
+  return clienteApi.get<{
+    tenant: {
+      host: string;
+      nombre: string | null;
+      organizacionNombre: string;
+    } | null;
+  }>("/auth/qlik/cierre-sesion");
+}
+
 export function obtenerTenantsSesion() {
   return clienteApi.get<TenantSesionDisponible[]>("/auth/qlik/sesion/tenants");
 }

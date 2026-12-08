@@ -17,6 +17,7 @@ import type {
 import { ErrorOAuthQlik } from "../dominio/error-oauth-qlik.js";
 
 const COOKIE_SESION = "sesion_usuario";
+const COOKIE_CIERRE_TENANT = "oauth_cierre_tenant";
 const COOKIE_ESTADO = "oauth_estado";
 const COOKIE_VERIFICADOR = "oauth_verifier";
 const COOKIE_TENANT_QLIK = "oauth_tenant_qlik";
@@ -80,6 +81,7 @@ export function crearRutasAutenticacionQlik(
   });
 
   rutas.get("/iniciar", async (c) => {
+    deleteCookie(c, COOKIE_CIERRE_TENANT, { path: "/" });
     const host = c.req.query("host")?.trim();
     const entorno = c.req.query("entorno")?.trim();
     const intento = await registrarIntento(c, {
@@ -171,6 +173,7 @@ export function crearRutasAutenticacionQlik(
   });
 
   rutas.get("/iniciar-por-correo", async (c) => {
+    deleteCookie(c, COOKIE_CIERRE_TENANT, { path: "/" });
     const correo = c.req.query("correo")?.trim();
     if (!correo) {
       return responderError(c, "Debes ingresar tu correo electrónico", 400, {
@@ -463,15 +466,53 @@ export function crearRutasAutenticacionQlik(
     return responderExito(c, { cambiado: true });
   });
 
+  rutas.get("/cierre-sesion", async (c) => {
+    const tenantQlikId = getCookie(c, COOKIE_CIERRE_TENANT);
+    if (!tenantQlikId) return responderExito(c, { tenant: null });
+    const tenant = await servicio
+      .obtenerEntornoCierre(tenantQlikId)
+      .catch(() => null);
+    return responderExito(c, { tenant });
+  });
+
   rutas.post("/cerrar-sesion", async (c) => {
     const token = getCookie(c, COOKIE_SESION);
+    const sesion = token
+      ? await servicio.consultarSesion(token).catch(() => null)
+      : null;
     if (token) await servicio.cerrarSesion(token);
-    deleteCookie(c, COOKIE_SESION, {
-      path: "/",
-      secure: opciones.produccion,
-      httpOnly: true,
-      sameSite: "Lax",
-    });
+    for (const cookie of [
+      COOKIE_SESION,
+      COOKIE_ESTADO,
+      COOKIE_VERIFICADOR,
+      COOKIE_TENANT_QLIK,
+      COOKIE_CONFIGURACION_OAUTH,
+      COOKIE_RETORNO,
+      COOKIE_INTENTO,
+      COOKIE_REFERENCIA_INTENTO,
+    ]) {
+      deleteCookie(c, cookie, {
+        path: "/",
+        secure: opciones.produccion,
+        httpOnly: true,
+        sameSite: "Lax",
+      });
+    }
+    if (sesion?.tenantActivoId) {
+      setCookie(c, COOKIE_CIERRE_TENANT, sesion.tenantActivoId, {
+        ...cookieSegura,
+        maxAge: 600,
+      });
+    } else {
+      deleteCookie(c, COOKIE_CIERRE_TENANT, { path: "/" });
+    }
+    if (token) {
+      opciones.registrador?.info("autenticacion.qlik.cierre", {
+        trazaId: c.req.header("x-request-id"),
+        tenantQlikId: sesion?.tenantActivoId,
+        resultado: "cerrada",
+      });
+    }
     return responderExito(c, { cerrada: true });
   });
 

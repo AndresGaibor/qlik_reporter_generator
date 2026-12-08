@@ -1,6 +1,7 @@
 import { Avatar, inicialesDe } from "@/compartido/componentes/ui/avatar";
 import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
 import { Link, useLocation } from "@tanstack/react-router";
+import { ExternalLink, LogOut } from "lucide-react";
 import type { RutaNav } from "./navegacion";
 
 export function HeaderLink({
@@ -35,16 +36,22 @@ export function HeaderLink({
 
 export function BarraUsuario({
   nombre,
+  organizacion,
   avatarUrl,
+  urlQlikCloud,
   esAdmin,
   modoUsuarioFinal,
+  cerrando,
   onCambiarModoUsuarioFinal,
   onCerrarSesion,
 }: {
   nombre: string;
+  organizacion?: string;
   avatarUrl?: string;
+  urlQlikCloud?: string;
   esAdmin: boolean;
   modoUsuarioFinal: boolean;
+  cerrando?: boolean;
   onCambiarModoUsuarioFinal: (valor: boolean) => void;
   onCerrarSesion: () => void;
 }) {
@@ -66,8 +73,10 @@ export function BarraUsuario({
           <p className="truncate text-sm font-semibold text-ink-900">
             {nombre}
           </p>
-          <p className="mt-0.5 text-xs text-ink-500">
-            {esAdmin ? "Administrador" : "Usuario"}
+          <p className="mt-0.5 truncate text-xs text-ink-500">
+            {[organizacion, esAdmin ? "Administrador" : "Usuario"]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
         {esAdmin && (
@@ -83,13 +92,26 @@ export function BarraUsuario({
             />
           </label>
         )}
+        {urlQlikCloud && (
+          <a
+            href={urlQlikCloud}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-hover hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            Abrir Qlik Cloud
+          </a>
+        )}
         <button
           type="button"
           data-accion="cerrar-sesion"
           onClick={onCerrarSesion}
-          className="mt-1 flex w-full items-center rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-hover hover:text-ink-900"
+          disabled={cerrando}
+          className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-ink-700 hover:bg-hover hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-wait disabled:opacity-60"
         >
-          Cerrar sesión
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          {cerrando ? "Cerrando sesión…" : "Cerrar sesión"}
         </button>
       </div>
     </details>

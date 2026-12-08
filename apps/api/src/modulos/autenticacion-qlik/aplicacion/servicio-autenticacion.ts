@@ -86,6 +86,20 @@ export class ServicioAutenticacionQlik {
     return this.repositorio.listarEntornosLogin();
   }
 
+  async obtenerEntornoCierre(tenantQlikId: string) {
+    const [tenant, entornos] = await Promise.all([
+      this.repositorio.obtenerTenantPorId(tenantQlikId),
+      this.repositorio.listarEntornosLogin(),
+    ]);
+    const meta = entornos.find((entorno) => entorno.id === tenantQlikId);
+    if (!tenant || tenant.estado !== "activo" || !meta) return null;
+    return {
+      host: tenant.host,
+      nombre: meta.nombre,
+      organizacionNombre: meta.organizacionNombre,
+    };
+  }
+
   async obtenerEntornoPredeterminadoId(): Promise<string | null> {
     const tenant = await this.repositorio.obtenerEntornoPredeterminado();
     return tenant?.estado === "activo" ? tenant.id : null;

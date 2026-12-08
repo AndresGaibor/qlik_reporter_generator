@@ -118,7 +118,7 @@ export function PaginaLogin() {
     if (params.get("motivo") === "sesion") {
       setAlerta({
         mensaje: "Tu sesión ha caducado.",
-        detalle: "Vuelve a iniciar sesión para continuar.",
+        detalle: "Inicia sesión para continuar trabajando.",
       });
       const url = new URL(window.location.href);
       url.searchParams.delete("motivo");
