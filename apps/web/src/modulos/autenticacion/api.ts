@@ -33,7 +33,7 @@ export function cambiarTenantActivo(tenantQlikId: string) {
 interface RespuestaIniciarSesion {
   exito: boolean;
   datos?: { url: string };
-  error?: { mensaje: string; referencia?: string };
+  error?: { mensaje: string; codigo?: string; referencia?: string };
 }
 
 export async function iniciarSesion(
