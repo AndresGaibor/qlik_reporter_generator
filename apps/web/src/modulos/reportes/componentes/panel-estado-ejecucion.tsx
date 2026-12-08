@@ -68,7 +68,6 @@ export function PanelEstadoEjecucion({
               </span>
             )}
           </div>
-          <output className="sr-only">{estado.etiqueta}</output>
           {ejecucion.progreso?.mensaje && (
             <p className="mt-1 text-sm text-ink-700">
               {ejecucion.progreso.mensaje}
@@ -84,17 +83,6 @@ export function PanelEstadoEjecucion({
           )}
         </div>
       </div>
-
-      <div
-        aria-hidden="true"
-        className="mt-5 h-1.5 overflow-hidden rounded-full bg-app"
-      >
-        <div
-          aria-hidden="true"
-          className="h-full w-1/3 animate-pulse rounded-full bg-brand-500 motion-reduce:animate-none"
-        />
-      </div>
-      <span className="sr-only">Progreso indeterminado</span>
 
       <p className="mt-3 text-[13px] text-ink-500">
         Puedes salir de esta pantalla. La ejecución continuará en segundo plano.

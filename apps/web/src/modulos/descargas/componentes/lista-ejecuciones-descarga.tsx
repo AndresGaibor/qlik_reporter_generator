@@ -51,7 +51,10 @@ export function ListaEjecucionesDescarga({
       </TableHeader>
       <TableBody>
         {ejecuciones.map((ejecucion) => {
-          const estado = presentarEstadoEjecucionDescarga(ejecucion.estado);
+          const estado = presentarEstadoEjecucionDescarga(
+            ejecucion.estado,
+            ejecucion.resultado?.estado,
+          );
           const resultado = presentarEstadoResultado(
             ejecucion.resultado?.estado,
           );
@@ -95,11 +98,12 @@ export function ListaEjecucionesDescarga({
               <TableCell>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
-                  {resultado && (
-                    <span className="text-secondary text-ink-500">
-                      {resultado.etiqueta}
-                    </span>
-                  )}
+                  {resultado &&
+                    ejecucion.resultado?.estado !== "error_parcial" && (
+                      <span className="text-secondary text-ink-500">
+                        {resultado.etiqueta}
+                      </span>
+                    )}
                 </div>
               </TableCell>
               <TableCell className="text-right tabular-nums">

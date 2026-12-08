@@ -4,14 +4,27 @@ import { Select } from "@/compartido/componentes/ui/select";
 import { useEffect, useState } from "react";
 import {
   PREFERENCIAS_DESCARGA_INICIALES,
+  type PreferenciasDescarga,
   guardarPreferenciasDescarga,
   leerPreferenciasDescarga,
 } from "../preferencias-descarga";
 
+const LIMITE_REGISTROS_EXCEL = 1_048_575;
+
+function errorMaximo(esCsv: boolean, valor: number): string | null {
+  if (!Number.isSafeInteger(valor) || valor <= 0)
+    return "Introduce un número entero mayor que cero.";
+  if (!esCsv && valor > LIMITE_REGISTROS_EXCEL)
+    return "Máximo permitido: 1.048.575 registros";
+  return null;
+}
+
 export function PanelPreferenciasDescarga({
   sinTitulo = false,
+  onCancelar,
 }: {
   sinTitulo?: boolean;
+  onCancelar?: () => void;
 } = {}) {
   const [preferencias, setPreferencias] = useState(leerPreferenciasDescarga);
   const [guardado, setGuardado] = useState(false);
@@ -19,6 +32,7 @@ export function PanelPreferenciasDescarga({
   // biome-ignore lint/correctness/useExhaustiveDependencies: resetea el aviso al editar cualquier preferencia
   useEffect(() => {
     setGuardado(false);
+    setErrorGuardado(null);
   }, [
     preferencias.formato,
     preferencias.distribucionCsv,
@@ -27,17 +41,55 @@ export function PanelPreferenciasDescarga({
     preferencias.maximoExcel,
   ]);
 
-  const maximoCsv = Number(preferencias.maximoCsv);
-  const maximoExcel = Number(preferencias.maximoExcel);
-  const valido =
-    Number.isSafeInteger(maximoCsv) &&
-    maximoCsv > 0 &&
-    Number.isSafeInteger(maximoExcel) &&
-    maximoExcel > 0 &&
-    maximoExcel <= 1_048_575;
+  const esCsv = preferencias.formato === "csv";
+  const distribucion = esCsv
+    ? preferencias.distribucionCsv
+    : preferencias.distribucionExcel;
+  const usaVarios = distribucion === "dividir";
+  const maximo = Number(
+    esCsv ? preferencias.maximoCsv : preferencias.maximoExcel,
+  );
+  const errorVisible = usaVarios ? errorMaximo(esCsv, maximo) : null;
+  const valido = errorVisible === null;
+
+  function actualizar(cambios: Partial<PreferenciasDescarga>) {
+    setPreferencias((actuales) => ({ ...actuales, ...cambios }));
+  }
+
+  function guardar() {
+    try {
+      const normalizadas = {
+        ...preferencias,
+        maximoCsv:
+          Number.isSafeInteger(preferencias.maximoCsv) &&
+          preferencias.maximoCsv > 0
+            ? preferencias.maximoCsv
+            : PREFERENCIAS_DESCARGA_INICIALES.maximoCsv,
+        maximoExcel:
+          Number.isSafeInteger(preferencias.maximoExcel) &&
+          preferencias.maximoExcel > 0
+            ? Math.min(preferencias.maximoExcel, LIMITE_REGISTROS_EXCEL)
+            : PREFERENCIAS_DESCARGA_INICIALES.maximoExcel,
+      };
+      guardarPreferenciasDescarga(normalizadas);
+      setErrorGuardado(null);
+      setGuardado(true);
+    } catch {
+      setGuardado(false);
+      setErrorGuardado(
+        "No se pudieron guardar las preferencias en este navegador.",
+      );
+    }
+  }
 
   return (
-    <section className="rounded-lg border border-line-200 bg-surface p-5">
+    <section
+      className={
+        sinTitulo
+          ? "space-y-4"
+          : "rounded-lg border border-line-200 bg-surface p-5"
+      }
+    >
       {!sinTitulo && (
         <>
           <h2 className="text-lg font-semibold text-ink-900">
@@ -49,7 +101,7 @@ export function PanelPreferenciasDescarga({
           </p>
         </>
       )}
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <label
           htmlFor="pref-formato"
           className="text-sm font-semibold text-ink-800"
@@ -60,8 +112,7 @@ export function PanelPreferenciasDescarga({
             className="mt-1"
             value={preferencias.formato}
             onChange={(evento) =>
-              setPreferencias({
-                ...preferencias,
+              actualizar({
                 formato: evento.target.value === "xlsx" ? "xlsx" : "csv",
               })
             }
@@ -74,110 +125,69 @@ export function PanelPreferenciasDescarga({
           htmlFor="pref-distribucion"
           className="text-sm font-semibold text-ink-800"
         >
-          Distribución CSV
+          Distribución {esCsv ? "CSV" : "Excel"}
           <Select
             id="pref-distribucion"
             className="mt-1"
-            value={preferencias.distribucionCsv}
-            onChange={(evento) =>
-              setPreferencias({
-                ...preferencias,
-                distribucionCsv:
-                  evento.target.value === "unico" ? "unico" : "dividir",
-              })
-            }
+            value={distribucion}
+            onChange={(evento) => {
+              const siguiente =
+                evento.target.value === "unico" ? "unico" : "dividir";
+              actualizar(
+                esCsv
+                  ? { distribucionCsv: siguiente }
+                  : { distribucionExcel: siguiente },
+              );
+            }}
           >
             <option value="dividir">Dividir en varios archivos</option>
             <option value="unico">Un solo archivo</option>
           </Select>
         </label>
-        <label
-          htmlFor="pref-distribucion-excel"
-          className="text-sm font-semibold text-ink-800"
-        >
-          Distribución Excel
-          <Select
-            id="pref-distribucion-excel"
-            className="mt-1"
-            value={preferencias.distribucionExcel}
-            onChange={(evento) =>
-              setPreferencias({
-                ...preferencias,
-                distribucionExcel:
-                  evento.target.value === "unico" ? "unico" : "dividir",
-              })
-            }
+        {usaVarios && (
+          <label
+            htmlFor="pref-maximo"
+            className="text-sm font-semibold text-ink-800"
           >
-            <option value="dividir">Dividir en varios archivos</option>
-            <option value="unico">Un solo archivo</option>
-          </Select>
-        </label>
-        <label
-          htmlFor="pref-maximo-csv"
-          className="text-sm font-semibold text-ink-800"
-        >
-          Registros por archivo CSV
-          <Input
-            id="pref-maximo-csv"
-            className="mt-1"
-            type="number"
-            min={1}
-            value={preferencias.maximoCsv}
-            onChange={(evento) =>
-              setPreferencias({
-                ...preferencias,
-                maximoCsv: Number(evento.target.value),
-              })
-            }
-          />
-        </label>
-        <label
-          htmlFor="pref-maximo-excel"
-          className="text-sm font-semibold text-ink-800"
-        >
-          Registros por archivo Excel
-          <Input
-            id="pref-maximo-excel"
-            className="mt-1"
-            type="number"
-            min={1}
-            max={1_048_575}
-            value={preferencias.maximoExcel}
-            onChange={(evento) =>
-              setPreferencias({
-                ...preferencias,
-                maximoExcel: Number(evento.target.value),
-              })
-            }
-          />
-        </label>
+            Registros por archivo {esCsv ? "CSV" : "Excel"}
+            <Input
+              id="pref-maximo"
+              className="mt-1"
+              type="number"
+              min={1}
+              max={esCsv ? undefined : LIMITE_REGISTROS_EXCEL}
+              value={esCsv ? preferencias.maximoCsv : preferencias.maximoExcel}
+              aria-invalid={Boolean(errorVisible)}
+              aria-describedby={errorVisible ? "pref-error-maximo" : undefined}
+              onChange={(evento) =>
+                actualizar(
+                  esCsv
+                    ? { maximoCsv: Number(evento.target.value) }
+                    : { maximoExcel: Number(evento.target.value) },
+                )
+              }
+            />
+          </label>
+        )}
       </div>
-      {!valido && (
-        <p role="alert" className="mt-3 text-sm text-danger-700">
-          Los máximos deben ser enteros positivos. Excel no admite más de
-          1.048.575 registros por archivo.
+      {errorVisible && (
+        <p
+          id="pref-error-maximo"
+          role="alert"
+          className="text-sm text-danger-700"
+        >
+          {errorVisible}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {errorGuardado && (
+        <p role="alert" className="text-sm text-danger-700">
+          {errorGuardado}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
-          disabled={!valido}
-          onClick={() => {
-            try {
-              guardarPreferenciasDescarga(preferencias);
-              setErrorGuardado(null);
-              setGuardado(true);
-            } catch {
-              setGuardado(false);
-              setErrorGuardado(
-                "No se pudieron guardar las preferencias en este navegador.",
-              );
-            }
-          }}
-        >
-          Guardar cambios
-        </Button>
-        <Button
-          variant="outline"
+          variant="ghost"
+          className="mr-auto"
           onClick={() => {
             setPreferencias({ ...PREFERENCIAS_DESCARGA_INICIALES });
             setGuardado(false);
@@ -185,6 +195,14 @@ export function PanelPreferenciasDescarga({
           }}
         >
           Restablecer valores
+        </Button>
+        {onCancelar && (
+          <Button variant="ghost" onClick={onCancelar}>
+            Cancelar
+          </Button>
+        )}
+        <Button disabled={!valido} onClick={guardar}>
+          Guardar cambios
         </Button>
         {guardado && (
           <output className="text-sm text-ink-600">

@@ -50,12 +50,21 @@ const ESTADOS_EJECUCION: Record<string, EstadoDescargaPresentado> = {
   cancelando: { etiqueta: "Cancelando", tono: "progreso", activo: true },
   completada: { etiqueta: "Completada", tono: "exito", activo: false },
   error: { etiqueta: "Error de ejecución", tono: "error", activo: false },
+  fallida: { etiqueta: "Fallida", tono: "error", activo: false },
   detenida: { etiqueta: "Detenida", tono: "neutral", activo: false },
 };
 
 export function presentarEstadoEjecucionDescarga(
   estado: string,
+  estadoResultado?: string | null,
 ): EstadoDescargaPresentado {
+  if (estadoResultado === "error_parcial") {
+    return {
+      etiqueta: "Resultados incompletos",
+      tono: "progreso",
+      activo: false,
+    };
+  }
   return (
     ESTADOS_EJECUCION[estado] ?? {
       etiqueta: `Estado: ${estado}`,

@@ -30,7 +30,10 @@ export function ListaReportesDescarga({
       <div className="space-y-2 lg:hidden">
         {reportes.map((reporte) => {
           const ultima = reporte.ultimaEjecucion;
-          const estado = presentarEstadoEjecucionDescarga(ultima.estado);
+          const estado = presentarEstadoEjecucionDescarga(
+            ultima.estado,
+            ultima.resultado?.estado,
+          );
           const resultado = presentarEstadoResultado(ultima.resultado?.estado);
           return (
             <button
@@ -39,7 +42,7 @@ export function ListaReportesDescarga({
               onClick={() => onAbrir(reporte)}
               className="block w-full rounded-lg border border-line-200 bg-surface p-4 text-left transition-colors hover:bg-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
-              <span className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+              <span className="flex flex-col items-start gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <span className="min-w-0 break-words text-[15px] font-semibold text-ink-800">
                   {reporte.nombre}
                 </span>
@@ -49,7 +52,9 @@ export function ListaReportesDescarga({
                 {reporte.ejecuciones.length}{" "}
                 {reporte.ejecuciones.length === 1 ? "ejecución" : "ejecuciones"}{" "}
                 · {formatearFechaISO(ultima.creadoEn)}
-                {resultado ? ` · ${resultado.etiqueta}` : ""}
+                {resultado && ultima.resultado?.estado !== "error_parcial"
+                  ? ` · ${resultado.etiqueta}`
+                  : ""}
               </span>
               {mostrarPropietario && (
                 <span className="mt-1 block break-words text-xs text-ink-500">
@@ -81,7 +86,10 @@ export function ListaReportesDescarga({
           <TableBody>
             {reportes.map((reporte) => {
               const ultima = reporte.ultimaEjecucion;
-              const estado = presentarEstadoEjecucionDescarga(ultima.estado);
+              const estado = presentarEstadoEjecucionDescarga(
+                ultima.estado,
+                ultima.resultado?.estado,
+              );
               const resultado = presentarEstadoResultado(
                 ultima.resultado?.estado,
               );
@@ -128,11 +136,12 @@ export function ListaReportesDescarga({
                         tono={estado.tono}
                         etiqueta={estado.etiqueta}
                       />
-                      {resultado && (
-                        <span className="text-secondary text-ink-500">
-                          {resultado.etiqueta}
-                        </span>
-                      )}
+                      {resultado &&
+                        ultima.resultado?.estado !== "error_parcial" && (
+                          <span className="text-secondary text-ink-500">
+                            {resultado.etiqueta}
+                          </span>
+                        )}
                     </div>
                   </TableCell>
                   <TableCell className="text-right">

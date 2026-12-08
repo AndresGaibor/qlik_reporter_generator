@@ -335,9 +335,8 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
   expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeTruthy();
   expect(contenedor.textContent).toContain("Descargar resultados");
-  expect(contenedor.textContent).toContain("Formato");
-  expect(contenedor.textContent).toContain("Máximo de registros por archivo");
-  expect(contenedor.textContent).toContain("Distribución");
+  expect(contenedor.textContent).toContain("Cambiar formato");
+  expect(contenedor.textContent).toContain("archivos");
   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
   expect(contenedor.textContent).toContain("Volver al reporte");
 });
@@ -523,4 +522,287 @@ test("compartir exige confirmación explícita para toda la organización", asyn
       usuarios: [],
     }),
   );
+});
+
+async function cambiarEntrada(
+  elemento: HTMLInputElement | HTMLSelectElement,
+  valor: string,
+) {
+  const prototipo =
+    elemento instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : HTMLInputElement.prototype;
+  const descriptor = Object.getOwnPropertyDescriptor(prototipo, "value");
+  await act(async () => {
+    descriptor?.set?.call(elemento, valor);
+    elemento.dispatchEvent(new Event("input", { bubbles: true }));
+    elemento.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+function clic(elemento: Element | null | undefined) {
+  return act(async () => {
+    elemento?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+}
+
+test("CSV no habla de Excel y Excel conserva su límite", async () => {
+  const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Descargar resultados"),
+  );
+  expect(contenedor.textContent).not.toContain(
+    "supera el límite de una hoja de Excel",
+  );
+  expect(contenedor.textContent).not.toContain(
+    "Máximo permitido: 1.048.575 registros",
+  );
+
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Cambiar formato",
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Aplicar para esta descarga"),
+  );
+  await clic(
+    contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain(
+      "El reporte supera el límite de una hoja de Excel.",
+    ),
+  );
+  const unico = contenedor.querySelector<HTMLInputElement>(
+    'input[name="distribucion-descarga"][value="unico"]',
+  );
+  expect(unico?.disabled).toBe(true);
+
+  const maximo =
+    contenedor.querySelector<HTMLInputElement>("#maximo-registros");
+  await cambiarEntrada(maximo as HTMLInputElement, "2000000");
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain(
+      "Máximo permitido: 1.048.575 registros",
+    ),
+  );
+
+  await clic(
+    contenedor.querySelector('input[name="formato-descarga"][value="csv"]'),
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).not.toContain(
+      "Máximo permitido: 1.048.575 registros",
+    ),
+  );
+  expect(contenedor.textContent).not.toContain(
+    "supera el límite de una hoja de Excel",
+  );
+});
+
+test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async () => {
+  const { contenedor } = await montar();
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Ventas propias"),
+  );
+  const abrir = [...contenedor.querySelectorAll("button")].find(
+    (boton) => boton.textContent === "Preferencias",
+  );
+  await clic(abrir);
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Registros por archivo CSV"),
+  );
+
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
+    "unico",
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).not.toContain("Registros por archivo CSV"),
+  );
+  const guardar = [...contenedor.querySelectorAll("button")].find(
+    (boton) => boton.textContent === "Guardar cambios",
+  );
+  expect((guardar as HTMLButtonElement).disabled).toBe(false);
+  await clic(guardar);
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Preferencias guardadas."),
+  );
+  expect(
+    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+  ).toMatchObject({ distribucionCsv: "unico" });
+
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+    "xlsx",
+  );
+  expect(contenedor.textContent).toContain("Registros por archivo Excel");
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
+    "unico",
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
+  );
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+    "csv",
+  );
+  await vi.waitFor(() => {
+    const select =
+      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion");
+    expect(select?.value).toBe("unico");
+  });
+});
+
+test("los resultados incompletos se advierten antes de descargar", async () => {
+  api.listarDescargas.mockResolvedValueOnce([
+    ejecucion({
+      id: "e-parcial",
+      flujoIdQlik: "df-parcial",
+      reporteNombre: "Ventas parciales",
+      estado: "completada",
+      resultado: {
+        estado: "error_parcial",
+        partesDescarga: 1,
+        filasExportadas: "10",
+        tamanoBytes: "1024",
+      },
+    }),
+  ]);
+  const { contenedor } = await montar({
+    params: { ejecucionId: "e-parcial" },
+  });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Resultados incompletos"),
+  );
+  expect(contenedor.textContent).not.toContain("Completada");
+  const texto = contenedor.textContent ?? "";
+  expect(texto.indexOf("Resultados incompletos")).toBeLessThan(
+    texto.indexOf("Descargar resultados"),
+  );
+});
+
+test("una ejecución fallida no ofrece resultados ni acciones inútiles", async () => {
+  api.listarDescargas.mockResolvedValueOnce([
+    ejecucion({
+      id: "e-error",
+      flujoIdQlik: "df-error",
+      reporteNombre: "Ventas fallidas",
+      estado: "error",
+      resultado: null,
+      mensajeError:
+        "BigQuery rechazó la consulta: invalid reference to table ventas",
+    }),
+  ]);
+  const { contenedor } = await montar({ params: { ejecucionId: "e-error" } });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("No se pudo completar el reporte"),
+  );
+  expect(contenedor.textContent).toContain(
+    "La consulta contiene una referencia que no es válida.",
+  );
+  expect(contenedor.textContent).not.toContain("BigQuery rechazó");
+  expect(contenedor.textContent).not.toContain("Compartir resultados");
+  expect(contenedor.textContent).not.toContain("Descargar resultados");
+  const volver = [...contenedor.querySelectorAll("button")].filter(
+    (boton) => boton.textContent === "Volver al reporte",
+  );
+  expect(volver).toHaveLength(1);
+});
+
+test("las pestañas responden al teclado", async () => {
+  const { contenedor } = await montar();
+  const tab = [...contenedor.querySelectorAll("button")].find(
+    (boton) =>
+      boton.getAttribute("role") === "tab" &&
+      boton.textContent === "Mis ejecuciones",
+  );
+  await act(async () => {
+    tab?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+  });
+  expect(router.navigate).toHaveBeenCalledWith({
+    to: "/descargas",
+    search: { vista: "compartidos" },
+  });
+});
+
+test("aplicar y guardar configuración actualizan la descarga sin iniciarla", async () => {
+  const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Cambiar formato"),
+  );
+
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Cambiar formato",
+    ),
+  );
+  await clic(
+    contenedor.querySelector(
+      'input[name="distribucion-descarga"][value="unico"]',
+    ),
+  );
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Aplicar para esta descarga",
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Un solo archivo"),
+  );
+  expect(
+    contenedor.querySelector('a[href="/api/descargas/e-1/csv"]'),
+  ).toBeTruthy();
+
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Cambiar formato",
+    ),
+  );
+  await clic(
+    contenedor.querySelector(
+      'input[name="distribucion-descarga"][value="dividir"]',
+    ),
+  );
+  await cambiarEntrada(
+    contenedor.querySelector("#maximo-registros") as HTMLInputElement,
+    "500000",
+  );
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Cancelar",
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Un solo archivo"),
+  );
+
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Cambiar formato",
+    ),
+  );
+  await clic(
+    contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
+  );
+  await clic(
+    [...contenedor.querySelectorAll("button")].find(
+      (boton) => boton.textContent === "Guardar preferencias",
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Preferencias guardadas."),
+  );
+  expect(
+    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
+  ).toMatchObject({ formato: "xlsx" });
+  expect(
+    contenedor.querySelector(
+      'a[href*="/api/descargas/e-1/zip"][href*="formato=xlsx"]',
+    ),
+  ).toBeTruthy();
 });

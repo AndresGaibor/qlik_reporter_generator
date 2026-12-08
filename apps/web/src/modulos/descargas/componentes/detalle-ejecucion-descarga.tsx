@@ -16,7 +16,6 @@ import {
   formatearDuracionMs,
   formatearFechaISO,
   formatearTamano,
-  formatearTamanoGrande,
   presentarEstadoEjecucionDescarga,
   presentarEstadoResultado,
   resumirArchivos,
@@ -46,16 +45,16 @@ export function DetalleEjecucionDescarga({
   onCompartir: () => void;
 }) {
   const resultado = ejecucion.resultado?.estado ?? null;
-  const estado = presentarEstadoEjecucionDescarga(ejecucion.estado);
+  const estado = presentarEstadoEjecucionDescarga(ejecucion.estado, resultado);
   const estadoResultado = presentarEstadoResultado(resultado);
   const resumen = resumirArchivos(ejecucion);
   const activa = esEstadoActivo(ejecucion.estado);
   const fallida =
     ejecucion.estado === "error" || ejecucion.estado === "fallida";
-  const partesDisponibles =
+  const puedeDescargar =
     resultado === "disponible" || resultado === "error_parcial";
   const debeConsultarPartes =
-    ejecucion.estado === "completada" || partesDisponibles;
+    ejecucion.estado === "completada" || puedeDescargar;
   const partes = usePartesNormalizadas({
     tenantId,
     usuarioId,
@@ -63,16 +62,6 @@ export function DetalleEjecucionDescarga({
     habilitado: debeConsultarPartes,
   });
 
-  const tamano =
-    formatearTamanoGrande(ejecucion.resultado?.tamanoBytes) ??
-    (ejecucion.archivos.length > 0
-      ? formatearTamano(
-          ejecucion.archivos.reduce(
-            (total, archivo) => total + archivo.tamano,
-            0,
-          ),
-        )
-      : null);
   const duracion =
     formatearDuracionMs(ejecucion.duracionTotalMs) ??
     formatearDuracion(ejecucion.creadoEn, ejecucion.finalizadoEn);
@@ -121,40 +110,51 @@ export function DetalleEjecucionDescarga({
         title={ejecucion.reporteNombre}
         description={`Ejecución del ${formatearFechaISO(ejecucion.creadoEn)}.`}
         actions={
-          <div className="flex flex-wrap gap-2">
-            {puedeVerReporte && (
-              <Tooltip contenido="Abre el reporte en el módulo Reportes.">
-                <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
-                  Volver al reporte
-                </Button>
-              </Tooltip>
-            )}
-            {puedeCompartir && (
-              <Tooltip contenido="Gestiona quién puede descargar los resultados de esta ejecución.">
-                <Button variant="outline" size="sm" onClick={onCompartir}>
-                  <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  Compartir resultados
-                </Button>
-              </Tooltip>
-            )}
-          </div>
+          !fallida &&
+          (puedeVerReporte || (puedeCompartir && puedeDescargar)) ? (
+            <div className="flex flex-wrap gap-2">
+              {puedeVerReporte && (
+                <Tooltip contenido="Abre el reporte en el módulo Reportes.">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={onVolverAlReporte}
+                  >
+                    Volver al reporte
+                  </Button>
+                </Tooltip>
+              )}
+              {puedeCompartir && puedeDescargar && (
+                <Tooltip contenido="Gestiona quién puede descargar los resultados de esta ejecución.">
+                  <Button variant="outline" size="sm" onClick={onCompartir}>
+                    <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    Compartir resultados
+                  </Button>
+                </Tooltip>
+              )}
+            </div>
+          ) : undefined
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
-        {estadoResultado && (
-          <StatusBadge
-            tono={estadoResultado.tono}
-            etiqueta={estadoResultado.etiqueta}
-          />
-        )}
-        {ejecucion.propietarioCorreo && (
-          <span className="text-[13px] text-ink-500">
-            Propietario: {ejecucion.propietarioCorreo}
-          </span>
-        )}
-      </div>
+      {(!fallida || ejecucion.propietarioCorreo) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!fallida && (
+            <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+          )}
+          {!fallida && estadoResultado && resultado !== "error_parcial" && (
+            <StatusBadge
+              tono={estadoResultado.tono}
+              etiqueta={estadoResultado.etiqueta}
+            />
+          )}
+          {ejecucion.propietarioCorreo && (
+            <span className="text-[13px] text-ink-500">
+              Propietario: {ejecucion.propietarioCorreo}
+            </span>
+          )}
+        </div>
+      )}
 
       {fallida ? (
         <section className="rounded-lg border border-red-200 bg-surface p-5">
@@ -162,13 +162,7 @@ export function DetalleEjecucionDescarga({
             No se pudo completar el reporte
           </h2>
           <p className="mt-1 text-sm text-ink-700">
-            {ejecucion.mensajeError ??
-              "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución."}
-          </p>
-          <p className="mt-3 text-[13px] text-ink-500">
-            {ejecucion.finalizadoEn
-              ? `Finalizada el ${formatearFechaISO(ejecucion.finalizadoEn)}.`
-              : "Sin fecha de finalización disponible."}
+            {causaOperativa(ejecucion.mensajeError)}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {puedeVerReporte && (
@@ -176,20 +170,11 @@ export function DetalleEjecucionDescarga({
                 Volver al reporte
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={onVolver}>
-              Volver a Descargas
-            </Button>
           </div>
         </section>
       ) : activa ? (
         <div className="rounded-lg border border-line-200 bg-surface p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
-            {resultado === "pendiente" && (
-              <span className="text-sm text-ink-500">Preparando archivos</span>
-            )}
-          </div>
-          <h2 className="mt-3 text-xl font-semibold text-ink-900">
+          <h2 className="text-xl font-semibold text-ink-900">
             {estado.etiqueta === "Preparando"
               ? "Preparando archivos"
               : "Procesando datos"}
@@ -205,7 +190,14 @@ export function DetalleEjecucionDescarga({
             <h2 className="text-xl font-semibold text-ink-900">
               Resumen de la ejecución
             </h2>
-            <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+            <p className="mt-3 text-sm text-ink-700 sm:hidden">
+              {registros ?? "—"} registros ·{" "}
+              {archivosNormalizados != null
+                ? archivosNormalizados
+                : (resumen.archivos ?? "—")}{" "}
+              archivos · {duracion ?? "—"}
+            </p>
+            <dl className="mt-4 hidden grid-cols-2 gap-x-6 gap-y-4 sm:grid lg:grid-cols-3">
               <Dato etiqueta="Registros exportados" valor={registros} />
               <Dato
                 etiqueta="Archivos"
@@ -217,14 +209,8 @@ export function DetalleEjecucionDescarga({
                       : null
                 }
               />
-              <Dato etiqueta="Tamaño reportado" valor={tamano} />
               <Dato etiqueta="Duración" valor={duracion} />
             </dl>
-            {ejecucion.estado === "error" && ejecucion.mensajeError && (
-              <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                {ejecucion.mensajeError}
-              </p>
-            )}
             {ejecucion.estado === "detenida" && (
               <p className="mt-4 text-sm text-ink-600">
                 La ejecución fue detenida. Solo se muestran los archivos que
@@ -238,7 +224,9 @@ export function DetalleEjecucionDescarga({
               aria-live="polite"
               className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
             >
-              <h2 className="font-semibold">Resultados incompletos</h2>
+              <h2 className="font-semibold">
+                Algunos archivos no están disponibles
+              </h2>
               <p className="mt-1">
                 Algunos archivos no pudieron generarse. Los archivos disponibles
                 pueden no incluir todos los registros de la ejecución.
@@ -246,7 +234,7 @@ export function DetalleEjecucionDescarga({
             </section>
           )}
 
-          {resultado !== "sin_archivos" && resultado !== "eliminado" && (
+          {puedeDescargar && (
             <FormatosDescarga
               ejecucionId={ejecucion.id}
               totalRegistros={
@@ -260,12 +248,13 @@ export function DetalleEjecucionDescarga({
           <section className="space-y-3" aria-label="Archivos de la ejecución">
             <div>
               <h2 className="text-xl font-semibold text-ink-900">
-                Archivos existentes
+                Archivos generados en esta ejecución
               </h2>
-              <p className="mt-1 text-sm text-ink-500">
-                Archivos ya generados por esta ejecución. No usan el formato ni
-                el máximo configurado arriba.
-              </p>
+              {puedeDescargar && (
+                <p className="mt-1 text-sm text-ink-500">
+                  No usan la configuración de descarga anterior.
+                </p>
+              )}
             </div>
             {resultado === "eliminado" ? (
               <EstadoVacio
@@ -328,9 +317,7 @@ function Dato({
 }) {
   return (
     <div>
-      <dt className="text-[13px] font-semibold uppercase tracking-wide text-ink-400">
-        {etiqueta}
-      </dt>
+      <dt className="text-[13px] font-medium text-ink-500">{etiqueta}</dt>
       <dd className="mt-1 text-lg font-semibold tabular-nums text-ink-900">
         {valor ?? "—"}
       </dd>
@@ -354,8 +341,8 @@ function PreparandoArchivos({
           Preparando archivos para descarga
         </p>
         <p className="mt-1 text-[13px] text-ink-600">
-          Los archivos individuales estarán disponibles cuando finalice la
-          preparación. La descarga ZIP ya está habilitada.
+          Los archivos individuales todavía se están preparando. El ZIP se
+          genera al solicitarlo.
         </p>
         {(archivosEstimados != null || registros) && (
           <p className="mt-1 text-[13px] text-ink-500">
@@ -367,11 +354,11 @@ function PreparandoArchivos({
           </p>
         )}
       </div>
-      <Tooltip contenido="Descarga el ZIP aunque las partes individuales sigan preparándose.">
+      <Tooltip contenido="Genera y descarga un ZIP con los resultados.">
         <Button asChild>
           <a href={urlZipEjecucion(ejecucionId)}>
             <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            Descargar existentes (.zip)
+            Generar y descargar ZIP
           </a>
         </Button>
       </Tooltip>
@@ -397,13 +384,13 @@ function ArchivosNormalizados({
     return (
       <EstadoVacio
         titulo="Todavía no hay archivos individuales"
-        descripcion="Los archivos individuales no están disponibles. Puedes intentar la descarga ZIP."
+        descripcion="Los archivos individuales no están disponibles. Puedes generar un ZIP con los resultados."
         accion={
-          <Tooltip contenido="Intenta descargar el ZIP completo de la ejecución.">
+          <Tooltip contenido="Genera y descarga un ZIP con los resultados.">
             <Button asChild variant="outline" size="sm">
               <a href={urlZipEjecucion(ejecucionId)}>
                 <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                Descargar existentes (.zip)
+                Generar y descargar ZIP
               </a>
             </Button>
           </Tooltip>
@@ -420,11 +407,11 @@ function ArchivosNormalizados({
           {formatearTamano(tamano)}
           {filas ? ` · ${formatearCantidadGrande(filas)} registros` : ""}
         </p>
-        <Tooltip contenido="Descarga todos los archivos en un ZIP.">
+        <Tooltip contenido="Descarga todos los archivos existentes en un ZIP.">
           <Button asChild variant="outline" size="sm">
             <a href={urlZipEjecucion(ejecucionId)}>
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Descargar existentes (.zip)
+              Descargar todos (.zip)
             </a>
           </Button>
         </Tooltip>
@@ -474,4 +461,15 @@ function SkeletonArchivos() {
       ))}
     </div>
   );
+}
+
+function causaOperativa(mensaje: string | null): string {
+  if (
+    mensaje &&
+    /referencia|reference|tabla|table|columna|column|dataset/i.test(mensaje) &&
+    /inválid|invalid|no existe|not found|missing|unknown/i.test(mensaje)
+  ) {
+    return "La consulta contiene una referencia que no es válida.";
+  }
+  return "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución.";
 }

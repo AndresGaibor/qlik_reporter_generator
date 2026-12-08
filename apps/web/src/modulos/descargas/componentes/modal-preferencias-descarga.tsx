@@ -15,7 +15,7 @@ export function ModalPreferenciasDescarga({
     <DialogoModal
       abierto
       tituloId={tituloId}
-      className="max-w-[680px]"
+      className="max-w-[560px]"
       onCerrar={onCerrar}
     >
       <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
@@ -25,16 +25,7 @@ export function ModalPreferenciasDescarga({
         Se guardan en este navegador y no se sincronizan entre equipos.
       </p>
       <div className="mt-4">
-        <PanelPreferenciasDescarga sinTitulo />
-      </div>
-      <div className="mt-4 flex justify-end">
-        <button
-          type="button"
-          className="rounded-md px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-          onClick={onCerrar}
-        >
-          Cerrar
-        </button>
+        <PanelPreferenciasDescarga sinTitulo onCancelar={onCerrar} />
       </div>
     </DialogoModal>
   );
