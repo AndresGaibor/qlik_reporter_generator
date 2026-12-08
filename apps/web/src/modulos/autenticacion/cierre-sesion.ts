@@ -1,6 +1,13 @@
 const CANAL_SESION = "qlik-report:sesion";
 const CLAVE_EVENTO_SESION = "qlik-report:evento-sesion";
 
+const CODIGOS_CIERRE_LOCAL: Record<string, true> = {
+  SESION_REQUERIDA: true,
+  SESION_INVALIDA: true,
+  CREDENCIALES_QLIK_INVALIDAS: true,
+  NO_AUTORIZADO: true,
+};
+
 const PREFIJOS_PRIVADOS = [
   "qlik-report:sesion-web-verificada:",
   "qlik_cambio_espacio_pendiente:",
@@ -42,6 +49,10 @@ function guardarEvento(evento: EventoCierreSesion): void {
   } catch {
     // Sin almacenamiento, BroadcastChannel sigue siendo el mecanismo principal.
   }
+}
+
+export function correspondeCierreLocal(codigo?: string): boolean {
+  return !codigo || CODIGOS_CIERRE_LOCAL[codigo] === true;
 }
 
 export function emitirCierreSesion(motivo: MotivoCierreSesion): void {

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import {
+  correspondeCierreLocal,
   emitirCierreSesion,
   limpiarAlmacenamientoPrivado,
   suscribirCierreSesion,
@@ -51,6 +52,14 @@ test("recibe el aviso de cierre por el canal de respaldo", () => {
     }),
   );
   expect(recibidos).toHaveLength(2);
+});
+
+test("no trata un 401 del proveedor como cierre de la sesión local", () => {
+  expect(correspondeCierreLocal("SESION_EXPIRADA")).toBe(false);
+  expect(correspondeCierreLocal("SESION_REQUERIDA")).toBe(true);
+  expect(correspondeCierreLocal("SESION_INVALIDA")).toBe(true);
+  expect(correspondeCierreLocal("CREDENCIALES_QLIK_INVALIDAS")).toBe(true);
+  expect(correspondeCierreLocal(undefined)).toBe(true);
 });
 
 test("limpia datos privados y conserva preferencias", () => {

@@ -3,6 +3,7 @@ import { Proveedores, clienteConsultas } from "@/app/proveedores";
 import { clienteApi } from "@/compartido/api/cliente";
 import { NotificacionesProvider } from "@/compartido/componentes/feedback/notificaciones";
 import {
+  correspondeCierreLocal,
   emitirCierreSesion,
   limpiarAlmacenamientoPrivado,
 } from "@/modulos/autenticacion/cierre-sesion";
@@ -16,7 +17,8 @@ const RUTAS_PUBLICAS: Record<string, true> = {
   "/sesion-cerrada": true,
 };
 
-clienteApi.onUnauthorized = () => {
+clienteApi.onUnauthorized = (codigo) => {
+  if (!correspondeCierreLocal(codigo)) return;
   clienteConsultas.clear();
   limpiarAlmacenamientoPrivado();
   emitirCierreSesion("caducada");
