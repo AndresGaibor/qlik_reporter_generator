@@ -58,11 +58,32 @@ export function PanelPreferenciasDescarga() {
           <Select
             id="pref-distribucion"
             className="mt-1"
-            value={preferencias.distribucion}
+            value={preferencias.distribucionCsv}
             onChange={(evento) =>
               setPreferencias({
                 ...preferencias,
-                distribucion:
+                distribucionCsv:
+                  evento.target.value === "unico" ? "unico" : "dividir",
+              })
+            }
+          >
+            <option value="dividir">Dividir en varios archivos</option>
+            <option value="unico">Un solo archivo</option>
+          </Select>
+        </label>
+        <label
+          htmlFor="pref-distribucion-excel"
+          className="text-sm font-semibold text-ink-800"
+        >
+          Distribución Excel
+          <Select
+            id="pref-distribucion-excel"
+            className="mt-1"
+            value={preferencias.distribucionExcel}
+            onChange={(evento) =>
+              setPreferencias({
+                ...preferencias,
+                distribucionExcel:
                   evento.target.value === "unico" ? "unico" : "dividir",
               })
             }

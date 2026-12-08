@@ -1,47 +1,23 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
 import { Download } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   urlCsvUnicoEjecucion,
   urlXlsxUnicoEjecucion,
   urlZipEjecucion,
 } from "../api";
+import {
+  guardarPreferenciasDescarga,
+  leerPreferenciasDescarga,
+} from "../preferencias-descarga";
 
 const MAXIMO_REGISTROS_EXCEL = 1_048_575;
-const PREFERENCIAS_DESCARGA = "qlik.descargas.preferencias.v1";
+const OPCIONES_CSV = [500_000, 1_000_000, 2_000_000];
+const OPCIONES_EXCEL = [500_000, 1_000_000, MAXIMO_REGISTROS_EXCEL];
 
-interface PreferenciasDescarga {
-  formato: "csv" | "xlsx";
-  distribucion: "unico" | "dividir";
-  maximoCsv: number;
-  maximoExcel: number;
-}
-
-function leerPreferencias(): PreferenciasDescarga {
-  try {
-    const valor = JSON.parse(localStorage.getItem(PREFERENCIAS_DESCARGA) ?? "");
-    return {
-      formato: valor.formato === "xlsx" ? "xlsx" : "csv",
-      distribucion: valor.distribucion === "unico" ? "unico" : "dividir",
-      maximoCsv:
-        Number.isSafeInteger(valor.maximoCsv) && valor.maximoCsv > 0
-          ? valor.maximoCsv
-          : 1_000_000,
-      maximoExcel:
-        Number.isSafeInteger(valor.maximoExcel) && valor.maximoExcel > 0
-          ? Math.min(valor.maximoExcel, MAXIMO_REGISTROS_EXCEL)
-          : 1_000_000,
-    };
-  } catch {
-    return {
-      formato: "csv",
-      distribucion: "dividir",
-      maximoCsv: 1_000_000,
-      maximoExcel: 1_000_000,
-    };
-  }
-}
+type Formato = "csv" | "xlsx";
+type Distribucion = "unico" | "dividir";
 
 export function FormatosDescarga({
   ejecucionId,
@@ -50,279 +26,308 @@ export function FormatosDescarga({
   ejecucionId: string;
   totalRegistros: string | null;
 }) {
-  const [formato, setFormato] = useState<"csv" | "xlsx">("csv");
-  const [distribucion, setDistribucion] = useState<"unico" | "dividir">(
-    "dividir",
+  const iniciales = leerPreferenciasDescarga();
+  const [formato, setFormato] = useState<Formato>(iniciales.formato);
+  const [distribucionCsv, setDistribucionCsv] = useState<Distribucion>(
+    iniciales.distribucionCsv,
   );
-  const [maximoCsv, setMaximoCsv] = useState("1000000");
-  const [maximoExcel, setMaximoExcel] = useState("1000000");
+  const [distribucionExcel, setDistribucionExcel] = useState<Distribucion>(
+    iniciales.distribucionExcel,
+  );
+  const [maximoCsv, setMaximoCsv] = useState(String(iniciales.maximoCsv));
+  const [maximoExcel, setMaximoExcel] = useState(String(iniciales.maximoExcel));
   const [recordar, setRecordar] = useState(false);
-  const [descargaIniciada, setDescargaIniciada] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [avisoDistribucion, setAvisoDistribucion] = useState<string | null>(
+    null,
+  );
 
-  useEffect(() => {
-    const preferencias = leerPreferencias();
-    setFormato(preferencias.formato);
-    setDistribucion(preferencias.distribucion);
-    setMaximoCsv(String(preferencias.maximoCsv));
-    setMaximoExcel(String(preferencias.maximoExcel));
-  }, []);
-
+  const distribucion = formato === "csv" ? distribucionCsv : distribucionExcel;
   const maximoTexto = formato === "csv" ? maximoCsv : maximoExcel;
   const maximo = Number(maximoTexto);
   const total =
     totalRegistros && /^\d+$/.test(totalRegistros)
       ? BigInt(totalRegistros)
       : null;
-  const maximoValido = Number.isSafeInteger(maximo) && maximo > 0;
+  const maximoValido =
+    distribucion !== "dividir" || (Number.isSafeInteger(maximo) && maximo > 0);
   const superaLimiteExcel =
     formato === "xlsx" && maximo > MAXIMO_REGISTROS_EXCEL;
-  const requiereDividir =
+  const excelUnicoNoValido =
     formato === "xlsx" &&
     distribucion === "unico" &&
-    total != null &&
-    BigInt(Number.isSafeInteger(maximo) ? maximo : 0) < total;
-  const error = !maximoValido
-    ? "Introduce un entero positivo para el máximo de registros por archivo."
-    : formato === "xlsx" && distribucion === "unico" && total == null
-      ? "No se puede confirmar el total para un Excel único. Usa varios archivos."
-      : superaLimiteExcel
-        ? `Excel admite como máximo ${MAXIMO_REGISTROS_EXCEL.toLocaleString("es-EC")} registros por archivo.`
-        : requiereDividir
-          ? "El total supera el máximo por archivo. Selecciona dividir en varios archivos."
-          : null;
+    (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL));
   const archivos =
-    total != null && maximoValido && distribucion === "dividir"
+    distribucion === "dividir" && total != null && maximoValido
       ? Number((total + BigInt(maximo) - 1n) / BigInt(maximo))
       : null;
-  const advertenciaExcelCsv =
-    formato === "csv" &&
-    total != null &&
-    (total > BigInt(MAXIMO_REGISTROS_EXCEL) ||
-      (distribucion === "dividir" && maximo > MAXIMO_REGISTROS_EXCEL));
+  const demasiadosArchivos =
+    distribucion === "dividir" && archivos != null && archivos > 10_000;
+  const error =
+    distribucion === "dividir" && !maximoValido
+      ? "Introduce un número entero mayor que cero."
+      : formato === "xlsx" && distribucion === "dividir" && superaLimiteExcel
+        ? "Excel admite hasta 1.048.575 registros por hoja con encabezados."
+        : demasiadosArchivos
+          ? "La cantidad de archivos prevista es demasiado grande. Aumenta el máximo por archivo."
+          : excelUnicoNoValido
+            ? total == null
+              ? "No se puede validar un Excel único sin el total de registros."
+              : "El reporte supera el límite de una hoja de Excel."
+            : null;
+  const advertenciaCsv =
+    formato === "csv"
+      ? total != null &&
+        (distribucion === "unico"
+          ? total > BigInt(MAXIMO_REGISTROS_EXCEL)
+          : Math.min(Number(total), maximo) > MAXIMO_REGISTROS_EXCEL)
+      : false;
   const entrega =
     formato === "csv" && distribucion === "unico"
-      ? "Un archivo CSV"
+      ? "1 archivo CSV"
       : formato === "xlsx" && distribucion === "unico"
-        ? "Un archivo XLSX"
+        ? "1 archivo XLSX"
         : formato === "csv"
-          ? "ZIP con archivos CSV"
-          : "ZIP con archivos XLSX";
+          ? archivos === 1
+            ? "1 archivo CSV en un ZIP"
+            : `${archivos ?? "Varios"} archivos CSV en un ZIP`
+          : archivos === 1
+            ? "1 archivo Excel en un ZIP"
+            : `${archivos ?? "Varios"} archivos Excel en un ZIP`;
   const etiquetaAccion =
-    formato === "csv" && distribucion === "unico"
-      ? "Descargar CSV"
-      : formato === "xlsx" && distribucion === "unico"
-        ? "Descargar Excel"
-        : formato === "csv"
-          ? "Preparar y descargar ZIP"
-          : "Preparar y descargar Excel";
-
+    distribucion === "unico"
+      ? formato === "csv"
+        ? "Descargar CSV"
+        : "Descargar Excel"
+      : "Preparar y descargar ZIP";
   const url =
     distribucion === "unico"
       ? formato === "csv"
         ? urlCsvUnicoEjecucion(ejecucionId)
-        : urlXlsxUnicoEjecucion(ejecucionId, maximo)
+        : urlXlsxUnicoEjecucion(ejecucionId, MAXIMO_REGISTROS_EXCEL)
       : urlZipEjecucion(ejecucionId, formato, maximo);
 
-  function guardarPreferencias() {
-    if (!recordar) return;
-    localStorage.setItem(
-      PREFERENCIAS_DESCARGA,
-      JSON.stringify({
-        formato,
-        distribucion,
-        maximoCsv: Number(maximoCsv) || 1_000_000,
-        maximoExcel: Number(maximoExcel) || 1_000_000,
-      } satisfies PreferenciasDescarga),
-    );
+  function limpiarFeedback() {
+    setFeedback(null);
+    setAvisoDistribucion(null);
+  }
+
+  function cambiarFormato(siguiente: Formato) {
+    limpiarFeedback();
+    if (siguiente === "xlsx" && distribucionExcel === "unico") {
+      if (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL)) {
+        setDistribucionExcel("dividir");
+        setAvisoDistribucion(
+          "El reporte supera el límite de una hoja de Excel. Se dividirá en varios archivos.",
+        );
+      }
+    }
+    setFormato(siguiente);
+  }
+
+  function cambiarDistribucion(siguiente: Distribucion) {
+    limpiarFeedback();
+    if (formato === "csv") setDistribucionCsv(siguiente);
+    else setDistribucionExcel(siguiente);
+  }
+
+  function guardarPreferencia() {
+    guardarPreferenciasDescarga({
+      formato,
+      distribucionCsv,
+      distribucionExcel,
+      maximoCsv: Number(maximoCsv) || 1_000_000,
+      maximoExcel: Number(maximoExcel) || 1_000_000,
+    });
   }
 
   return (
-    <section className="space-y-4" aria-labelledby="formatos-descarga">
-      <div>
+    <section className="space-y-3" aria-labelledby="formatos-descarga">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2
           id="formatos-descarga"
-          className="text-xl font-semibold text-ink-900"
+          className="text-lg font-semibold text-ink-900"
         >
           Descargar resultados
         </h2>
-        <p className="mt-1 text-sm text-ink-500">
-          Configura el formato y cómo dividir los registros antes de preparar la
-          descarga.
-        </p>
+        <span className="text-sm text-ink-500">
+          {total != null
+            ? `${total.toLocaleString("es-EC")} registros`
+            : "Total de registros no confirmado"}
+        </span>
       </div>
 
-      <div className="grid gap-4 rounded-lg border border-line-200 bg-surface p-4 sm:grid-cols-2">
-        <fieldset>
-          <legend className="text-sm font-semibold text-ink-800">
-            Formato de archivo
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(["csv", "xlsx"] as const).map((opcion) => (
-              <label
-                key={opcion}
-                className="flex cursor-pointer items-center gap-2 rounded-md border border-line-200 px-3 py-2 text-sm"
-              >
-                <input
-                  type="radio"
-                  name="formato-descarga"
-                  value={opcion}
-                  checked={formato === opcion}
-                  onChange={() => setFormato(opcion)}
-                />
-                {opcion === "csv" ? "CSV" : "Excel (.xlsx)"}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+      <div className="rounded-lg border border-line-200 bg-surface p-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <fieldset>
+            <legend className="text-sm font-semibold text-ink-800">
+              Formato
+            </legend>
+            <div className="mt-2 flex gap-2">
+              {(["csv", "xlsx"] as const).map((opcion) => (
+                <label
+                  key={opcion}
+                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+                    formato === opcion
+                      ? "border-brand-600 bg-brand-50 text-ink-900"
+                      : "border-line-200 text-ink-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="formato-descarga"
+                    value={opcion}
+                    className="accent-brand-600"
+                    checked={formato === opcion}
+                    onChange={() => cambiarFormato(opcion)}
+                  />
+                  {opcion === "csv" ? "CSV" : "Excel (.xlsx)"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="text-sm font-semibold text-ink-800">
+              Distribución
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(["unico", "dividir"] as const).map((opcion) => (
+                <label
+                  key={opcion}
+                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+                    distribucion === opcion
+                      ? "border-brand-600 bg-brand-50 text-ink-900"
+                      : "border-line-200 text-ink-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="distribucion-descarga"
+                    className="accent-brand-600"
+                    checked={distribucion === opcion}
+                    onChange={() => cambiarDistribucion(opcion)}
+                  />
+                  {opcion === "unico" ? "Un solo archivo" : "Varios archivos"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
 
-        <fieldset>
-          <legend className="text-sm font-semibold text-ink-800">
-            Distribución de los registros
-          </legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-line-200 px-3 py-2 text-sm">
-              <input
-                type="radio"
-                name="distribucion-descarga"
-                checked={distribucion === "unico"}
-                disabled={
-                  formato === "xlsx" &&
-                  total != null &&
-                  total > BigInt(MAXIMO_REGISTROS_EXCEL)
-                }
-                onChange={() => setDistribucion("unico")}
-              />
-              Un solo archivo
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-md border border-line-200 px-3 py-2 text-sm">
-              <input
-                type="radio"
-                name="distribucion-descarga"
-                checked={distribucion === "dividir"}
-                onChange={() => setDistribucion("dividir")}
-              />
-              Dividir en varios archivos
-            </label>
-          </div>
-        </fieldset>
-      </div>
-
-      {distribucion === "dividir" && (
-        <div>
-          <label
-            htmlFor="maximo-registros"
-            className="text-sm font-semibold text-ink-800"
-          >
-            Máximo de registros por archivo
-          </label>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Input
-              id="maximo-registros"
-              type="number"
-              min={1}
-              step={1}
-              max={formato === "xlsx" ? MAXIMO_REGISTROS_EXCEL : undefined}
-              value={maximoTexto}
-              onChange={(evento) =>
-                formato === "csv"
-                  ? setMaximoCsv(evento.target.value)
-                  : setMaximoExcel(evento.target.value)
-              }
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "error-maximo-registros" : undefined}
-              className="max-w-[220px]"
-            />
-            {(formato === "csv"
-              ? [100_000, 500_000, 1_000_000, 2_000_000, 3_000_000, 5_000_000]
-              : [100_000, 250_000, 500_000, 1_000_000, MAXIMO_REGISTROS_EXCEL]
-            ).map((valor) => (
-              <Button
-                key={valor}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  formato === "csv"
-                    ? setMaximoCsv(String(valor))
-                    : setMaximoExcel(String(valor))
-                }
-              >
-                {valor.toLocaleString("es-EC")}
-              </Button>
-            ))}
-          </div>
-          {error && (
-            <p
-              id="error-maximo-registros"
-              role="alert"
-              className="mt-2 text-sm text-danger-700"
+        {distribucion === "dividir" && (
+          <div className="mt-3">
+            <label
+              htmlFor="maximo-registros"
+              className="text-sm font-semibold text-ink-800"
             >
-              {error}
-            </p>
+              Máximo de registros por archivo
+            </label>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Input
+                id="maximo-registros"
+                type="number"
+                min={1}
+                step={1}
+                max={formato === "xlsx" ? MAXIMO_REGISTROS_EXCEL : undefined}
+                value={maximoTexto}
+                onChange={(evento) => {
+                  limpiarFeedback();
+                  if (formato === "csv") setMaximoCsv(evento.target.value);
+                  else setMaximoExcel(evento.target.value);
+                }}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "error-maximo-registros" : undefined}
+                className="max-w-[180px]"
+              />
+              {(formato === "csv" ? OPCIONES_CSV : OPCIONES_EXCEL).map(
+                (valor) => (
+                  <Button
+                    key={valor}
+                    type="button"
+                    variant={
+                      Number(maximoTexto) === valor ? "default" : "outline"
+                    }
+                    size="sm"
+                    onClick={() => {
+                      limpiarFeedback();
+                      if (formato === "csv") setMaximoCsv(String(valor));
+                      else setMaximoExcel(String(valor));
+                    }}
+                  >
+                    {valor.toLocaleString("es-EC")}
+                  </Button>
+                ),
+              )}
+            </div>
+          </div>
+        )}
+
+        {avisoDistribucion && (
+          <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {avisoDistribucion}
+          </p>
+        )}
+        {error && (
+          <p
+            id="error-maximo-registros"
+            role="alert"
+            className="mt-2 text-sm text-danger-700"
+          >
+            {error}
+          </p>
+        )}
+
+        {!error && (
+          <p className="mt-3 text-sm text-ink-700">
+            {distribucion === "dividir"
+              ? `${entrega} · hasta ${maximo.toLocaleString("es-EC")} registros por archivo`
+              : entrega}
+            {total == null && distribucion === "dividir"
+              ? ". La cantidad de archivos se determinará al preparar la descarga."
+              : "."}
+          </p>
+        )}
+
+        {advertenciaCsv && (
+          <p className="mt-2 text-xs text-amber-800">
+            Este archivo supera el límite de filas de Excel. Puedes utilizarlo
+            en otras herramientas compatibles con CSV.
+          </p>
+        )}
+
+        <label className="mt-3 flex items-center gap-2 text-sm text-ink-700">
+          <input
+            type="checkbox"
+            className="accent-brand-600"
+            checked={recordar}
+            onChange={(evento) => setRecordar(evento.target.checked)}
+          />
+          Guardar como mi preferencia
+        </label>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {error ? (
+            <Button disabled>{etiquetaAccion}</Button>
+          ) : (
+            <Button asChild>
+              <a
+                href={url}
+                onClick={() => {
+                  if (recordar) guardarPreferencia();
+                  setFeedback(
+                    "Descarga solicitada. El navegador controla la transferencia.",
+                  );
+                }}
+              >
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                {etiquetaAccion}
+              </a>
+            </Button>
+          )}
+          {feedback && (
+            <output className="text-sm text-ink-600">{feedback}</output>
           )}
         </div>
-      )}
-
-      <div className="rounded-lg border border-line-200 bg-app/60 p-4 text-sm text-ink-700">
-        <p>
-          {total != null
-            ? `${total.toLocaleString("es-EC")} registros disponibles.`
-            : "Total de registros no confirmado."}
-        </p>
-        <p className="mt-1">
-          {formato === "csv" ? "CSV" : "Excel (.xlsx)"} ·{" "}
-          {distribucion === "dividir"
-            ? `${maximoValido ? maximo.toLocaleString("es-EC") : "—"} por archivo`
-            : "Un solo archivo"}
-        </p>
-        <p className="mt-1">
-          {archivos != null
-            ? `${archivos.toLocaleString("es-EC")} archivo${archivos === 1 ? "" : "s"} previsto${archivos === 1 ? "" : "s"}.`
-            : distribucion === "dividir"
-              ? "La cantidad de archivos se determinará al preparar la descarga."
-              : "Un archivo previsto."}
-        </p>
-        <p className="mt-1">Descarga final: {entrega}.</p>
-      </div>
-
-      {advertenciaExcelCsv && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Este archivo supera el límite de filas de Excel. Puedes utilizarlo en
-          otras herramientas compatibles con CSV.
-        </p>
-      )}
-
-      <label className="flex items-center gap-2 text-sm text-ink-700">
-        <input
-          type="checkbox"
-          checked={recordar}
-          onChange={(evento) => setRecordar(evento.target.checked)}
-        />
-        Recordar mis preferencias de descarga
-      </label>
-
-      <div className="flex flex-wrap items-center gap-3">
-        {error ? (
-          <Button disabled>{etiquetaAccion}</Button>
-        ) : (
-          <Button asChild>
-            <a
-              href={url}
-              onClick={() => {
-                guardarPreferencias();
-                setDescargaIniciada(true);
-              }}
-            >
-              <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {etiquetaAccion}
-            </a>
-          </Button>
-        )}
-        {descargaIniciada && (
-          <output className="text-sm text-ink-600">
-            Descarga iniciada. La transferencia depende del navegador.
-          </output>
-        )}
       </div>
     </section>
   );

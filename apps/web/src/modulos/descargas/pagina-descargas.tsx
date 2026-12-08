@@ -21,6 +21,7 @@ import {
 import { ListaEjecucionesDescarga } from "./componentes/lista-ejecuciones-descarga";
 import { ModalCompartirDescarga } from "./componentes/modal-compartir-descarga";
 import { NavegacionDescargas } from "./componentes/navegacion-descargas";
+import { PanelPreferenciasDescarga } from "./componentes/panel-preferencias-descarga";
 import { VistaExploradorArchivos } from "./componentes/vista-explorador-archivos";
 import { VistaReportesDescarga } from "./componentes/vista-reportes-descarga";
 import { enlaceDetalleReporte, enlaceSeguimientoReporte } from "./enlaces";
@@ -409,6 +410,14 @@ export function PaginaDescargas() {
           />
         )}
       </div>
+      <details className="rounded-lg border border-line-200 bg-surface px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold text-ink-800">
+          Preferencias de descarga
+        </summary>
+        <div className="mt-3">
+          <PanelPreferenciasDescarga />
+        </div>
+      </details>
       {compartiendo && (
         <ModalCompartirDescarga
           key={`${compartiendo.id}:${tenantId}`}

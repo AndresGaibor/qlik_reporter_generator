@@ -2,14 +2,16 @@ export const CLAVE_PREFERENCIAS_DESCARGA = "qlik.descargas.preferencias.v1";
 
 export interface PreferenciasDescarga {
   formato: "csv" | "xlsx";
-  distribucion: "unico" | "dividir";
+  distribucionCsv: "unico" | "dividir";
+  distribucionExcel: "unico" | "dividir";
   maximoCsv: number;
   maximoExcel: number;
 }
 
 export const PREFERENCIAS_DESCARGA_INICIALES: PreferenciasDescarga = {
   formato: "csv",
-  distribucion: "dividir",
+  distribucionCsv: "dividir",
+  distribucionExcel: "dividir",
   maximoCsv: 1_000_000,
   maximoExcel: 1_000_000,
 };
@@ -21,7 +23,14 @@ export function leerPreferenciasDescarga(): PreferenciasDescarga {
     );
     return {
       formato: valor.formato === "xlsx" ? "xlsx" : "csv",
-      distribucion: valor.distribucion === "unico" ? "unico" : "dividir",
+      distribucionCsv:
+        (valor.distribucionCsv ?? valor.distribucion) === "unico"
+          ? "unico"
+          : "dividir",
+      distribucionExcel:
+        (valor.distribucionExcel ?? valor.distribucion) === "unico"
+          ? "unico"
+          : "dividir",
       maximoCsv:
         Number.isSafeInteger(valor.maximoCsv) && valor.maximoCsv > 0
           ? valor.maximoCsv

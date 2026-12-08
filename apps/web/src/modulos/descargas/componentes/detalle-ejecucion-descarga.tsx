@@ -244,9 +244,15 @@ export function DetalleEjecucionDescarga({
           )}
 
           <section className="space-y-3" aria-label="Archivos de la ejecución">
-            <h2 className="text-xl font-semibold text-ink-900">
-              Archivos disponibles
-            </h2>
+            <div>
+              <h2 className="text-xl font-semibold text-ink-900">
+                Archivos existentes
+              </h2>
+              <p className="mt-1 text-sm text-ink-500">
+                Archivos ya generados por esta ejecución. No usan el formato ni
+                el máximo configurado arriba.
+              </p>
+            </div>
             {resultado === "eliminado" ? (
               <EstadoVacio
                 titulo="Los archivos de esta ejecución fueron eliminados"
@@ -357,7 +363,7 @@ function PreparandoArchivos({
         <Button asChild>
           <a href={urlZipEjecucion(ejecucionId)}>
             <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            CSV por partes (.zip)
+            Descargar existentes (.zip)
           </a>
         </Button>
       </Tooltip>
@@ -389,7 +395,7 @@ function ArchivosNormalizados({
             <Button asChild variant="outline" size="sm">
               <a href={urlZipEjecucion(ejecucionId)}>
                 <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                CSV por partes (.zip)
+                Descargar existentes (.zip)
               </a>
             </Button>
           </Tooltip>
@@ -410,7 +416,7 @@ function ArchivosNormalizados({
           <Button asChild variant="outline" size="sm">
             <a href={urlZipEjecucion(ejecucionId)}>
               <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              CSV por partes (.zip)
+              Descargar existentes (.zip)
             </a>
           </Button>
         </Tooltip>

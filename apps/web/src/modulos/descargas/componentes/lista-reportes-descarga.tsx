@@ -27,7 +27,7 @@ export function ListaReportesDescarga({
 }) {
   return (
     <>
-      <div className="space-y-2 md:hidden">
+      <div className="space-y-2 lg:hidden">
         {reportes.map((reporte) => {
           const ultima = reporte.ultimaEjecucion;
           const estado = presentarEstadoEjecucionDescarga(ultima.estado);
@@ -58,7 +58,7 @@ export function ListaReportesDescarga({
                     : "Sin propietario identificable"}
                 </span>
               )}
-              <span className="mt-3 inline-block text-sm font-semibold text-brand-700">
+              <span className="mt-3 inline-block text-sm font-semibold text-ink-700">
                 Ver ejecuciones
               </span>
             </button>
@@ -66,7 +66,7 @@ export function ListaReportesDescarga({
         })}
       </div>
 
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Table className="min-w-[760px]">
           <TableHeader>
             <TableRow>
@@ -138,7 +138,7 @@ export function ListaReportesDescarga({
                   <TableCell className="text-right">
                     <Tooltip contenido="Consulta el historial de ejecuciones y sus archivos.">
                       <Button
-                        variant="link"
+                        variant="ghost"
                         size="sm"
                         onClick={() => onAbrir(reporte)}
                       >

@@ -324,13 +324,12 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
   );
   expect(api.listarPartesNormalizadas).toHaveBeenCalledWith("e-1");
   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
-  expect(
-    contenedor.querySelector('a[href^="/api/descargas/e-1/zip"]'),
-  ).toBeTruthy();
+  expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeNull();
+  expect(contenedor.textContent).toContain("demasiado grande");
   expect(contenedor.textContent).toContain("Descargar resultados");
-  expect(contenedor.textContent).toContain("Formato de archivo");
+  expect(contenedor.textContent).toContain("Formato");
   expect(contenedor.textContent).toContain("Máximo de registros por archivo");
-  expect(contenedor.textContent).toContain("Distribución de los registros");
+  expect(contenedor.textContent).toContain("Distribución");
   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
   expect(contenedor.textContent).toContain("Volver al reporte");
 });
