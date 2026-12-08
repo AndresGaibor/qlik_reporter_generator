@@ -12,7 +12,7 @@ export function Table({
   ...props
 }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-hidden rounded-lg border border-line-200 bg-surface">
+    <div className="overflow-x-auto rounded-lg border border-line-200 bg-surface">
       <table
         className={cn("w-full border-collapse text-left", className)}
         {...props}

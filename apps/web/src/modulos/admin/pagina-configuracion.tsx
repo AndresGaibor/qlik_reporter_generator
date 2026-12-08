@@ -2,6 +2,7 @@ import { EstadoError } from "@/compartido/componentes/feedback/estado-error";
 import { EstadoCarga } from "@/compartido/componentes/ui/estado-carga";
 import { PageLayout } from "@/compartido/componentes/ui/page-layout";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
+import { PanelPreferenciasDescarga } from "@/modulos/descargas/componentes/panel-preferencias-descarga";
 import { useQuery } from "@tanstack/react-query";
 import { PaginaDetalleTenant } from "./pagina-detalle-tenant";
 
@@ -48,5 +49,12 @@ export function PaginaConfiguracion() {
     );
   }
 
-  return <PaginaDetalleTenant tenantId={organizacionId} modoConfiguracion />;
+  return (
+    <>
+      <PageLayout>
+        <PanelPreferenciasDescarga />
+      </PageLayout>
+      <PaginaDetalleTenant tenantId={organizacionId} modoConfiguracion />
+    </>
+  );
 }

@@ -40,6 +40,7 @@ export interface ContextoGestionAcceso {
 
 interface Props {
   abierto: boolean;
+  titulo?: string;
   recurso: RecursoGestionAcceso;
   contexto: ContextoGestionAcceso;
   queryKeyPermisos: readonly unknown[];
@@ -105,6 +106,7 @@ function mensajeErrorGuardado(error: unknown): string {
 
 export function ModalGestionarAcceso({
   abierto,
+  titulo,
   recurso,
   contexto,
   queryKeyPermisos,
@@ -426,7 +428,7 @@ export function ModalGestionarAcceso({
             </span>
             <div className="min-w-0">
               <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
-                Gestionar acceso
+                {titulo ?? "Gestionar acceso"}
               </h2>
               <p className="mt-0.5 text-[13px] text-ink-500">
                 {recurso.tipo === "reporte"
