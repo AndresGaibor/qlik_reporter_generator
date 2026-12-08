@@ -210,10 +210,10 @@ test("navega al seguimiento con el ID de ejecución devuelto", async () => {
     confirmar?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   await vi.waitFor(() => expect(api.ejecutarReporte).toHaveBeenCalledTimes(1));
-  expect(navegacion.navegar).toHaveBeenCalledWith({
-    to: "/reportes/$id/ejecuciones/$ejecucionId",
-    params: { id: "df-1", ejecucionId: "exec-1" },
-  });
+  await vi.waitFor(() =>
+    expect(container?.textContent).toContain("Ejecución iniciada"),
+  );
+  expect(container?.textContent).toContain("Ver progreso");
 });
 
 test("requiere confirmación de riesgo y reintenta con H1 tras el modal", async () => {

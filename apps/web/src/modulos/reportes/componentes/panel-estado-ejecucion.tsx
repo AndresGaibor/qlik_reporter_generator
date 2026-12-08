@@ -55,10 +55,12 @@ export function PanelEstadoEjecucion({
               {cancelando
                 ? "Cancelación solicitada"
                 : enCancelacion
-                  ? "Cancelando ejecución"
-                  : estado.etiqueta === "Preparando"
-                    ? "Preparando reporte"
-                    : "Reporte en ejecución"}
+                  ? "Cancelación solicitada"
+                  : ejecucion.progreso?.fase === "generando_archivos"
+                    ? "Preparando archivos"
+                    : ejecucion.progreso?.fase === "preparando"
+                      ? "En espera"
+                      : "Procesando datos"}
             </h2>
             {transcurrido && (
               <span className="text-sm text-ink-500">
@@ -72,8 +74,8 @@ export function PanelEstadoEjecucion({
               {ejecucion.progreso.mensaje}
             </p>
           )}
-          {fase && (
-            <p className="mt-2 text-[13px] text-ink-500">Fase: {fase}</p>
+          {fase && fase !== "Preparando la ejecución" && (
+            <p className="mt-2 text-[13px] text-ink-500">{fase}</p>
           )}
           {ejecucion.mensajeEstado && (
             <p className="mt-2 text-[13px] text-ink-500">

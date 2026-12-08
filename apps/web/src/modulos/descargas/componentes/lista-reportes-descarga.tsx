@@ -9,7 +9,6 @@ import {
   TableRow,
 } from "@/compartido/componentes/ui/table";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
-import { FileText } from "lucide-react";
 import type { ReporteDescarga } from "../modelo-presentacion";
 import {
   formatearFechaISO,
@@ -27,87 +26,132 @@ export function ListaReportesDescarga({
   mostrarPropietario?: boolean;
 }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Reporte</TableHead>
-          <TableHead>Ejecuciones</TableHead>
-          {mostrarPropietario && <TableHead>Propietario</TableHead>}
-          <TableHead>Última actividad</TableHead>
-          <TableHead>Estado</TableHead>
-          <TableHead className="text-right">Acciones</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
+    <>
+      <div className="space-y-2 md:hidden">
         {reportes.map((reporte) => {
           const ultima = reporte.ultimaEjecucion;
           const estado = presentarEstadoEjecucionDescarga(ultima.estado);
           const resultado = presentarEstadoResultado(ultima.resultado?.estado);
           return (
-            <TableRow
+            <button
               key={`${reporte.flujoIdQlik}-${ultima.creadoPorUsuarioId ?? "sin-propietario"}`}
+              type="button"
+              onClick={() => onAbrir(reporte)}
+              className="block w-full rounded-lg border border-line-200 bg-surface p-4 text-left transition-colors hover:bg-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
-              <TableCell>
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-control)] bg-app text-brand-700">
-                    <FileText className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <Tooltip contenido={`Ver ejecuciones de ${reporte.nombre}`}>
-                    <button
-                      type="button"
-                      onClick={() => onAbrir(reporte)}
-                      className="min-w-0 truncate text-left font-semibold text-ink-900 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                      title={reporte.nombre}
-                    >
-                      {reporte.nombre}
-                    </button>
-                  </Tooltip>
-                </div>
-              </TableCell>
-              <TableCell>
+              <span className="flex items-start justify-between gap-3">
+                <span className="min-w-0 break-words text-[15px] font-semibold text-ink-800">
+                  {reporte.nombre}
+                </span>
+                <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+              </span>
+              <span className="mt-1 block text-xs text-ink-500">
                 {reporte.ejecuciones.length}{" "}
-                {reporte.ejecuciones.length === 1 ? "ejecución" : "ejecuciones"}
-              </TableCell>
+                {reporte.ejecuciones.length === 1 ? "ejecución" : "ejecuciones"}{" "}
+                · {formatearFechaISO(ultima.creadoEn)}
+                {resultado ? ` · ${resultado.etiqueta}` : ""}
+              </span>
               {mostrarPropietario && (
-                <TableCell
-                  className="max-w-[180px] truncate"
-                  title={reporte.propietarios.join(", ")}
-                >
+                <span className="mt-1 block break-words text-xs text-ink-500">
                   {reporte.propietarios.length > 0
-                    ? reporte.propietarios.length === 1
-                      ? reporte.propietarios[0]
-                      : "Varios propietarios"
+                    ? reporte.propietarios.join(", ")
                     : "Sin propietario identificable"}
-                </TableCell>
+                </span>
               )}
-              <TableCell className="whitespace-nowrap">
-                {formatearFechaISO(ultima.creadoEn)}
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
-                  {resultado && (
-                    <span className="text-secondary text-ink-500">
-                      {resultado.etiqueta}
-                    </span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="text-right">
-                <Tooltip contenido="Consulta el historial de ejecuciones y sus archivos.">
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => onAbrir(reporte)}
-                  >
-                    Ver ejecuciones
-                  </Button>
-                </Tooltip>
-              </TableCell>
-            </TableRow>
+              <span className="mt-3 inline-block text-sm font-semibold text-brand-700">
+                Ver ejecuciones
+              </span>
+            </button>
           );
         })}
-      </TableBody>
-    </Table>
+      </div>
+
+      <div className="hidden md:block">
+        <Table className="min-w-[760px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Reporte</TableHead>
+              <TableHead>Ejecuciones</TableHead>
+              {mostrarPropietario && <TableHead>Propietario</TableHead>}
+              <TableHead>Última actividad</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="text-right">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {reportes.map((reporte) => {
+              const ultima = reporte.ultimaEjecucion;
+              const estado = presentarEstadoEjecucionDescarga(ultima.estado);
+              const resultado = presentarEstadoResultado(
+                ultima.resultado?.estado,
+              );
+              return (
+                <TableRow
+                  key={`${reporte.flujoIdQlik}-${ultima.creadoPorUsuarioId ?? "sin-propietario"}`}
+                >
+                  <TableCell>
+                    <Tooltip contenido={`Ver ejecuciones de ${reporte.nombre}`}>
+                      <button
+                        type="button"
+                        onClick={() => onAbrir(reporte)}
+                        className="break-words text-left font-medium text-ink-700 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        title={reporte.nombre}
+                      >
+                        {reporte.nombre}
+                      </button>
+                    </Tooltip>
+                  </TableCell>
+                  <TableCell>
+                    {reporte.ejecuciones.length}{" "}
+                    {reporte.ejecuciones.length === 1
+                      ? "ejecución"
+                      : "ejecuciones"}
+                  </TableCell>
+                  {mostrarPropietario && (
+                    <TableCell
+                      className="max-w-[180px] truncate"
+                      title={reporte.propietarios.join(", ")}
+                    >
+                      {reporte.propietarios.length > 0
+                        ? reporte.propietarios.length === 1
+                          ? reporte.propietarios[0]
+                          : "Varios propietarios"
+                        : "Sin propietario identificable"}
+                    </TableCell>
+                  )}
+                  <TableCell className="whitespace-nowrap">
+                    {formatearFechaISO(ultima.creadoEn)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge
+                        tono={estado.tono}
+                        etiqueta={estado.etiqueta}
+                      />
+                      {resultado && (
+                        <span className="text-secondary text-ink-500">
+                          {resultado.etiqueta}
+                        </span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Tooltip contenido="Consulta el historial de ejecuciones y sus archivos.">
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => onAbrir(reporte)}
+                      >
+                        Ver ejecuciones
+                      </Button>
+                    </Tooltip>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }

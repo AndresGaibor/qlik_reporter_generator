@@ -5,7 +5,8 @@ import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { Download, FileSpreadsheet, Share2 } from "lucide-react";
-import { urlCsvUnicoEjecucion, urlZipEjecucion } from "../api";
+import { useState } from "react";
+import { urlZipEjecucion } from "../api";
 import { usePartesNormalizadas } from "../hooks/use-descargas";
 import { presentarNombreArchivo } from "../modelo-presentacion";
 import {
@@ -21,6 +22,7 @@ import {
   resumirArchivos,
 } from "../presentacion-ejecucion";
 import { EstadoCargando, EstadoVacio } from "./estado-descarga";
+import { FormatosDescarga } from "./formatos-descarga";
 
 export function DetalleEjecucionDescarga({
   ejecucion,
@@ -48,6 +50,8 @@ export function DetalleEjecucionDescarga({
   const estadoResultado = presentarEstadoResultado(resultado);
   const resumen = resumirArchivos(ejecucion);
   const activa = esEstadoActivo(ejecucion.estado);
+  const fallida =
+    ejecucion.estado === "error" || ejecucion.estado === "fallida";
   const partesDisponibles =
     resultado === "disponible" || resultado === "error_parcial";
   const debeConsultarPartes =
@@ -118,15 +122,6 @@ export function DetalleEjecucionDescarga({
         description={`Ejecución del ${formatearFechaISO(ejecucion.creadoEn)}.`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Tooltip contenido="Vuelve al historial de descargas de este reporte.">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onVerTodasLasDescargas}
-              >
-                Ver todas las descargas
-              </Button>
-            </Tooltip>
             {puedeVerReporte && (
               <Tooltip contenido="Abre el reporte en el módulo Reportes.">
                 <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
@@ -135,43 +130,12 @@ export function DetalleEjecucionDescarga({
               </Tooltip>
             )}
             {puedeCompartir && (
-              <Tooltip contenido="Gestiona quién puede descargar esta ejecución.">
+              <Tooltip contenido="Gestiona quién puede descargar los resultados de esta ejecución.">
                 <Button variant="outline" size="sm" onClick={onCompartir}>
                   <Share2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  Compartir
+                  Compartir resultados
                 </Button>
               </Tooltip>
-            )}
-            {!activa && resultado !== "sin_archivos" && (
-              <>
-                <Tooltip contenido="Descarga todos los archivos normalizados en un ZIP.">
-                  <Button asChild size="sm">
-                    <a href={urlZipEjecucion(ejecucion.id)}>
-                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                      CSV por partes (.zip)
-                    </a>
-                  </Button>
-                </Tooltip>
-                <Tooltip contenido="Une todos los resultados en un único archivo CSV.">
-                  <Button asChild variant="outline" size="sm">
-                    <a href={urlCsvUnicoEjecucion(ejecucion.id)}>
-                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                      CSV único
-                    </a>
-                  </Button>
-                </Tooltip>
-                <Tooltip contenido="Genera un ZIP en Excel. Máximo 1.000.000 filas por archivo.">
-                  <Button asChild variant="outline" size="sm">
-                    <a href={urlZipEjecucion(ejecucion.id, "xlsx")}>
-                      <FileSpreadsheet
-                        className="mr-1.5 h-4 w-4"
-                        aria-hidden="true"
-                      />
-                      Excel (.zip)
-                    </a>
-                  </Button>
-                </Tooltip>
-              </>
             )}
           </div>
         }
@@ -192,16 +156,47 @@ export function DetalleEjecucionDescarga({
         )}
       </div>
 
-      {activa ? (
+      {fallida ? (
+        <section className="rounded-lg border border-red-200 bg-surface p-5">
+          <p className="text-sm font-semibold text-red-700">Estado: fallida</p>
+          <h2 className="mt-2 text-xl font-semibold text-ink-900">
+            No se pudo completar el reporte
+          </h2>
+          <p className="mt-1 text-sm text-ink-700">
+            {ejecucion.mensajeError ??
+              "La ejecución no terminó. Consulta el reporte o vuelve a intentarlo desde el flujo de ejecución."}
+          </p>
+          <p className="mt-3 text-[13px] text-ink-500">
+            {ejecucion.finalizadoEn
+              ? `Finalizada el ${formatearFechaISO(ejecucion.finalizadoEn)}.`
+              : "Sin fecha de finalización disponible."}
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
+              Volver al reporte
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onVolver}>
+              Volver a Descargas
+            </Button>
+          </div>
+        </section>
+      ) : activa ? (
         <div className="rounded-lg border border-line-200 bg-surface p-5">
-          <h2 className="text-xl font-semibold text-ink-900">
-            {estado.etiqueta}
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+            {resultado === "pendiente" && (
+              <span className="text-sm text-ink-500">Preparando archivos</span>
+            )}
+          </div>
+          <h2 className="mt-3 text-xl font-semibold text-ink-900">
+            {estado.etiqueta === "Preparando"
+              ? "Preparando archivos"
+              : "Procesando datos"}
           </h2>
           <p className="mt-1 text-sm text-ink-600">
-            La ejecución todavía está procesándose. Los archivos aparecerán
-            cuando el backend confirme el resultado.
+            Puedes salir de esta pantalla. La ejecución continuará y podrás
+            volver desde el historial de Descargas.
           </p>
-          <EstadoCargando mensaje="Actualizando automáticamente cada 5 segundos…" />
         </div>
       ) : (
         <>
@@ -221,7 +216,7 @@ export function DetalleEjecucionDescarga({
                       : null
                 }
               />
-              <Dato etiqueta="Tamaño total" valor={tamano} />
+              <Dato etiqueta="Tamaño de los resultados" valor={tamano} />
               <Dato etiqueta="Duración" valor={duracion} />
             </dl>
             {ejecucion.estado === "error" && ejecucion.mensajeError && (
@@ -237,9 +232,20 @@ export function DetalleEjecucionDescarga({
             )}
           </section>
 
+          {resultado !== "sin_archivos" && resultado !== "eliminado" && (
+            <FormatosDescarga
+              ejecucionId={ejecucion.id}
+              totalRegistros={
+                ejecucion.filasExportadas ??
+                ejecucion.resultado?.filasExportadas ??
+                null
+              }
+            />
+          )}
+
           <section className="space-y-3" aria-label="Archivos de la ejecución">
             <h2 className="text-xl font-semibold text-ink-900">
-              Archivos normalizados
+              Archivos disponibles
             </h2>
             {resultado === "eliminado" ? (
               <EstadoVacio
@@ -248,8 +254,12 @@ export function DetalleEjecucionDescarga({
               />
             ) : resultado === "sin_archivos" ? (
               <EstadoVacio
-                titulo="La ejecución finalizó sin archivos"
-                descripcion="El procesamiento terminó correctamente, pero no se generaron resultados descargables."
+                titulo="El reporte no generó archivos"
+                descripcion={
+                  registros === "0"
+                    ? "El reporte no contiene registros para este período."
+                    : "La ejecución terminó, pero no hay archivos disponibles para descargar."
+                }
               />
             ) : partes.isError ? (
               <div

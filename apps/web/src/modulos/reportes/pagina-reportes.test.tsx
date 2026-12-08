@@ -13,6 +13,7 @@ const filtros = vi.hoisted(() => ({
   busquedaActiva: "",
 }));
 const api = vi.hoisted(() => ({
+  obtenerCreacionPendiente: vi.fn(async () => ({ creacion: null })),
   obtenerCapacidadesEspacios: vi.fn(async () => ({
     creacion: true,
     movimiento: true,
@@ -141,6 +142,9 @@ vi.mock("@/app/contexto-vista", () => ({
   useContextoVista: () => ({ modoUsuarioFinal: true, esAdmin: true }),
 }));
 vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: React.ReactNode }) => (
+    <a href="/reportes">{children}</a>
+  ),
   useNavigate: () => navegacion.navegar,
 }));
 vi.mock("@/compartido/componentes/ui/page-layout", () => ({
@@ -386,13 +390,11 @@ test("ejecutar desde la lista abre la ejecución iniciada", async () => {
     ejecutarModal?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
   );
   await vi.waitFor(() =>
-    expect(navegacion.navegar).toHaveBeenCalledWith({
-      to: "/reportes/$id/ejecuciones/$ejecucionId",
-      params: {
-        id: "11111111-1111-4111-8111-111111111111",
-        ejecucionId: "exec-1",
-      },
-    }),
+    expect(container?.textContent).toContain("Ejecución iniciada"),
+  );
+  expect(container?.textContent).toContain("Ver progreso");
+  expect(navegacion.navegar).not.toHaveBeenCalledWith(
+    expect.objectContaining({ to: "/reportes/$id/ejecuciones/$ejecucionId" }),
   );
 });
 

@@ -10,6 +10,7 @@ import type {
 } from "./puerto-almacenamiento-descargas.js";
 
 export const MAXIMO_FILAS_XLSX_POR_ARCHIVO = 1_000_000;
+export const MAXIMO_REGISTROS_XLSX = 1_048_575;
 
 /**
  * Convierte CSV separados por | a archivos XLSX sin cargar el resultado completo
@@ -19,7 +20,17 @@ export async function generarXlsxDescarga(
   almacenamiento: PuertoAlmacenamientoDescargas,
   fuentes: ArchivoGcs[],
   abrirDestinoParte: (nombre: string) => Writable,
+  maximoFilas = MAXIMO_FILAS_XLSX_POR_ARCHIVO,
 ): Promise<string[]> {
+  if (
+    !Number.isSafeInteger(maximoFilas) ||
+    maximoFilas < 1 ||
+    maximoFilas > MAXIMO_REGISTROS_XLSX
+  ) {
+    throw new Error(
+      `El máximo de registros por archivo Excel debe estar entre 1 y ${MAXIMO_REGISTROS_XLSX}`,
+    );
+  }
   const csv = fuentes
     .filter((archivo) => /\.csv(?:\.gz)?$/i.test(archivo.nombre))
     .sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -64,8 +75,7 @@ export async function generarXlsxDescarga(
         continue;
       }
       if (!cabecera) continue;
-      if (!libro || filasParte >= MAXIMO_FILAS_XLSX_POR_ARCHIVO)
-        await abrirNuevaParte();
+      if (!libro || filasParte >= maximoFilas) await abrirNuevaParte();
       (hoja as unknown as ExcelJS.Worksheet)
         .addRow(parsearFilaCsv(registro))
         .commit();

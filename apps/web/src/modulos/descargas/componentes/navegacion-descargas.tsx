@@ -19,7 +19,7 @@ export function NavegacionDescargas({
     <div
       role="tablist"
       aria-label="Secciones de descargas"
-      className="flex w-fit gap-1 border-b border-line-200"
+      className="flex w-full flex-wrap gap-1 border-b border-line-200"
     >
       {PESTANAS.map((pestana, indice) => {
         const activa = pestana.id === vista;
@@ -55,7 +55,7 @@ export function NavegacionDescargas({
               onCambiar(PESTANAS[siguiente].id);
               referencias.current[siguiente]?.focus();
             }}
-            className={`border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+            className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
               activa
                 ? "border-brand-600 text-ink-900"
                 : "border-transparent text-ink-500 hover:text-ink-800"

@@ -27,13 +27,29 @@ export function solicitarManifiesto(id: string): Promise<ManifiestoDescarga> {
   );
 }
 
-export function urlZipEjecucion(id: string, formato: "csv" | "xlsx" = "csv") {
-  const query = formato === "xlsx" ? "?formato=xlsx" : "";
-  return `/api/descargas/${encodeURIComponent(id)}/zip${query}`;
+export function urlZipEjecucion(
+  id: string,
+  formato: "csv" | "xlsx" = "csv",
+  maximoRegistros?: number,
+) {
+  const parametros = new URLSearchParams();
+  if (formato === "xlsx") parametros.set("formato", "xlsx");
+  if (maximoRegistros != null)
+    parametros.set("maximoRegistros", String(maximoRegistros));
+  const query = parametros.toString();
+  return `/api/descargas/${encodeURIComponent(id)}/zip${query ? `?${query}` : ""}`;
 }
 
 export function urlCsvUnicoEjecucion(id: string) {
   return `/api/descargas/${encodeURIComponent(id)}/csv`;
+}
+
+export function urlXlsxUnicoEjecucion(id: string, maximoRegistros?: number) {
+  const query =
+    maximoRegistros != null
+      ? `?maximoRegistros=${encodeURIComponent(String(maximoRegistros))}`
+      : "";
+  return `/api/descargas/${encodeURIComponent(id)}/xlsx${query}`;
 }
 
 export interface ParteCsvNormalizada {

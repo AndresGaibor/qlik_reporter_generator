@@ -1,6 +1,5 @@
 import type { RiesgoEjecucionReporte } from "@qlik/contratos";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { ejecutarReporte } from "../api";
 import {
@@ -36,7 +35,9 @@ export function useEjecutarReporte({
   onError,
 }: Opciones) {
   const cliente = useQueryClient();
-  const navegar = useNavigate();
+  const [resultado, setResultado] = useState<ResultadoInicioEjecucion | null>(
+    null,
+  );
   const [riesgoPendiente, setRiesgoPendiente] =
     useState<RiesgoConfirmacionPendiente | null>(null);
   const enVuelo = useRef(false);
@@ -77,14 +78,8 @@ export function useEjecutarReporte({
         queryKey: ["ejecucion-reporte", tenantId, reporteId],
       });
       void cliente.invalidateQueries({ queryKey: ["descargas-accesibles"] });
+      setResultado(resultado);
       onIniciada?.(resultado);
-      void navegar({
-        to: "/reportes/$id/ejecuciones/$ejecucionId",
-        params: {
-          id: reporteId,
-          ejecucionId: resultado.ejecucionReporteId,
-        },
-      });
     },
     onError: (error: Error) => {
       const hash = hashRiesgoDevuelto(error);
@@ -146,6 +141,7 @@ export function useEjecutarReporte({
 
   function limpiar() {
     claveIdempotencia.current = null;
+    setResultado(null);
     reintentoAutomatico.current = false;
     setRiesgoPendiente(null);
     mutacion.reset();
@@ -160,6 +156,8 @@ export function useEjecutarReporte({
     riesgoPendiente,
     ejecutando: mutacion.isPending,
     error: mutacion.error,
+    resultado,
+    cerrarResultado: () => setResultado(null),
   };
 }
 

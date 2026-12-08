@@ -31,6 +31,7 @@ export function ModalCompartirDescarga({
   return (
     <ModalGestionarAcceso
       abierto
+      titulo="Compartir resultados"
       recurso={{
         tipo: "descarga",
         id: descarga.id,

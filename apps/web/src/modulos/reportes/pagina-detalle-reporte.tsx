@@ -36,6 +36,7 @@ import { DialogoCancelarEjecucion } from "@/modulos/reportes/componentes/dialogo
 import { EstadoPreflight } from "@/modulos/reportes/componentes/estado-preflight";
 import { ModalCompartirReporte } from "@/modulos/reportes/componentes/modal-compartir-reporte";
 import { ModalConfirmarEjecucion } from "@/modulos/reportes/componentes/modal-confirmar-ejecucion";
+import { ModalEjecucionIniciada } from "@/modulos/reportes/componentes/modal-ejecucion-iniciada";
 import { PanelEstadoEjecucion } from "@/modulos/reportes/componentes/panel-estado-ejecucion";
 import { useEjecutarReporte } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
 import { nombreEspacioVisible } from "@/modulos/reportes/utiles-presentacion-reporte";
@@ -820,6 +821,15 @@ export function PaginaDetalleReporte({ id }: { id: string }) {
             />
           )}
         </div>
+      )}
+
+      {ejecucion.resultado && (
+        <ModalEjecucionIniciada
+          resultado={ejecucion.resultado}
+          reporteId={id}
+          reporteNombre={dataflow.nombre}
+          onCerrar={ejecucion.cerrarResultado}
+        />
       )}
 
       <ModalConfirmarEjecucion

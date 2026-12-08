@@ -14,6 +14,7 @@ import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
 import { obtenerSesion } from "@/modulos/autenticacion/api";
 import {
   obtenerCapacidadesEspacios,
+  obtenerCreacionPendiente,
   obtenerReportes,
 } from "@/modulos/reportes/api";
 import { nombreEspacioVisible } from "@/modulos/reportes/utiles-presentacion-reporte";
@@ -26,6 +27,7 @@ import { ListaReportes } from "./componentes/lista-reportes";
 import { ModalCompartirReporte } from "./componentes/modal-compartir-reporte";
 import { ModalConfirmarEjecucion } from "./componentes/modal-confirmar-ejecucion";
 import { ModalCrearReporteDesdePlantilla } from "./componentes/modal-crear-reporte-desde-plantilla";
+import { ModalEjecucionIniciada } from "./componentes/modal-ejecucion-iniciada";
 import { PaginacionLista } from "./componentes/paginacion-lista";
 import { FILTRO_ESPACIO_PERSONAL, filtrarReportes } from "./filtrar-reportes";
 import { useEjecutarReporte } from "./hooks/use-ejecutar-reporte";
@@ -45,6 +47,10 @@ export function PaginaReportes() {
     useState<ResumenReporte | null>(null);
   const [reporteCompartiendo, setReporteCompartiendo] =
     useState<ResumenReporte | null>(null);
+  const [reporteIniciado, setReporteIniciado] = useState<{
+    id: string;
+    nombre: string;
+  } | null>(null);
   const sesion = useQuery({
     queryKey: ["sesion"],
     queryFn: obtenerSesion,
@@ -62,6 +68,13 @@ export function PaginaReportes() {
     retry: false,
   });
   const [modalAbierto, setModalAbierto] = useState(false);
+  const [creacionOculta, setCreacionOculta] = useState(false);
+  const creacionPendiente = useQuery({
+    queryKey: ["creacion-pendiente", tenantActivo?.id],
+    queryFn: obtenerCreacionPendiente,
+    enabled: Boolean(tenantActivo?.id),
+    retry: false,
+  });
   const [porPagina, setPorPagina] = useState(10);
   const [paginaInicial] = useState(() => {
     const valor = Number(
@@ -127,7 +140,15 @@ export function PaginaReportes() {
   const ejecucion = useEjecutarReporte({
     reporteId: reporteAConfirmar?.id ?? null,
     tenantId: tenantActivo?.id,
-    onIniciada: () => mostrarExito("Ejecución del reporte iniciada"),
+    onIniciada: () => {
+      if (reporteAConfirmar) {
+        setReporteIniciado({
+          id: reporteAConfirmar.id,
+          nombre: reporteAConfirmar.nombre,
+        });
+      }
+      setReporteAConfirmar(null);
+    },
     onError: mostrarError,
   });
   if (consulta.isLoading) return <EstadoCarga mensaje="Cargando reportes..." />;
@@ -157,6 +178,43 @@ export function PaginaReportes() {
   return (
     <PageLayout>
       <div className="space-y-4">
+        {!creacionOculta &&
+          creacionPendiente.data?.creacion &&
+          creacionPendiente.data.creacion.estado !== "completa" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <div>
+                <p className="font-semibold">
+                  {creacionPendiente.data.creacion.estado === "desconocida"
+                    ? "No se pudo confirmar si el reporte fue creado"
+                    : creacionPendiente.data.creacion.appId
+                      ? "El reporte se creó en Qlik, pero todavía no está disponible en el listado"
+                      : "Creación pendiente de confirmar"}
+                </p>
+                {creacionPendiente.data.creacion.nombre && (
+                  <p className="text-xs">
+                    {creacionPendiente.data.creacion.nombre}
+                  </p>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void creacionPendiente.refetch()}
+                  disabled={creacionPendiente.isFetching}
+                >
+                  Comprobar estado
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setCreacionOculta(true)}
+                >
+                  Cerrar
+                </Button>
+              </div>
+            </div>
+          )}
         <BarraFiltrosReportes
           busquedaTemp={busquedaTemp}
           setBusquedaTemp={setBusquedaTemp}
@@ -239,6 +297,17 @@ export function PaginaReportes() {
           onConfirmarRiesgo={ejecucion.confirmarRiesgo}
           onVolverALaConfirmacion={ejecucion.volverALaConfirmacion}
         />
+        {ejecucion.resultado && reporteIniciado && (
+          <ModalEjecucionIniciada
+            resultado={ejecucion.resultado}
+            reporteId={reporteIniciado.id}
+            reporteNombre={reporteIniciado.nombre}
+            onCerrar={() => {
+              ejecucion.cerrarResultado();
+              setReporteIniciado(null);
+            }}
+          />
+        )}
         {reporteCompartiendo && (
           <ModalCompartirReporte
             key={`${reporteCompartiendo.id}:${tenantActivo?.id}`}

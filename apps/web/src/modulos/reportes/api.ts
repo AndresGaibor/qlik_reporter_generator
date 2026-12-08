@@ -195,3 +195,20 @@ export function obtenerAutomatizacionesConFiltros(
     },
   });
 }
+
+export interface CreacionPendiente {
+  operacionId: string;
+  estado: "completa" | "confirmacion_pendiente" | "desconocida";
+  appId?: string;
+  nombre?: string;
+  espacioSolicitadoId?: string | null;
+  espacioSolicitadoNombre?: string | null;
+  espacioId?: string | null;
+  ubicacionVerificada?: boolean;
+}
+
+export function obtenerCreacionPendiente() {
+  return clienteApi.get<{ creacion: CreacionPendiente | null }>(
+    `${RUTA}/creaciones/pendiente`,
+  );
+}

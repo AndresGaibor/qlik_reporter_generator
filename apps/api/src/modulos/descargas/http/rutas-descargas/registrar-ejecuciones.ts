@@ -9,7 +9,10 @@ import {
 } from "../../../../nucleo/http/respuestas.js";
 import { SincronizarEjecucionesReporte } from "../../../reportes/aplicacion/sincronizar-ejecuciones-reporte.js";
 import { SincronizarJobsBigQueryEjecucion } from "../../../reportes/aplicacion/sincronizar-jobs-bigquery-ejecucion.js";
-import { generarXlsxDescarga } from "../../aplicacion/generar-xlsx-descarga.js";
+import {
+  MAXIMO_REGISTROS_XLSX,
+  generarXlsxDescarga,
+} from "../../aplicacion/generar-xlsx-descarga.js";
 import {
   MAXIMO_FILAS_DESCARGA_PREDETERMINADO,
   particionarCsvDescarga,
@@ -28,6 +31,7 @@ import {
   prepararParticionadoEjecucion,
 } from "./preparar-descarga.js";
 import { registrarRutaCsvUnico } from "./registrar-csv-unico.js";
+import { registrarRutaXlsxUnico } from "./registrar-xlsx-unico.js";
 import { respuestaZipEjecucion } from "./respuesta-zip.js";
 import type { DependenciasRutasDescargas } from "./tipos.js";
 
@@ -36,6 +40,7 @@ export function registrarRutasEjecuciones(
   dependencias: DependenciasRutasDescargas,
 ): void {
   registrarRutaCsvUnico(rutas, dependencias);
+  registrarRutaXlsxUnico(rutas, dependencias);
 
   rutas.get("/:id/archivo", async (c) => {
     try {
@@ -306,6 +311,32 @@ export function registrarRutasEjecuciones(
       return responderError(c, "La ruta de resultados no es válida", 422);
     const formato =
       c.req.query("formato")?.toLowerCase() === "xlsx" ? "xlsx" : "csv";
+    const maximoQuery = c.req.query("maximoRegistros");
+    const maximoSolicitado = maximoQuery ? Number(maximoQuery) : null;
+    if (
+      maximoQuery &&
+      (!Number.isSafeInteger(maximoSolicitado) || (maximoSolicitado ?? 0) < 1)
+    ) {
+      return responderError(
+        c,
+        "El máximo de registros por archivo debe ser un entero positivo",
+        400,
+        { codigo: "MAXIMO_REGISTROS_INVALIDO", mensajeSeguro: true },
+      );
+    }
+    if (
+      formato === "xlsx" &&
+      maximoSolicitado != null &&
+      maximoSolicitado > MAXIMO_REGISTROS_XLSX
+    ) {
+      return responderError(
+        c,
+        `Excel admite como máximo ${MAXIMO_REGISTROS_XLSX} registros por archivo`,
+        422,
+        { codigo: "LIMITE_EXCEL_SUPERADO", mensajeSeguro: true },
+      );
+    }
+    const maximoRegistros = maximoSolicitado ?? undefined;
     const partesNormalizadas =
       formato === "csv"
         ? await obtenerPartesNormalizadas(almacenamiento, prefijo)
@@ -341,11 +372,17 @@ export function registrarRutasEjecuciones(
     };
     const generar =
       formato === "xlsx"
-        ? generarXlsxDescarga(almacenamiento, fuentes, abrirParte)
+        ? generarXlsxDescarga(
+            almacenamiento,
+            fuentes,
+            abrirParte,
+            maximoRegistros,
+          )
         : particionarCsvDescarga(
             almacenamiento,
             fuentes,
-            configuracion?.maximoFilasPorArchivo ??
+            maximoRegistros ??
+              configuracion?.maximoFilasPorArchivo ??
               MAXIMO_FILAS_DESCARGA_PREDETERMINADO,
             abrirParte,
           );

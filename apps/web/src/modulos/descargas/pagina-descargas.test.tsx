@@ -325,17 +325,14 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
   expect(api.listarPartesNormalizadas).toHaveBeenCalledWith("e-1");
   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
   expect(
-    contenedor.querySelector('a[href="/api/descargas/e-1/zip"]'),
+    contenedor.querySelector('a[href^="/api/descargas/e-1/zip"]'),
   ).toBeTruthy();
-  expect(
-    contenedor.querySelector('a[href="/api/descargas/e-1/csv"]'),
-  ).toBeTruthy();
-  expect(contenedor.textContent).toContain("CSV único");
-  expect(contenedor.textContent).toContain("CSV por partes (.zip)");
-  expect(contenedor.textContent).toContain("Excel (.zip)");
+  expect(contenedor.textContent).toContain("Descargar resultados");
+  expect(contenedor.textContent).toContain("Formato de archivo");
+  expect(contenedor.textContent).toContain("Máximo de registros por archivo");
+  expect(contenedor.textContent).toContain("Distribución de los registros");
   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
   expect(contenedor.textContent).toContain("Volver al reporte");
-  expect(contenedor.textContent).toContain("Ver todas las descargas");
 });
 
 test("un resultado compartido no ofrece volver al Dataflow original", async () => {
@@ -345,7 +342,6 @@ test("un resultado compartido no ofrece volver al Dataflow original", async () =
   await vi.waitFor(() =>
     expect(contenedor.textContent).toContain("Compartido finanzas"),
   );
-  expect(contenedor.textContent).toContain("Ver todas las descargas");
   expect(contenedor.textContent).not.toContain("Volver al reporte");
   expect(contenedor.textContent).not.toContain("Compartir");
 });

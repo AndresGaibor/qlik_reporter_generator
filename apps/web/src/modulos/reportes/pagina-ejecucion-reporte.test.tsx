@@ -154,7 +154,7 @@ test("muestra el seguimiento de una ejecución activa y se actualiza sola", asyn
   await vi.waitFor(() =>
     expect(montado.textContent).toContain("Procesando datos en BigQuery"),
   );
-  expect(montado.textContent).toContain("Fase: Procesando en BigQuery");
+  expect(montado.textContent).toContain("Procesando en BigQuery");
   expect(montado.textContent).toContain("Puedes salir de esta pantalla");
 
   api.obtenerEjecucionReporte.mockResolvedValue({
@@ -320,7 +320,7 @@ test("pide cancelación y no la muestra como completada mientras está pendiente
   api.cancelarEjecucionReporte.mockReturnValueOnce(diferido.promise);
   const montado = await montar();
   await vi.waitFor(() =>
-    expect(montado.textContent).toContain("Reporte en ejecución"),
+    expect(montado.textContent).toContain("Procesando datos"),
   );
   const abrirCancelacion = [...montado.querySelectorAll("button")].find(
     (item) => item.textContent?.includes("Cancelar ejecución"),
