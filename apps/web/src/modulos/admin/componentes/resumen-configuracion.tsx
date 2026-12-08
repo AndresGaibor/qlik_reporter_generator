@@ -27,8 +27,6 @@ export function ResumenConfiguracion({ items }: Props) {
   const completos = items.filter((item) => item.completo).length;
   const pendientes = items.length - completos;
   const todoCompleto = items.length > 0 && pendientes === 0;
-  const progreso =
-    items.length === 0 ? 0 : Math.round((completos / items.length) * 100);
   const [expandido, setExpandido] = useState(!todoCompleto);
 
   useEffect(() => setExpandido(!todoCompleto), [todoCompleto]);
@@ -67,25 +65,6 @@ export function ResumenConfiguracion({ items }: Props) {
         </div>
 
         <div className="flex min-w-0 items-center gap-3 sm:w-auto">
-          <div className="min-w-28 flex-1 sm:w-44 sm:flex-none">
-            <div
-              role="progressbar"
-              aria-label="Progreso de configuración"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progreso}
-              tabIndex={0}
-              className="h-1.5 overflow-hidden rounded-full bg-line-200"
-            >
-              <div
-                className="h-full rounded-full bg-brand-600 transition-[width]"
-                style={{ width: `${progreso}%` }}
-              />
-            </div>
-            <p className="mt-1 text-right text-[11px] font-medium text-ink-500">
-              {progreso}%
-            </p>
-          </div>
           <button
             type="button"
             aria-expanded={expandido}
@@ -106,7 +85,7 @@ export function ResumenConfiguracion({ items }: Props) {
       {expandido && (
         <div
           id="detalle-resumen-configuracion"
-          className="grid gap-px border-t border-line-200 bg-line-200 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid gap-px border-t border-line-200 bg-surface sm:grid-cols-2 xl:grid-cols-3"
         >
           {items.map((item) => (
             <a

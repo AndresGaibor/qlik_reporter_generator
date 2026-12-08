@@ -23,18 +23,13 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { listarDescargasAdministracion } from "./api";
 import { EstadoAcceso, EstadoVacio } from "./componentes/estado-descarga";
-import { presentarEstadoAdministracion } from "./presentacion-administracion";
+import {
+  type CategoriaAdministracion,
+  presentarEstadoAdministracion,
+} from "./presentacion-administracion";
 import { formatearFechaISO } from "./presentacion-ejecucion";
 
-type EstadoFiltro =
-  | "todos"
-  | "disponibles"
-  | "incompletos"
-  | "activas"
-  | "fallidas"
-  | "canceladas"
-  | "sin_registros"
-  | "eliminadas";
+type EstadoFiltro = "todos" | CategoriaAdministracion;
 type PeriodoFiltro = "todas" | "7" | "30" | "90";
 type OrdenFiltro = "recientes" | "antiguas";
 
@@ -78,7 +73,9 @@ const ESTADOS: Array<{ value: EstadoFiltro; label: string }> = [
   { value: "fallidas", label: "Fallidas" },
   { value: "canceladas", label: "Canceladas" },
   { value: "sin_registros", label: "Sin registros" },
+  { value: "sin_archivos", label: "Sin archivos" },
   { value: "eliminadas", label: "Archivos eliminados" },
+  { value: "desconocida", label: "Disponibilidad sin confirmar" },
 ];
 
 const PERIODOS: Array<{ value: PeriodoFiltro; label: string }> = [
@@ -123,34 +120,6 @@ function normalizar(valor: string): string {
     .normalize("NFD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase();
-}
-
-function coincideEstado(
-  ejecucion: ResumenDescargaEjecucion,
-  filtro: EstadoFiltro,
-): boolean {
-  const resultado = ejecucion.resultado?.estado;
-  switch (filtro) {
-    case "disponibles":
-      return resultado === "disponible";
-    case "incompletos":
-      return resultado === "error_parcial";
-    case "activas":
-      return (
-        ["preparando", "iniciada", "cancelando"].includes(ejecucion.estado) ||
-        resultado === "pendiente"
-      );
-    case "fallidas":
-      return ejecucion.estado === "error" || ejecucion.estado === "fallida";
-    case "canceladas":
-      return ejecucion.estado === "detenida";
-    case "sin_registros":
-      return resultado === "sin_archivos";
-    case "eliminadas":
-      return resultado === "eliminado";
-    default:
-      return true;
-  }
 }
 
 function enlaceAdministracion(
@@ -245,7 +214,12 @@ export function PaginaAdministracionDescargas() {
           item.propietarioCorreo !== filtros.usuario
         )
           return false;
-        if (!coincideEstado(item, filtros.estado)) return false;
+        if (
+          filtros.estado !== "todos" &&
+          presentarEstadoAdministracion(item).categoria !== filtros.estado
+        ) {
+          return false;
+        }
         if (dias != null) {
           const creado = new Date(item.creadoEn).getTime();
           if (!Number.isFinite(creado) || creado < hoy - dias * 86_400_000) {
@@ -276,7 +250,9 @@ export function PaginaAdministracionDescargas() {
     filtros.estado !== "todos" ||
     filtros.usuario !== "todos" ||
     filtros.periodo !== "todas";
-  const limpiar = () => setFiltros(FILTROS_INICIALES);
+  const mostrarLimpiar = hayFiltros;
+  const limpiar = () =>
+    setFiltros((actual) => ({ ...FILTROS_INICIALES, orden: actual.orden }));
   const cambiar = (cambio: Partial<Filtros>) =>
     setFiltros((actual) => ({ ...actual, ...cambio, pagina: 1 }));
 
@@ -316,8 +292,10 @@ export function PaginaAdministracionDescargas() {
               id="admin-buscar"
               type="search"
               value={filtros.q}
-              disabled={consulta.isLoading}
-              placeholder="Buscar reporte, usuario o correo"
+              disabled={
+                consulta.isLoading || (consulta.isError && datos.length === 0)
+              }
+              placeholder="Buscar reporte o correo"
               onChange={(evento) => cambiar({ q: evento.target.value })}
             />
           </label>
@@ -330,7 +308,9 @@ export function PaginaAdministracionDescargas() {
               id="admin-usuario"
               className="w-[240px]"
               value={filtros.usuario}
-              disabled={consulta.isLoading}
+              disabled={
+                consulta.isLoading || (consulta.isError && datos.length === 0)
+              }
               onChange={(evento) => cambiar({ usuario: evento.target.value })}
             >
               <option value="todos">Todos</option>
@@ -353,7 +333,9 @@ export function PaginaAdministracionDescargas() {
               id="admin-estado"
               className="w-[210px]"
               value={filtros.estado}
-              disabled={consulta.isLoading}
+              disabled={
+                consulta.isLoading || (consulta.isError && datos.length === 0)
+              }
               onChange={(evento) =>
                 cambiar({ estado: evento.target.value as EstadoFiltro })
               }
@@ -374,7 +356,9 @@ export function PaginaAdministracionDescargas() {
               id="admin-periodo"
               className="w-[170px]"
               value={filtros.periodo}
-              disabled={consulta.isLoading}
+              disabled={
+                consulta.isLoading || (consulta.isError && datos.length === 0)
+              }
               onChange={(evento) =>
                 cambiar({ periodo: evento.target.value as PeriodoFiltro })
               }
@@ -395,7 +379,9 @@ export function PaginaAdministracionDescargas() {
               id="admin-orden"
               className="w-[160px]"
               value={filtros.orden}
-              disabled={consulta.isLoading}
+              disabled={
+                consulta.isLoading || (consulta.isError && datos.length === 0)
+              }
               onChange={(evento) =>
                 cambiar({ orden: evento.target.value as OrdenFiltro })
               }
@@ -404,12 +390,22 @@ export function PaginaAdministracionDescargas() {
               <option value="antiguas">Más antiguas</option>
             </Select>
           </label>
-          {hayFiltros && !(datos.length > 0 && filtrados.length === 0) && (
-            <Button variant="ghost" size="sm" onClick={limpiar}>
-              Limpiar filtros
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            disabled={!mostrarLimpiar}
+            onClick={limpiar}
+          >
+            Limpiar filtros
+          </Button>
         </div>
+        {!consulta.isLoading && !consulta.isError && datos.length > 0 && (
+          <p className="mt-2 text-[13px] text-ink-500">
+            {filtrados.length}{" "}
+            {filtrados.length === 1 ? "ejecución" : "ejecuciones"}
+          </p>
+        )}
       </section>
 
       {consulta.isError && datos.length > 0 && (
@@ -433,24 +429,12 @@ export function PaginaAdministracionDescargas() {
       ) : consulta.isError && datos.length === 0 ? (
         <ErrorState
           titulo="No se pudieron cargar las ejecuciones"
-          descripcion="La consulta no se completó."
           onReintentar={() => void consulta.refetch()}
         />
       ) : datos.length === 0 ? (
-        <EstadoVacio
-          titulo="No hay ejecuciones de otros usuarios"
-          descripcion="Cuando otros usuarios generen resultados aparecerán aquí."
-        />
+        <EstadoVacio titulo="No hay ejecuciones de otros usuarios" />
       ) : filtrados.length === 0 ? (
-        <EstadoVacio
-          titulo="No hay ejecuciones para estos filtros"
-          descripcion="Ajusta la búsqueda o el estado seleccionado."
-          accion={
-            <Button variant="outline" onClick={limpiar}>
-              Limpiar filtros
-            </Button>
-          }
-        />
+        <EstadoVacio titulo="No hay ejecuciones para estos filtros" />
       ) : (
         <div className="space-y-3">
           <Table aria-label="Ejecuciones de otros usuarios">

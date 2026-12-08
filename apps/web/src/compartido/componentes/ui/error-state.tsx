@@ -8,7 +8,7 @@ export function ErrorState({
   informacionTecnica,
 }: {
   titulo?: string;
-  descripcion: string;
+  descripcion?: string;
   onReintentar?: () => void;
   informacionTecnica?: string;
 }) {
@@ -26,7 +26,9 @@ export function ErrorState({
           <h2 className="text-section-title font-semibold text-danger-800">
             {titulo}
           </h2>
-          <p className="mt-1 text-sm text-danger-700">{descripcion}</p>
+          {descripcion && (
+            <p className="mt-1 text-sm text-danger-700">{descripcion}</p>
+          )}
           {informacionTecnica && (
             <pre className="mt-2 max-h-40 overflow-auto rounded border border-danger-200 bg-surface p-2 font-mono text-technical text-danger-800">
               {informacionTecnica}

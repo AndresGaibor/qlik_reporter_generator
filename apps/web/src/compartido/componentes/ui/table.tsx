@@ -63,7 +63,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-400",
+        "whitespace-nowrap px-4 py-3 text-xs font-semibold text-ink-400",
         className,
       )}
       {...props}

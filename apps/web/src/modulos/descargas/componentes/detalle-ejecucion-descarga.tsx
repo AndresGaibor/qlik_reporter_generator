@@ -143,18 +143,15 @@ export function DetalleEjecucionDescarga({
 
       {(!fallida || ejecucion.propietarioCorreo) && (
         <div className="flex flex-wrap items-center gap-2">
-          {!fallida && !activa && resultado !== "disponible" && (
+          {!fallida && !activa && !resultado && (
             <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
           )}
-          {!fallida &&
-            !activa &&
-            resultado !== "error_parcial" &&
-            estadoResultado && (
-              <StatusBadge
-                tono={estadoResultado.tono}
-                etiqueta={estadoResultado.etiqueta}
-              />
-            )}
+          {!fallida && !activa && estadoResultado && (
+            <StatusBadge
+              tono={estadoResultado.tono}
+              etiqueta={estadoResultado.etiqueta}
+            />
+          )}
           {ejecucion.propietarioCorreo && (
             <span className="text-[13px] text-ink-500">
               Propietario: {ejecucion.propietarioCorreo}
@@ -194,13 +191,14 @@ export function DetalleEjecucionDescarga({
           <h2 className="text-xl font-semibold text-ink-900">
             {estado.etiqueta === "Preparando"
               ? "Preparando archivos"
-              : estado.etiqueta === "Cancelando"
+              : estado.etiqueta === "Cancelación solicitada"
                 ? "Cancelación solicitada"
                 : "Procesando datos"}
           </h2>
           <p className="mt-1 text-sm text-ink-600">
-            Puedes salir de esta pantalla. La ejecución continuará y podrás
-            volver desde el listado de {origenLabel}.
+            {estado.etiqueta === "Cancelación solicitada"
+              ? `La cancelación todavía no está confirmada. Puedes consultar el estado más tarde desde el listado de ${origenLabel}.`
+              : `Puedes salir de esta pantalla. La ejecución continuará y podrás volver desde el listado de ${origenLabel}.`}
           </p>
         </div>
       ) : (

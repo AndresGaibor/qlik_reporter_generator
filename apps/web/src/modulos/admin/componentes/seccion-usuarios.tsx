@@ -137,7 +137,7 @@ export function SeccionUsuarios({
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-line-200 bg-app/60 text-xs font-semibold uppercase tracking-wider text-ink-500">
+                    <tr className="border-b border-line-200 bg-app/60 text-xs font-semibold text-ink-500">
                       <th className="px-4 py-3">Usuario</th>
                       <th className="px-4 py-3">Correo electrónico</th>
                       <th className="px-4 py-3">Rol</th>

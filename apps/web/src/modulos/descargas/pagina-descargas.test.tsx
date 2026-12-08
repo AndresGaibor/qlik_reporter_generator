@@ -107,6 +107,7 @@ const propia = ejecucion({
   flujoIdQlik: "df-1",
   reporteNombre: "Ventas propias",
   filasExportadas: "99999999999999999999",
+  archivosExistentes: true,
   resultado: {
     estado: "disponible",
     partesDescarga: 2,
@@ -119,6 +120,7 @@ const compartida = ejecucion({
   creadoPorUsuarioId: "44444444-4444-4444-8444-444444444444",
   propietarioCorreo: "ana@empresa.com",
   reporteNombre: "Compartido finanzas",
+  archivosExistentes: true,
   resultado: {
     estado: "disponible",
     partesDescarga: 1,
@@ -878,6 +880,7 @@ test("administración muestra una tabla con acciones según el estado", async ()
       id: "a-1",
       reporteNombre: "Reporte disponible",
       estado: "completada",
+      archivosExistentes: true,
       resultado: { estado: "disponible" },
     }),
     ejecucion({
@@ -910,6 +913,7 @@ test("administración filtra por reporte y conserva el estado de filtros", async
       id: "a-1",
       reporteNombre: "Cartera de clientes",
       estado: "completada",
+      archivosExistentes: true,
       resultado: { estado: "disponible" },
     }),
     ejecucion({
@@ -945,6 +949,7 @@ test("administración pagina de 25 en 25 y conserva el total cargado", async () 
       reporteNombre: `Reporte ${indice + 1}`,
       creadoEn: `2026-12-${String((indice % 9) + 1).padStart(2, "0")}T10:00:00.000Z`,
       estado: "completada",
+      archivosExistentes: true,
       resultado: { estado: "disponible" },
     }),
   );

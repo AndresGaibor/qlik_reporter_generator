@@ -104,17 +104,10 @@ export interface ExploradorGcs {
   archivos: ArchivoExploradorGcs[];
 }
 
-export async function listarExploradorGcs(
-  ruta = "",
-): Promise<ExploradorGcs | null> {
-  try {
-    return await clienteApi.get<ExploradorGcs>("/descargas/explorador", {
-      parametros: ruta ? { ruta } : undefined,
-    });
-  } catch (error) {
-    if (error instanceof ErrorClienteApi && error.estado === 403) return null;
-    throw error;
-  }
+export async function listarExploradorGcs(ruta = ""): Promise<ExploradorGcs> {
+  return clienteApi.get<ExploradorGcs>("/descargas/explorador", {
+    parametros: ruta ? { ruta } : undefined,
+  });
 }
 
 export function firmarArchivoExploradorGcs(ruta: string) {

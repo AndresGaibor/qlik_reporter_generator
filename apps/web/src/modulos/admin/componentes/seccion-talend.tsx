@@ -199,96 +199,105 @@ export function SeccionTalend({
         </div>
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="talend-region">Región</Label>
-          <Select
-            id="talend-region"
-            className="mt-1 w-full"
-            value={formulario.region}
-            onChange={(evento) =>
-              setFormulario((actual) => ({
-                ...actual,
-                region: evento.target.value,
-              }))
-            }
-          >
-            {REGIONES.map((region) => (
-              <option key={region.valor} value={region.valor}>
-                {region.etiqueta}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="talend-client-id">Client ID</Label>
-          <Input
-            id="talend-client-id"
-            className="mt-1"
-            value={formulario.clientId}
-            onChange={(evento) =>
-              setFormulario((actual) => ({
-                ...actual,
-                clientId: evento.target.value,
-              }))
-            }
-          />
-        </div>
-        <div>
-          <Label htmlFor="talend-secret">Client Secret</Label>
-          <Input
-            id="talend-secret"
-            type="password"
-            className="mt-1"
-            value={formulario.clientSecret ?? ""}
-            placeholder={
-              secretoGuardado
-                ? "Guardado; deja vacío para conservarlo"
-                : "Obligatorio"
-            }
-            onChange={(evento) =>
-              setFormulario((actual) => ({
-                ...actual,
-                clientSecret: evento.target.value || undefined,
-              }))
-            }
-          />
-        </div>
-      </div>
+      {modoEjecucion === "talend_api" ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="talend-region">Región</Label>
+              <Select
+                id="talend-region"
+                className="mt-1 w-full"
+                value={formulario.region}
+                onChange={(evento) =>
+                  setFormulario((actual) => ({
+                    ...actual,
+                    region: evento.target.value,
+                  }))
+                }
+              >
+                {REGIONES.map((region) => (
+                  <option key={region.valor} value={region.valor}>
+                    {region.etiqueta}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="talend-client-id">Client ID</Label>
+              <Input
+                id="talend-client-id"
+                className="mt-1"
+                value={formulario.clientId}
+                onChange={(evento) =>
+                  setFormulario((actual) => ({
+                    ...actual,
+                    clientId: evento.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div>
+              <Label htmlFor="talend-secret">Client Secret</Label>
+              <Input
+                id="talend-secret"
+                type="password"
+                className="mt-1"
+                value={formulario.clientSecret ?? ""}
+                placeholder={
+                  secretoGuardado
+                    ? "Guardado; deja vacío para conservarlo"
+                    : "Obligatorio"
+                }
+                onChange={(evento) =>
+                  setFormulario((actual) => ({
+                    ...actual,
+                    clientSecret: evento.target.value || undefined,
+                  }))
+                }
+              />
+            </div>
+          </div>
 
-      {consulta.data?.tareaId && (
+          {consulta.data?.tareaId && (
+            <p className="rounded-md border border-line-200 bg-app/40 px-3 py-2 text-sm text-ink-600">
+              Tarea autorizada detectada desde la automatización base:{" "}
+              <span className="font-mono text-xs text-ink-800">
+                {consulta.data.tareaId}
+              </span>
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-200 pt-4">
+            <p className="text-[13px] text-ink-500">
+              {consulta.data?.verificadoEn
+                ? `Última prueba: ${new Date(consulta.data.verificadoEn).toLocaleString("es-EC")}`
+                : "La prueba solo solicita un token; no ejecuta tareas."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => probar.mutate()}
+                loading={probar.isPending}
+                disabled={!configurada}
+              >
+                Probar conexión
+              </Button>
+              <Button
+                onClick={() => guardar.mutate()}
+                loading={guardar.isPending}
+                disabled={!puedeGuardar}
+              >
+                Guardar
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : (
         <p className="rounded-md border border-line-200 bg-app/40 px-3 py-2 text-sm text-ink-600">
-          Tarea autorizada detectada desde la automatización base:{" "}
-          <span className="font-mono text-xs text-ink-800">
-            {consulta.data.tareaId}
-          </span>
+          La configuración de Service Account se habilita cuando Talend API sea
+          el método de ejecución.
         </p>
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-200 pt-4">
-        <p className="text-[13px] text-ink-500">
-          {consulta.data?.verificadoEn
-            ? `Última prueba: ${new Date(consulta.data.verificadoEn).toLocaleString("es-EC")}`
-            : "La prueba solo solicita un token; no ejecuta tareas."}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => probar.mutate()}
-            loading={probar.isPending}
-            disabled={!configurada}
-          >
-            Probar conexión
-          </Button>
-          <Button
-            onClick={() => guardar.mutate()}
-            loading={guardar.isPending}
-            disabled={!puedeGuardar}
-          >
-            Guardar
-          </Button>
-        </div>
-      </div>
 
       <div className="rounded-md border border-line-200 p-3">
         <p className="text-sm font-semibold text-ink-800">
@@ -364,15 +373,17 @@ export function SeccionTalend({
         )}
       </div>
 
-      <a
-        href="https://help.qlik.com/talend/en-US/api-user-guide/cloud/generate-service-account-token"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"
-      >
-        Dónde obtener Client ID, Secret y Task ID
-        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-      </a>
+      {modoEjecucion === "talend_api" && (
+        <a
+          href="https://help.qlik.com/talend/en-US/api-user-guide/cloud/generate-service-account-token"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"
+        >
+          Dónde obtener Client ID, Secret y Task ID
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      )}
     </section>
   );
 }

@@ -97,13 +97,22 @@ export function ListaEjecucionesDescarga({
               </TableCell>
               <TableCell>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
-                  {resultado &&
-                    ejecucion.resultado?.estado !== "error_parcial" && (
-                      <span className="text-secondary text-ink-500">
-                        {resultado.etiqueta}
-                      </span>
-                    )}
+                  <StatusBadge
+                    tono={
+                      resultado &&
+                      !activa &&
+                      ejecucion.resultado?.estado !== "error_parcial"
+                        ? resultado.tono
+                        : estado.tono
+                    }
+                    etiqueta={
+                      resultado &&
+                      !activa &&
+                      ejecucion.resultado?.estado !== "error_parcial"
+                        ? resultado.etiqueta
+                        : estado.etiqueta
+                    }
+                  />
                 </div>
               </TableCell>
               <TableCell className="text-right tabular-nums">

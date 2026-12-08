@@ -33,7 +33,7 @@ export function EstadoVacio({
   accion,
 }: {
   titulo: string;
-  descripcion: string;
+  descripcion?: string;
   icono?: ReactNode;
   accion?: ReactNode;
 }) {

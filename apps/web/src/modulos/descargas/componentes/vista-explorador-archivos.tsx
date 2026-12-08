@@ -1,7 +1,7 @@
+import { ErrorClienteApi } from "@/compartido/api/cliente";
 import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
-import { Button } from "@/compartido/componentes/ui/button";
 import { ConfirmDialog } from "@/compartido/componentes/ui/confirm-dialog";
-import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -20,9 +20,44 @@ import {
 import {
   SeccionCarpetasUsuariosGcs,
   SeccionExploradorGcs,
-  rutaPadreRuta,
 } from "../componentes/explorador-gcs";
 import type { AmbitoExplorador } from "../hooks/use-navegacion-descargas";
+
+type ErrorSeccion = {
+  mensaje: string;
+  tipo: "consulta" | "acceso" | "noDisponible";
+};
+
+function errorSeccion(
+  error: unknown,
+  tipo: "carpeta" | "carpetas",
+): ErrorSeccion | null {
+  if (!error) return null;
+  if (error instanceof ErrorClienteApi) {
+    if (error.estado === 403) {
+      return {
+        mensaje:
+          tipo === "carpeta"
+            ? "No tienes acceso a esta carpeta"
+            : "No tienes acceso a las carpetas de usuarios",
+        tipo: "acceso",
+      };
+    }
+    if (error.estado === 404) {
+      return {
+        mensaje: "La carpeta ya no está disponible",
+        tipo: "noDisponible",
+      };
+    }
+  }
+  return {
+    mensaje:
+      tipo === "carpeta"
+        ? "No se pudo cargar la carpeta"
+        : "No se pudieron cargar las carpetas de usuarios",
+    tipo: "consulta",
+  };
+}
 
 export function VistaExploradorArchivos({
   tenantId,
@@ -107,8 +142,14 @@ export function VistaExploradorArchivos({
         }),
       ]);
     },
-    onError: (error: Error) =>
-      mostrarError(error.message || "No se pudo eliminar el elemento."),
+    onError: (error: Error, pendiente) =>
+      mostrarError(
+        error instanceof ErrorClienteApi && error.estado === 404
+          ? "El elemento ya no está disponible."
+          : pendiente.tipo === "archivo"
+            ? "No se pudo eliminar el archivo."
+            : "No se pudo eliminar la carpeta.",
+      ),
   });
 
   useEffect(() => {
@@ -133,9 +174,9 @@ export function VistaExploradorArchivos({
       descargarDesdeEnlace(firmado);
     } catch (error) {
       mostrarError(
-        error instanceof Error
-          ? error.message
-          : "No se pudo preparar la descarga.",
+        error instanceof ErrorClienteApi && error.estado === 404
+          ? "El archivo ya no está disponible."
+          : "No se pudo descargar el archivo.",
       );
     }
   }
@@ -151,9 +192,9 @@ export function VistaExploradorArchivos({
       descargarDesdeEnlace(firmado);
     } catch (error) {
       mostrarError(
-        error instanceof Error
-          ? error.message
-          : "No se pudo preparar la descarga.",
+        error instanceof ErrorClienteApi && error.estado === 404
+          ? "El archivo ya no está disponible."
+          : "No se pudo descargar el archivo.",
       );
     }
   }
@@ -165,49 +206,42 @@ export function VistaExploradorArchivos({
           {(
             [
               ["personal", "Mi carpeta"],
-              ["organizacion", "Almacenamiento de la organización"],
+              ["organizacion", "Organización"],
             ] as const
           ).map(([id, etiqueta]) => (
-            <Tooltip
+            <button
               key={id}
-              contenido={
-                id === "personal"
-                  ? "Consulta únicamente tu carpeta privada."
-                  : "Explora el almacenamiento técnico de la organización."
-              }
+              type="button"
+              aria-pressed={ambito === id}
+              onClick={() => onCambiarAmbito(id)}
+              className={`rounded px-3 py-1.5 text-sm font-semibold transition-colors ${
+                ambito === id
+                  ? "bg-brand-50 text-brand-800"
+                  : "text-ink-500 hover:text-ink-800"
+              }`}
             >
-              <button
-                type="button"
-                aria-pressed={ambito === id}
-                onClick={() => onCambiarAmbito(id)}
-                className={`rounded px-3 py-1.5 text-sm font-semibold transition-colors ${
-                  ambito === id
-                    ? "bg-brand-50 text-brand-800"
-                    : "text-ink-500 hover:text-ink-800"
-                }`}
-              >
-                {etiqueta}
-              </button>
-            </Tooltip>
+              {etiqueta}
+            </button>
           ))}
         </div>
       )}
 
       {ambito === "personal" ? (
         <SeccionExploradorGcs
-          titulo="Mi carpeta"
-          descripcion="Navega por tus carpetas y descarga los archivos disponibles."
-          nombreRaiz={carpeta.data?.carpetaUsuario ?? "Tu carpeta"}
+          titulo="Contenido"
+          nombreRaiz="Mi carpeta"
+          rutaActual={rutaCarpeta}
           datos={carpeta.data ?? null}
           cargando={carpeta.isLoading}
-          error={carpeta.error instanceof Error ? carpeta.error.message : null}
+          error={errorSeccion(carpeta.error, "carpeta")}
+          onReintentar={() => void carpeta.refetch()}
+          onVolverError={rutaCarpeta ? () => onIrCarpeta("") : undefined}
           mostrarEjecucionesAmigables
           ejecucionesAccesibles={ejecucionesAccesibles}
           onNavegarRuta={onIrCarpeta}
           onAbrirCarpeta={(carpetaRuta) =>
             onIrCarpeta(`${rutaCarpeta}${carpetaRuta}`)
           }
-          onSubir={() => onIrCarpeta(rutaPadreRuta(rutaCarpeta))}
           onDescargar={descargarArchivo}
           puedeEliminar={puedeAdministrar}
           urlDescargarTodo={urlZipCarpetaUsuarioGcs(rutaCarpeta)}
@@ -233,29 +267,28 @@ export function VistaExploradorArchivos({
         <>
           <SeccionCarpetasUsuariosGcs
             carpetas={carpetasUsuarios.data ?? []}
+            cargando={carpetasUsuarios.isLoading}
+            error={errorSeccion(carpetasUsuarios.error, "carpetas")}
+            onReintentar={() => void carpetasUsuarios.refetch()}
+            onVolver={() => onIrAlmacenamiento("")}
             onAbrir={(carpetaUsuario) =>
               onIrAlmacenamiento(`${carpetaUsuario}/`)
             }
           />
           <SeccionExploradorGcs
-            titulo="Almacenamiento de la organización"
-            descripcion="Explora la estructura técnica del almacenamiento y revisa archivos fuera de los accesos de usuario."
-            nombreRaiz="Raíz de reportes"
-            mostrarBucket
-            mostrarRutaTecnica
+            titulo="Archivos de la organización"
+            nombreRaiz="Organización"
+            rutaActual={rutaAlmacenamiento}
             datos={explorador.data ?? null}
             cargando={explorador.isLoading}
-            error={
-              explorador.error instanceof Error
-                ? explorador.error.message
-                : null
+            error={errorSeccion(explorador.error, "carpeta")}
+            onReintentar={() => void explorador.refetch()}
+            onVolverError={
+              rutaAlmacenamiento ? () => onIrAlmacenamiento("") : undefined
             }
             onNavegarRuta={onIrAlmacenamiento}
             onAbrirCarpeta={(carpetaRuta) =>
               onIrAlmacenamiento(`${rutaAlmacenamiento}${carpetaRuta}`)
-            }
-            onSubir={() =>
-              onIrAlmacenamiento(rutaPadreRuta(rutaAlmacenamiento))
             }
             onDescargar={(nombre) =>
               descargarArchivoAdministrativo(
@@ -275,17 +308,17 @@ export function VistaExploradorArchivos({
         variant="danger"
         titulo={
           eliminacion?.tipo === "carpeta"
-            ? "¿Eliminar esta carpeta y todo su contenido?"
-            : "¿Eliminar este archivo?"
+            ? "¿Eliminar carpeta?"
+            : "¿Eliminar archivo?"
         }
         mensaje={
           eliminacion?.tipo === "carpeta"
-            ? `Se eliminará "${eliminacion?.nombre}" y todos los archivos y subcarpetas que contiene. Esta acción no se puede deshacer.`
-            : `¿Eliminar "${eliminacion?.nombre ?? ""}"? Esta acción no se puede deshacer.`
+            ? `Se eliminarán la carpeta "${eliminacion?.nombre}", sus archivos y subcarpetas. Esta acción no se puede deshacer.`
+            : `Se eliminará el archivo "${eliminacion?.nombre ?? ""}". Esta acción no se puede deshacer.`
         }
         confirmText={
           eliminacion?.tipo === "carpeta"
-            ? "Eliminar carpeta y todo su contenido"
+            ? "Eliminar carpeta"
             : "Eliminar archivo"
         }
         confirmDisabled={eliminar.isPending}

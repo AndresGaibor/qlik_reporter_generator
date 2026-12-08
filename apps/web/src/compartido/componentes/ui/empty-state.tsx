@@ -9,7 +9,7 @@ export function EmptyState({
   accionSecundaria,
 }: {
   titulo: string;
-  descripcion: string;
+  descripcion?: string;
   icono?: ReactNode;
   accion?: ReactNode;
   accionSecundaria?: ReactNode;
@@ -22,9 +22,11 @@ export function EmptyState({
       <h3 className="mt-3 text-card-title font-semibold text-ink-800">
         {titulo}
       </h3>
-      <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">
-        {descripcion}
-      </p>
+      {descripcion && (
+        <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">
+          {descripcion}
+        </p>
+      )}
       {(accion || accionSecundaria) && (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {accion}

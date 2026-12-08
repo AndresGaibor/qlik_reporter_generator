@@ -67,7 +67,10 @@ export function PaginaReportes() {
     queryFn: () => obtenerReportes(undefined, undefined, modoUsuarioFinal),
     retry: false,
   });
-  const [modalAbierto, setModalAbierto] = useState(false);
+  const [modalAbierto, setModalAbierto] = useState(() => {
+    const crear = new URLSearchParams(window.location.search).get("crear");
+    return crear === "true" || crear === "1";
+  });
   const [creacionOculta, setCreacionOculta] = useState(false);
   const creacionPendiente = useQuery({
     queryKey: ["creacion-pendiente", tenantActivo?.id],

@@ -47,7 +47,11 @@ const ESTADOS_EJECUCION: Record<string, EstadoDescargaPresentado> = {
     tono: "progreso",
     activo: true,
   },
-  cancelando: { etiqueta: "Cancelando", tono: "progreso", activo: true },
+  cancelando: {
+    etiqueta: "Cancelación solicitada",
+    tono: "progreso",
+    activo: true,
+  },
   completada: { etiqueta: "Completada", tono: "exito", activo: false },
   error: { etiqueta: "Error de ejecución", tono: "error", activo: false },
   fallida: { etiqueta: "Fallida", tono: "error", activo: false },
@@ -82,7 +86,7 @@ const ESTADOS_RESULTADO: Record<
   disponible: { etiqueta: "Archivos disponibles", tono: "exito" },
   sin_archivos: { etiqueta: "Sin archivos", tono: "neutral" },
   eliminado: { etiqueta: "Eliminado", tono: "neutral" },
-  error_parcial: { etiqueta: "Archivos incompletos", tono: "error" },
+  error_parcial: { etiqueta: "Resultados incompletos", tono: "error" },
 };
 
 export function presentarEstadoResultado(estado: string | null | undefined) {

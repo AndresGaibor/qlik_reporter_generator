@@ -13,13 +13,13 @@ export function PaginaConfiguracion() {
   });
 
   if (sesion.isLoading) {
-    return <EstadoCarga mensaje="Cargando configuración..." />;
+    return <EstadoCarga mensaje="Cargando configuración…" />;
   }
 
   if (sesion.isError) {
     return (
       <EstadoError
-        mensaje="No pudimos cargar la configuración de la plataforma."
+        mensaje="No se pudo cargar la configuración."
         onReintentar={() => sesion.refetch()}
       />
     );
@@ -37,11 +37,10 @@ export function PaginaConfiguracion() {
       <PageLayout>
         <div className="rounded-lg border border-danger-200 bg-surface p-6 text-center">
           <h1 className="font-display text-xl font-semibold text-ink-900">
-            No encontramos la configuración inicial
+            Configuración no disponible
           </h1>
           <p className="mt-2 text-sm text-ink-500">
-            Revisa el proceso de instalación de la plataforma antes de
-            continuar.
+            Contacta con el administrador para completar la configuración.
           </p>
         </div>
       </PageLayout>

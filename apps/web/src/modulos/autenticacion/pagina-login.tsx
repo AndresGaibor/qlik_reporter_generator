@@ -53,6 +53,7 @@ export function PaginaLogin() {
   } | null>(null);
   const [referenciaCopiada, setReferenciaCopiada] = useState(false);
   const [correo, setCorreo] = useState("");
+  const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
   const [hostManual, setHostManual] = useState("");
   const [modoAvanzado, setModoAvanzado] = useState(false);
   const [sesionCaducada, setSesionCaducada] = useState(false);
@@ -83,6 +84,11 @@ export function PaginaLogin() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorOAuth(null);
+    setErrorCorreo(null);
+    if (!modoAvanzado && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
+      setErrorCorreo("Ingresa un correo corporativo válido.");
+      return;
+    }
     setCargando(true);
 
     try {
@@ -105,9 +111,7 @@ export function PaginaLogin() {
     } catch (err) {
       setErrorOAuth({
         mensaje:
-          err instanceof Error && err.message.trim()
-            ? err.message
-            : "El inicio de sesión falló sin detalle.",
+          "No pudimos completar el inicio de sesión. Inténtalo nuevamente.",
         referencia: err instanceof ErrorClienteApi ? err.referencia : undefined,
       });
       setCargando(false);
@@ -125,8 +129,9 @@ export function PaginaLogin() {
             Iniciar sesión
           </CardTitle>
           <p className="mt-1 text-sm text-ink-500">
-            Usa tu correo corporativo y te redirigiremos automáticamente a tu
-            entorno de Qlik Cloud.
+            {modoAvanzado
+              ? "Ingresa la dirección del entorno Qlik Cloud de tu organización."
+              : "Usa tu correo corporativo y te redirigiremos automáticamente a tu entorno de Qlik Cloud."}
           </p>
         </CardHeader>
         <CardContent>
@@ -167,32 +172,58 @@ export function PaginaLogin() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {!modoAvanzado ? (
               <div>
                 <label
                   htmlFor="correo-usuario"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  className="mb-1 block text-sm font-medium text-ink-700"
                 >
-                  Correo electrónico
+                  Correo corporativo
                 </label>
                 <input
                   id="correo-usuario"
                   type="email"
                   required
+                  autoComplete="email"
                   value={correo}
-                  onChange={(evento) => setCorreo(evento.target.value)}
+                  aria-invalid={errorCorreo ? true : undefined}
+                  aria-describedby={
+                    errorCorreo
+                      ? "error-correo-usuario"
+                      : "ayuda-correo-usuario"
+                  }
+                  onChange={(evento) => {
+                    setCorreo(evento.target.value);
+                    setErrorCorreo(null);
+                  }}
                   placeholder="usuario@empresa.com"
                   className="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                 />
+                {errorCorreo ? (
+                  <p
+                    id="error-correo-usuario"
+                    role="alert"
+                    className="mt-1 text-xs text-danger-700"
+                  >
+                    {errorCorreo}
+                  </p>
+                ) : (
+                  <p
+                    id="ayuda-correo-usuario"
+                    className="mt-1 text-xs text-ink-500"
+                  >
+                    Lo usamos para identificar tu entorno de Qlik Cloud.
+                  </p>
+                )}
               </div>
             ) : (
               <div>
                 <label
                   htmlFor="host-tenant-qlik"
-                  className="block text-sm font-medium text-gray-700 mb-1"
+                  className="mb-1 block text-sm font-medium text-ink-700"
                 >
-                  Dirección del entorno Qlik Cloud
+                  Dirección del entorno
                 </label>
                 <input
                   id="host-tenant-qlik"
@@ -200,7 +231,8 @@ export function PaginaLogin() {
                   required
                   value={hostManual}
                   onChange={(evento) => setHostManual(evento.target.value)}
-                  placeholder="empresa.eu.qlikcloud.com (ej: miempresa.us.qlikcloud.com)"
+                  placeholder="miempresa.us.qlikcloud.com"
+                  autoComplete="url"
                   className="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
                 />
               </div>
@@ -221,12 +253,16 @@ export function PaginaLogin() {
             <div className="pt-2 text-center">
               <button
                 type="button"
-                onClick={() => setModoAvanzado(!modoAvanzado)}
-                className="text-xs text-gray-500 hover:text-gray-700 underline"
+                onClick={() => {
+                  setModoAvanzado(!modoAvanzado);
+                  setErrorCorreo(null);
+                  setErrorOAuth(null);
+                }}
+                className="text-xs text-ink-600 underline hover:text-ink-900"
               >
                 {modoAvanzado
                   ? "Volver a ingresar con correo"
-                  : "¿Conoces la dirección de tu entorno Qlik? Ingrésala directamente"}
+                  : "Ingresar dirección del entorno"}
               </button>
             </div>
           </form>

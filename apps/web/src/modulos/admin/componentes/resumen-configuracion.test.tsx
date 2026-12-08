@@ -55,9 +55,8 @@ test("mantiene visible el detalle cuando existe una configuración pendiente", (
   expect(vista.querySelector('button[aria-expanded="true"]')).not.toBeNull();
 });
 
-test("expone el progreso con semántica accesible", () => {
+test("muestra el recuento sin un porcentaje derivado", () => {
   const vista = montar([true, false]);
-  expect(
-    vista.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"),
-  ).toBe("50");
+  expect(vista.textContent).toContain("1 de 2 configuraciones listas");
+  expect(vista.querySelector('[role="progressbar"]')).toBeNull();
 });
