@@ -1,0 +1,3223 @@
+diff --git a/apps/web/src/compartido/componentes/ui/empty-state.tsx b/apps/web/src/compartido/componentes/ui/empty-state.tsx
+index ae0c7f1..b223c6f 100644
+--- a/apps/web/src/compartido/componentes/ui/empty-state.tsx
++++ b/apps/web/src/compartido/componentes/ui/empty-state.tsx
+@@ -9,7 +9,7 @@ export function EmptyState({
+   accionSecundaria,
+ }: {
+   titulo: string;
+-  descripcion: string;
++  descripcion?: string;
+   icono?: ReactNode;
+   accion?: ReactNode;
+   accionSecundaria?: ReactNode;
+@@ -22,9 +22,11 @@ export function EmptyState({
+       <h3 className="mt-3 text-card-title font-semibold text-ink-800">
+         {titulo}
+       </h3>
+-      <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">
+-        {descripcion}
+-      </p>
++      {descripcion && (
++        <p className="mx-auto mt-1 max-w-md text-sm text-ink-500">
++          {descripcion}
++        </p>
++      )}
+       {(accion || accionSecundaria) && (
+         <div className="mt-4 flex flex-wrap justify-center gap-2">
+           {accion}
+diff --git a/apps/web/src/compartido/componentes/ui/error-state.tsx b/apps/web/src/compartido/componentes/ui/error-state.tsx
+index 0fdea35..006383c 100644
+--- a/apps/web/src/compartido/componentes/ui/error-state.tsx
++++ b/apps/web/src/compartido/componentes/ui/error-state.tsx
+@@ -8,7 +8,7 @@ export function ErrorState({
+   informacionTecnica,
+ }: {
+   titulo?: string;
+-  descripcion: string;
++  descripcion?: string;
+   onReintentar?: () => void;
+   informacionTecnica?: string;
+ }) {
+@@ -26,7 +26,9 @@ export function ErrorState({
+           <h2 className="text-section-title font-semibold text-danger-800">
+             {titulo}
+           </h2>
+-          <p className="mt-1 text-sm text-danger-700">{descripcion}</p>
++          {descripcion && (
++            <p className="mt-1 text-sm text-danger-700">{descripcion}</p>
++          )}
+           {informacionTecnica && (
+             <pre className="mt-2 max-h-40 overflow-auto rounded border border-danger-200 bg-surface p-2 font-mono text-technical text-danger-800">
+               {informacionTecnica}
+diff --git a/apps/web/src/compartido/componentes/ui/table.tsx b/apps/web/src/compartido/componentes/ui/table.tsx
+index b318359..39826d1 100644
+--- a/apps/web/src/compartido/componentes/ui/table.tsx
++++ b/apps/web/src/compartido/componentes/ui/table.tsx
+@@ -63,7 +63,7 @@ export function TableHead({
+   return (
+     <th
+       className={cn(
+-        "whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-400",
++        "whitespace-nowrap px-4 py-3 text-xs font-semibold text-ink-400",
+         className,
+       )}
+       {...props}
+diff --git a/apps/web/src/modulos/admin/componentes/resumen-configuracion.test.tsx b/apps/web/src/modulos/admin/componentes/resumen-configuracion.test.tsx
+index 6b1b7a6..1d02d01 100644
+--- a/apps/web/src/modulos/admin/componentes/resumen-configuracion.test.tsx
++++ b/apps/web/src/modulos/admin/componentes/resumen-configuracion.test.tsx
+@@ -55,9 +55,8 @@ test("mantiene visible el detalle cuando existe una configuración pendiente", (
+   expect(vista.querySelector('button[aria-expanded="true"]')).not.toBeNull();
+ });
+ 
+-test("expone el progreso con semántica accesible", () => {
++test("muestra el recuento sin un porcentaje derivado", () => {
+   const vista = montar([true, false]);
+-  expect(
+-    vista.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"),
+-  ).toBe("50");
++  expect(vista.textContent).toContain("1 de 2 configuraciones listas");
++  expect(vista.querySelector('[role="progressbar"]')).toBeNull();
+ });
+diff --git a/apps/web/src/modulos/admin/componentes/resumen-configuracion.tsx b/apps/web/src/modulos/admin/componentes/resumen-configuracion.tsx
+index 0283242..d31c08b 100644
+--- a/apps/web/src/modulos/admin/componentes/resumen-configuracion.tsx
++++ b/apps/web/src/modulos/admin/componentes/resumen-configuracion.tsx
+@@ -27,8 +27,6 @@ export function ResumenConfiguracion({ items }: Props) {
+   const completos = items.filter((item) => item.completo).length;
+   const pendientes = items.length - completos;
+   const todoCompleto = items.length > 0 && pendientes === 0;
+-  const progreso =
+-    items.length === 0 ? 0 : Math.round((completos / items.length) * 100);
+   const [expandido, setExpandido] = useState(!todoCompleto);
+ 
+   useEffect(() => setExpandido(!todoCompleto), [todoCompleto]);
+@@ -67,25 +65,6 @@ export function ResumenConfiguracion({ items }: Props) {
+         </div>
+ 
+         <div className="flex min-w-0 items-center gap-3 sm:w-auto">
+-          <div className="min-w-28 flex-1 sm:w-44 sm:flex-none">
+-            <div
+-              role="progressbar"
+-              aria-label="Progreso de configuración"
+-              aria-valuemin={0}
+-              aria-valuemax={100}
+-              aria-valuenow={progreso}
+-              tabIndex={0}
+-              className="h-1.5 overflow-hidden rounded-full bg-line-200"
+-            >
+-              <div
+-                className="h-full rounded-full bg-brand-600 transition-[width]"
+-                style={{ width: `${progreso}%` }}
+-              />
+-            </div>
+-            <p className="mt-1 text-right text-[11px] font-medium text-ink-500">
+-              {progreso}%
+-            </p>
+-          </div>
+           <button
+             type="button"
+             aria-expanded={expandido}
+@@ -106,7 +85,7 @@ export function ResumenConfiguracion({ items }: Props) {
+       {expandido && (
+         <div
+           id="detalle-resumen-configuracion"
+-          className="grid gap-px border-t border-line-200 bg-line-200 sm:grid-cols-2 xl:grid-cols-3"
++          className="grid gap-px border-t border-line-200 bg-surface sm:grid-cols-2 xl:grid-cols-3"
+         >
+           {items.map((item) => (
+             <a
+diff --git a/apps/web/src/modulos/admin/componentes/seccion-talend.tsx b/apps/web/src/modulos/admin/componentes/seccion-talend.tsx
+index 6825e53..c07ef86 100644
+--- a/apps/web/src/modulos/admin/componentes/seccion-talend.tsx
++++ b/apps/web/src/modulos/admin/componentes/seccion-talend.tsx
+@@ -199,97 +199,106 @@ export function SeccionTalend({
+         </div>
+       </fieldset>
+ 
+-      <div className="grid gap-4 sm:grid-cols-2">
+-        <div>
+-          <Label htmlFor="talend-region">Región</Label>
+-          <Select
+-            id="talend-region"
+-            className="mt-1 w-full"
+-            value={formulario.region}
+-            onChange={(evento) =>
+-              setFormulario((actual) => ({
+-                ...actual,
+-                region: evento.target.value,
+-              }))
+-            }
+-          >
+-            {REGIONES.map((region) => (
+-              <option key={region.valor} value={region.valor}>
+-                {region.etiqueta}
+-              </option>
+-            ))}
+-          </Select>
+-        </div>
+-        <div>
+-          <Label htmlFor="talend-client-id">Client ID</Label>
+-          <Input
+-            id="talend-client-id"
+-            className="mt-1"
+-            value={formulario.clientId}
+-            onChange={(evento) =>
+-              setFormulario((actual) => ({
+-                ...actual,
+-                clientId: evento.target.value,
+-              }))
+-            }
+-          />
+-        </div>
+-        <div>
+-          <Label htmlFor="talend-secret">Client Secret</Label>
+-          <Input
+-            id="talend-secret"
+-            type="password"
+-            className="mt-1"
+-            value={formulario.clientSecret ?? ""}
+-            placeholder={
+-              secretoGuardado
+-                ? "Guardado; deja vacío para conservarlo"
+-                : "Obligatorio"
+-            }
+-            onChange={(evento) =>
+-              setFormulario((actual) => ({
+-                ...actual,
+-                clientSecret: evento.target.value || undefined,
+-              }))
+-            }
+-          />
+-        </div>
+-      </div>
++      {modoEjecucion === "talend_api" ? (
++        <>
++          <div className="grid gap-4 sm:grid-cols-2">
++            <div>
++              <Label htmlFor="talend-region">Región</Label>
++              <Select
++                id="talend-region"
++                className="mt-1 w-full"
++                value={formulario.region}
++                onChange={(evento) =>
++                  setFormulario((actual) => ({
++                    ...actual,
++                    region: evento.target.value,
++                  }))
++                }
++              >
++                {REGIONES.map((region) => (
++                  <option key={region.valor} value={region.valor}>
++                    {region.etiqueta}
++                  </option>
++                ))}
++              </Select>
++            </div>
++            <div>
++              <Label htmlFor="talend-client-id">Client ID</Label>
++              <Input
++                id="talend-client-id"
++                className="mt-1"
++                value={formulario.clientId}
++                onChange={(evento) =>
++                  setFormulario((actual) => ({
++                    ...actual,
++                    clientId: evento.target.value,
++                  }))
++                }
++              />
++            </div>
++            <div>
++              <Label htmlFor="talend-secret">Client Secret</Label>
++              <Input
++                id="talend-secret"
++                type="password"
++                className="mt-1"
++                value={formulario.clientSecret ?? ""}
++                placeholder={
++                  secretoGuardado
++                    ? "Guardado; deja vacío para conservarlo"
++                    : "Obligatorio"
++                }
++                onChange={(evento) =>
++                  setFormulario((actual) => ({
++                    ...actual,
++                    clientSecret: evento.target.value || undefined,
++                  }))
++                }
++              />
++            </div>
++          </div>
+ 
+-      {consulta.data?.tareaId && (
++          {consulta.data?.tareaId && (
++            <p className="rounded-md border border-line-200 bg-app/40 px-3 py-2 text-sm text-ink-600">
++              Tarea autorizada detectada desde la automatización base:{" "}
++              <span className="font-mono text-xs text-ink-800">
++                {consulta.data.tareaId}
++              </span>
++            </p>
++          )}
++
++          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-200 pt-4">
++            <p className="text-[13px] text-ink-500">
++              {consulta.data?.verificadoEn
++                ? `Última prueba: ${new Date(consulta.data.verificadoEn).toLocaleString("es-EC")}`
++                : "La prueba solo solicita un token; no ejecuta tareas."}
++            </p>
++            <div className="flex flex-wrap gap-2">
++              <Button
++                variant="outline"
++                onClick={() => probar.mutate()}
++                loading={probar.isPending}
++                disabled={!configurada}
++              >
++                Probar conexión
++              </Button>
++              <Button
++                onClick={() => guardar.mutate()}
++                loading={guardar.isPending}
++                disabled={!puedeGuardar}
++              >
++                Guardar
++              </Button>
++            </div>
++          </div>
++        </>
++      ) : (
+         <p className="rounded-md border border-line-200 bg-app/40 px-3 py-2 text-sm text-ink-600">
+-          Tarea autorizada detectada desde la automatización base:{" "}
+-          <span className="font-mono text-xs text-ink-800">
+-            {consulta.data.tareaId}
+-          </span>
++          La configuración de Service Account se habilita cuando Talend API sea
++          el método de ejecución.
+         </p>
+       )}
+ 
+-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-200 pt-4">
+-        <p className="text-[13px] text-ink-500">
+-          {consulta.data?.verificadoEn
+-            ? `Última prueba: ${new Date(consulta.data.verificadoEn).toLocaleString("es-EC")}`
+-            : "La prueba solo solicita un token; no ejecuta tareas."}
+-        </p>
+-        <div className="flex flex-wrap gap-2">
+-          <Button
+-            variant="outline"
+-            onClick={() => probar.mutate()}
+-            loading={probar.isPending}
+-            disabled={!configurada}
+-          >
+-            Probar conexión
+-          </Button>
+-          <Button
+-            onClick={() => guardar.mutate()}
+-            loading={guardar.isPending}
+-            disabled={!puedeGuardar}
+-          >
+-            Guardar
+-          </Button>
+-        </div>
+-      </div>
+-
+       <div className="rounded-md border border-line-200 p-3">
+         <p className="text-sm font-semibold text-ink-800">
+           Conexiones de Talend en Qlik Automate
+@@ -364,15 +373,17 @@ export function SeccionTalend({
+         )}
+       </div>
+ 
+-      <a
+-        href="https://help.qlik.com/talend/en-US/api-user-guide/cloud/generate-service-account-token"
+-        target="_blank"
+-        rel="noopener noreferrer"
+-        className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"
+-      >
+-        Dónde obtener Client ID, Secret y Task ID
+-        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+-      </a>
++      {modoEjecucion === "talend_api" && (
++        <a
++          href="https://help.qlik.com/talend/en-US/api-user-guide/cloud/generate-service-account-token"
++          target="_blank"
++          rel="noopener noreferrer"
++          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline"
++        >
++          Dónde obtener Client ID, Secret y Task ID
++          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
++        </a>
++      )}
+     </section>
+   );
+ }
+diff --git a/apps/web/src/modulos/admin/componentes/seccion-usuarios.tsx b/apps/web/src/modulos/admin/componentes/seccion-usuarios.tsx
+index 34f521d..5fa1ec8 100644
+--- a/apps/web/src/modulos/admin/componentes/seccion-usuarios.tsx
++++ b/apps/web/src/modulos/admin/componentes/seccion-usuarios.tsx
+@@ -137,7 +137,7 @@ export function SeccionUsuarios({
+               <div className="hidden overflow-x-auto md:block">
+                 <table className="w-full text-left text-sm">
+                   <thead>
+-                    <tr className="border-b border-line-200 bg-app/60 text-xs font-semibold uppercase tracking-wider text-ink-500">
++                    <tr className="border-b border-line-200 bg-app/60 text-xs font-semibold text-ink-500">
+                       <th className="px-4 py-3">Usuario</th>
+                       <th className="px-4 py-3">Correo electrónico</th>
+                       <th className="px-4 py-3">Rol</th>
+diff --git a/apps/web/src/modulos/admin/pagina-configuracion.tsx b/apps/web/src/modulos/admin/pagina-configuracion.tsx
+index 6ed18c4..e2b336f 100644
+--- a/apps/web/src/modulos/admin/pagina-configuracion.tsx
++++ b/apps/web/src/modulos/admin/pagina-configuracion.tsx
+@@ -13,13 +13,13 @@ export function PaginaConfiguracion() {
+   });
+ 
+   if (sesion.isLoading) {
+-    return <EstadoCarga mensaje="Cargando configuración..." />;
++    return <EstadoCarga mensaje="Cargando configuración…" />;
+   }
+ 
+   if (sesion.isError) {
+     return (
+       <EstadoError
+-        mensaje="No pudimos cargar la configuración de la plataforma."
++        mensaje="No se pudo cargar la configuración."
+         onReintentar={() => sesion.refetch()}
+       />
+     );
+@@ -37,11 +37,10 @@ export function PaginaConfiguracion() {
+       <PageLayout>
+         <div className="rounded-lg border border-danger-200 bg-surface p-6 text-center">
+           <h1 className="font-display text-xl font-semibold text-ink-900">
+-            No encontramos la configuración inicial
++            Configuración no disponible
+           </h1>
+           <p className="mt-2 text-sm text-ink-500">
+-            Revisa el proceso de instalación de la plataforma antes de
+-            continuar.
++            Contacta con el administrador para completar la configuración.
+           </p>
+         </div>
+       </PageLayout>
+diff --git a/apps/web/src/modulos/autenticacion/pagina-login.tsx b/apps/web/src/modulos/autenticacion/pagina-login.tsx
+index 605f832..c7c4494 100644
+--- a/apps/web/src/modulos/autenticacion/pagina-login.tsx
++++ b/apps/web/src/modulos/autenticacion/pagina-login.tsx
+@@ -53,6 +53,7 @@ export function PaginaLogin() {
+   } | null>(null);
+   const [referenciaCopiada, setReferenciaCopiada] = useState(false);
+   const [correo, setCorreo] = useState("");
++  const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
+   const [hostManual, setHostManual] = useState("");
+   const [modoAvanzado, setModoAvanzado] = useState(false);
+   const [sesionCaducada, setSesionCaducada] = useState(false);
+@@ -83,6 +84,11 @@ export function PaginaLogin() {
+   const handleSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
+     setErrorOAuth(null);
++    setErrorCorreo(null);
++    if (!modoAvanzado && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
++      setErrorCorreo("Ingresa un correo corporativo válido.");
++      return;
++    }
+     setCargando(true);
+ 
+     try {
+@@ -105,9 +111,7 @@ export function PaginaLogin() {
+     } catch (err) {
+       setErrorOAuth({
+         mensaje:
+-          err instanceof Error && err.message.trim()
+-            ? err.message
+-            : "El inicio de sesión falló sin detalle.",
++          "No pudimos completar el inicio de sesión. Inténtalo nuevamente.",
+         referencia: err instanceof ErrorClienteApi ? err.referencia : undefined,
+       });
+       setCargando(false);
+@@ -125,8 +129,9 @@ export function PaginaLogin() {
+             Iniciar sesión
+           </CardTitle>
+           <p className="mt-1 text-sm text-ink-500">
+-            Usa tu correo corporativo y te redirigiremos automáticamente a tu
+-            entorno de Qlik Cloud.
++            {modoAvanzado
++              ? "Ingresa la dirección del entorno Qlik Cloud de tu organización."
++              : "Usa tu correo corporativo y te redirigiremos automáticamente a tu entorno de Qlik Cloud."}
+           </p>
+         </CardHeader>
+         <CardContent>
+@@ -167,32 +172,58 @@ export function PaginaLogin() {
+             </div>
+           )}
+ 
+-          <form onSubmit={handleSubmit} className="space-y-4">
++          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+             {!modoAvanzado ? (
+               <div>
+                 <label
+                   htmlFor="correo-usuario"
+-                  className="block text-sm font-medium text-gray-700 mb-1"
++                  className="mb-1 block text-sm font-medium text-ink-700"
+                 >
+-                  Correo electrónico
++                  Correo corporativo
+                 </label>
+                 <input
+                   id="correo-usuario"
+                   type="email"
+                   required
++                  autoComplete="email"
+                   value={correo}
+-                  onChange={(evento) => setCorreo(evento.target.value)}
++                  aria-invalid={errorCorreo ? true : undefined}
++                  aria-describedby={
++                    errorCorreo
++                      ? "error-correo-usuario"
++                      : "ayuda-correo-usuario"
++                  }
++                  onChange={(evento) => {
++                    setCorreo(evento.target.value);
++                    setErrorCorreo(null);
++                  }}
+                   placeholder="usuario@empresa.com"
+                   className="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+                 />
++                {errorCorreo ? (
++                  <p
++                    id="error-correo-usuario"
++                    role="alert"
++                    className="mt-1 text-xs text-danger-700"
++                  >
++                    {errorCorreo}
++                  </p>
++                ) : (
++                  <p
++                    id="ayuda-correo-usuario"
++                    className="mt-1 text-xs text-ink-500"
++                  >
++                    Lo usamos para identificar tu entorno de Qlik Cloud.
++                  </p>
++                )}
+               </div>
+             ) : (
+               <div>
+                 <label
+                   htmlFor="host-tenant-qlik"
+-                  className="block text-sm font-medium text-gray-700 mb-1"
++                  className="mb-1 block text-sm font-medium text-ink-700"
+                 >
+-                  Dirección del entorno Qlik Cloud
++                  Dirección del entorno
+                 </label>
+                 <input
+                   id="host-tenant-qlik"
+@@ -200,7 +231,8 @@ export function PaginaLogin() {
+                   required
+                   value={hostManual}
+                   onChange={(evento) => setHostManual(evento.target.value)}
+-                  placeholder="empresa.eu.qlikcloud.com (ej: miempresa.us.qlikcloud.com)"
++                  placeholder="miempresa.us.qlikcloud.com"
++                  autoComplete="url"
+                   className="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
+                 />
+               </div>
+@@ -221,12 +253,16 @@ export function PaginaLogin() {
+             <div className="pt-2 text-center">
+               <button
+                 type="button"
+-                onClick={() => setModoAvanzado(!modoAvanzado)}
+-                className="text-xs text-gray-500 hover:text-gray-700 underline"
++                onClick={() => {
++                  setModoAvanzado(!modoAvanzado);
++                  setErrorCorreo(null);
++                  setErrorOAuth(null);
++                }}
++                className="text-xs text-ink-600 underline hover:text-ink-900"
+               >
+                 {modoAvanzado
+                   ? "Volver a ingresar con correo"
+-                  : "¿Conoces la dirección de tu entorno Qlik? Ingrésala directamente"}
++                  : "Ingresar dirección del entorno"}
+               </button>
+             </div>
+           </form>
+diff --git a/apps/web/src/modulos/descargas/api.ts b/apps/web/src/modulos/descargas/api.ts
+index 848a409..767c4f0 100644
+--- a/apps/web/src/modulos/descargas/api.ts
++++ b/apps/web/src/modulos/descargas/api.ts
+@@ -104,17 +104,10 @@ export interface ExploradorGcs {
+   archivos: ArchivoExploradorGcs[];
+ }
+ 
+-export async function listarExploradorGcs(
+-  ruta = "",
+-): Promise<ExploradorGcs | null> {
+-  try {
+-    return await clienteApi.get<ExploradorGcs>("/descargas/explorador", {
+-      parametros: ruta ? { ruta } : undefined,
+-    });
+-  } catch (error) {
+-    if (error instanceof ErrorClienteApi && error.estado === 403) return null;
+-    throw error;
+-  }
++export async function listarExploradorGcs(ruta = ""): Promise<ExploradorGcs> {
++  return clienteApi.get<ExploradorGcs>("/descargas/explorador", {
++    parametros: ruta ? { ruta } : undefined,
++  });
+ }
+ 
+ export function firmarArchivoExploradorGcs(ruta: string) {
+diff --git a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+index ad41861..1e785ca 100644
+--- a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+@@ -143,18 +143,15 @@ export function DetalleEjecucionDescarga({
+ 
+       {(!fallida || ejecucion.propietarioCorreo) && (
+         <div className="flex flex-wrap items-center gap-2">
+-          {!fallida && !activa && resultado !== "disponible" && (
++          {!fallida && !activa && !resultado && (
+             <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+           )}
+-          {!fallida &&
+-            !activa &&
+-            resultado !== "error_parcial" &&
+-            estadoResultado && (
+-              <StatusBadge
+-                tono={estadoResultado.tono}
+-                etiqueta={estadoResultado.etiqueta}
+-              />
+-            )}
++          {!fallida && !activa && estadoResultado && (
++            <StatusBadge
++              tono={estadoResultado.tono}
++              etiqueta={estadoResultado.etiqueta}
++            />
++          )}
+           {ejecucion.propietarioCorreo && (
+             <span className="text-[13px] text-ink-500">
+               Propietario: {ejecucion.propietarioCorreo}
+@@ -194,13 +191,14 @@ export function DetalleEjecucionDescarga({
+           <h2 className="text-xl font-semibold text-ink-900">
+             {estado.etiqueta === "Preparando"
+               ? "Preparando archivos"
+-              : estado.etiqueta === "Cancelando"
++              : estado.etiqueta === "Cancelación solicitada"
+                 ? "Cancelación solicitada"
+                 : "Procesando datos"}
+           </h2>
+           <p className="mt-1 text-sm text-ink-600">
+-            Puedes salir de esta pantalla. La ejecución continuará y podrás
+-            volver desde el listado de {origenLabel}.
++            {estado.etiqueta === "Cancelación solicitada"
++              ? `La cancelación todavía no está confirmada. Puedes consultar el estado más tarde desde el listado de ${origenLabel}.`
++              : `Puedes salir de esta pantalla. La ejecución continuará y podrás volver desde el listado de ${origenLabel}.`}
+           </p>
+         </div>
+       ) : (
+diff --git a/apps/web/src/modulos/descargas/componentes/estado-descarga.tsx b/apps/web/src/modulos/descargas/componentes/estado-descarga.tsx
+index d2fc804..02118e7 100644
+--- a/apps/web/src/modulos/descargas/componentes/estado-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/estado-descarga.tsx
+@@ -33,7 +33,7 @@ export function EstadoVacio({
+   accion,
+ }: {
+   titulo: string;
+-  descripcion: string;
++  descripcion?: string;
+   icono?: ReactNode;
+   accion?: ReactNode;
+ }) {
+diff --git a/apps/web/src/modulos/descargas/componentes/explorador-gcs.test.tsx b/apps/web/src/modulos/descargas/componentes/explorador-gcs.test.tsx
+new file mode 100644
+index 0000000..137fbd3
+--- /dev/null
++++ b/apps/web/src/modulos/descargas/componentes/explorador-gcs.test.tsx
+@@ -0,0 +1,120 @@
++import { act } from "react";
++import { type Root, createRoot } from "react-dom/client";
++import { afterEach, expect, test, vi } from "vitest";
++import { SeccionExploradorGcs } from "./explorador-gcs";
++
++let root: Root | undefined;
++let container: HTMLDivElement | undefined;
++
++afterEach(() => {
++  if (root) act(() => root?.unmount());
++  container?.remove();
++  root = undefined;
++  container = undefined;
++});
++
++function montar(overrides: {
++  puedeEliminar?: boolean;
++  onEliminarArchivo?: (nombre: string) => void;
++}) {
++  container = document.createElement("div");
++  document.body.append(container);
++  root = createRoot(container);
++  act(() => {
++    root?.render(
++      <SeccionExploradorGcs
++        titulo="Contenido"
++        nombreRaiz="Mi carpeta"
++        rutaActual=""
++        datos={{
++          bucket: "bucket",
++          prefijoBase: "POCs/",
++          ruta: "",
++          carpetaUsuario: "ana",
++          carpetas: ["ventas/"],
++          archivos: [
++            {
++              nombre: "conciliacion-noviembre.csv.gz",
++              formato: "CSV.GZ",
++              tamano: 1024,
++              fecha: "2026-12-01T10:00:00.000Z",
++            },
++            {
++              nombre: "cartera.parquet",
++              formato: "PARQUET",
++              tamano: 2048,
++              fecha: null,
++            },
++          ],
++        }}
++        cargando={false}
++        error={null}
++        onAbrirCarpeta={vi.fn()}
++        onDescargar={vi.fn()}
++        onNavegarRuta={vi.fn()}
++        onVolverError={vi.fn()}
++        onReintentar={vi.fn()}
++        puedeEliminar={overrides.puedeEliminar}
++        onEliminarArchivo={overrides.onEliminarArchivo}
++      />,
++    );
++  });
++  return container;
++}
++
++function escribir(valor: string) {
++  const input = container?.querySelector<HTMLInputElement>(
++    'input[type="search"]',
++  );
++  if (!input) throw new Error("No se encontró el buscador");
++  const setter = Object.getOwnPropertyDescriptor(
++    HTMLInputElement.prototype,
++    "value",
++  )?.set;
++  act(() => {
++    setter?.call(input, valor);
++    input.dispatchEvent(new Event("input", { bubbles: true }));
++  });
++}
++
++test("muestra tabla, formatos reconocibles y conteo", () => {
++  const c = montar({});
++  expect(c.textContent).toContain("1 carpeta · 2 archivos");
++  expect(c.textContent).toContain("CSV comprimido");
++  expect(c.textContent).toContain("Parquet");
++  expect(c.textContent).toContain("ventas");
++  expect(c.querySelectorAll("tbody tr")).toHaveLength(3);
++});
++
++test("busca en la carpeta y permite limpiar sin coincidencias", () => {
++  const c = montar({});
++  escribir("no-existe");
++  expect(c.textContent).toContain("No hay coincidencias");
++  const limpiar = [...c.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Limpiar búsqueda",
++  );
++  act(() => limpiar?.click());
++  expect(c.textContent).toContain("conciliacion-noviembre.csv.gz");
++});
++
++test("la eliminación está en un menú secundario y solo aparece autorizada", () => {
++  const onEliminar = vi.fn();
++  const c = montar({ puedeEliminar: true, onEliminarArchivo: onEliminar });
++  const menu = c.querySelector<HTMLButtonElement>(
++    '[aria-label="Más acciones para cartera.parquet"]',
++  );
++  expect(menu).not.toBeNull();
++  act(() => menu?.click());
++  const eliminar = [...c.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Eliminar",
++  );
++  act(() => eliminar?.click());
++  expect(onEliminar).toHaveBeenCalledWith("cartera.parquet");
++});
++
++test("sin autorización no hay menú de eliminación", () => {
++  const c = montar({ puedeEliminar: false });
++  expect(
++    c.querySelector('[aria-label="Más acciones para cartera.parquet"]'),
++  ).toBeNull();
++});
+diff --git a/apps/web/src/modulos/descargas/componentes/explorador-gcs.tsx b/apps/web/src/modulos/descargas/componentes/explorador-gcs.tsx
+index d5fb36e..6363232 100644
+--- a/apps/web/src/modulos/descargas/componentes/explorador-gcs.tsx
++++ b/apps/web/src/modulos/descargas/componentes/explorador-gcs.tsx
+@@ -1,8 +1,28 @@
+ import { Button } from "@/compartido/componentes/ui/button";
+-import { Icon } from "@/compartido/componentes/ui/icon";
++import { Input } from "@/compartido/componentes/ui/input";
++import { Select } from "@/compartido/componentes/ui/select";
++import { Skeleton } from "@/compartido/componentes/ui/skeleton";
++import {
++  Table,
++  TableBody,
++  TableCell,
++  TableHead,
++  TableHeader,
++  TableRow,
++} from "@/compartido/componentes/ui/table";
+ import { Tooltip } from "@/compartido/componentes/ui/tooltip";
+ import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
+-import { Download } from "lucide-react";
++import {
++  CircleAlert,
++  Download,
++  Ellipsis,
++  FileArchive,
++  FileText,
++  Folder,
++  Search,
++  Trash2,
++} from "lucide-react";
++import { useEffect, useId, useMemo, useRef, useState } from "react";
+ import type {
+   ArchivoExploradorGcs,
+   CarpetaRegistradaGcs,
+@@ -17,79 +37,104 @@ import {
+   formatearFechaISO,
+   formatearTamano,
+ } from "../presentacion-ejecucion";
+-import { EstadoCargando } from "./estado-descarga";
+ 
+-export function rutaPadreRuta(ruta: string) {
+-  const partes = ruta.split("/").filter(Boolean);
+-  partes.pop();
+-  return partes.length ? `${partes.join("/")}/` : "";
+-}
++type ErrorSeccion = {
++  mensaje: string;
++  tipo: "consulta" | "acceso" | "noDisponible";
++};
++
++type Orden = "nombre" | "fecha" | "tamano";
+ 
+ export function SeccionCarpetasUsuariosGcs({
+   carpetas,
++  cargando = false,
++  error = null,
++  onReintentar,
++  onVolver,
+   onAbrir,
+ }: {
+   carpetas: CarpetaRegistradaGcs[];
++  cargando?: boolean;
++  error?: ErrorSeccion | null;
++  onReintentar?: () => void;
++  onVolver?: () => void;
+   onAbrir: (carpeta: string) => void;
+ }) {
+-  if (carpetas.length === 0) return null;
++  const id = useId();
+   return (
+-    <section className="rounded-lg border border-line-200 bg-surface p-5">
+-      <h2 className="text-xl font-semibold text-ink-900">
+-        Usuarios con almacenamiento
++    <section className="space-y-3" aria-labelledby={`${id}-titulo`}>
++      <h2 id={`${id}-titulo`} className="text-lg font-semibold text-ink-900">
++        Carpetas de usuarios
+       </h2>
+-      <p className="mt-1 text-sm text-ink-500">
+-        Accede a las carpetas registradas de otros usuarios sin mezclar su
+-        contenido con tu espacio personal.
+-      </p>
+-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+-        {carpetas.map((item) => (
+-          <button
+-            key={item.usuarioId}
+-            type="button"
+-            onClick={() => onAbrir(item.carpeta)}
+-            className="group flex items-center justify-between gap-3 rounded-md border border-line-200 bg-surface px-4 py-3 text-left transition hover:border-brand-200 hover:bg-brand-50/40"
+-          >
+-            <span className="flex min-w-0 items-center gap-3">
+-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-brand-700">
+-                <Icon name="folder" size="sm" />
+-              </span>
+-              <span className="min-w-0">
+-                <span className="block truncate text-sm font-semibold text-ink-900">
+-                  {item.carpeta}
+-                </span>
+-                <span className="mt-0.5 block truncate text-xs text-ink-500">
+-                  {item.correo ?? "Sin correo"}
+-                </span>
+-              </span>
+-            </span>
+-            <Icon
+-              name="chev"
+-              size="sm"
+-              className="rotate-180 text-ink-300 group-hover:text-brand-600"
+-            />
+-          </button>
+-        ))}
+-      </div>
++      {cargando ? (
++        <TablaCargando />
++      ) : error ? (
++        <ErrorExplorador
++          error={error}
++          onReintentar={onReintentar}
++          onVolver={onVolver}
++        />
++      ) : carpetas.length === 0 ? (
++        <p className="rounded-lg border border-dashed border-line-300 p-6 text-center text-sm text-ink-500">
++          No hay carpetas de usuarios.
++        </p>
++      ) : (
++        <Table aria-label="Carpetas de usuarios">
++          <TableHeader>
++            <TableRow>
++              <TableHead style={ENCABEZADO}>Usuario</TableHead>
++              <TableHead style={ENCABEZADO}>Carpeta</TableHead>
++              <TableHead className="text-right" style={ENCABEZADO}>
++                Acción
++              </TableHead>
++            </TableRow>
++          </TableHeader>
++          <TableBody>
++            {carpetas.map((item) => (
++              <TableRow key={`${item.usuarioId}:${item.carpeta}`}>
++                <TableCell className="align-top">
++                  <span className="break-words text-sm font-medium text-ink-800">
++                    {item.correo ?? "Sin correo"}
++                  </span>
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  <span className="break-words">
++                    {item.carpeta.replace(/\/$/, "")}
++                  </span>
++                </TableCell>
++                <TableCell className="text-right align-top">
++                  <Button
++                    variant="ghost"
++                    size="sm"
++                    className="whitespace-nowrap"
++                    onClick={() => onAbrir(item.carpeta)}
++                  >
++                    Abrir
++                  </Button>
++                </TableCell>
++              </TableRow>
++            ))}
++          </TableBody>
++        </Table>
++      )}
+     </section>
+   );
+ }
+ 
+ export function SeccionExploradorGcs({
+   titulo,
+-  descripcion,
+   nombreRaiz,
+-  mostrarBucket = false,
+-  mostrarRutaTecnica = false,
++  rutaActual,
+   mostrarEjecucionesAmigables = false,
+   ejecucionesAccesibles = [],
+   datos,
+   cargando,
+   error,
+   onAbrirCarpeta,
+-  onSubir,
+   onDescargar,
+   onNavegarRuta,
++  onVolverError,
++  onReintentar,
+   puedeEliminar = false,
+   onEliminarArchivo,
+   onEliminarCarpeta,
+@@ -99,19 +144,18 @@ export function SeccionExploradorGcs({
+   usuarioId,
+ }: {
+   titulo: string;
+-  descripcion?: string;
+   nombreRaiz: string;
+-  mostrarBucket?: boolean;
+-  mostrarRutaTecnica?: boolean;
++  rutaActual: string;
+   mostrarEjecucionesAmigables?: boolean;
+   ejecucionesAccesibles?: ResumenDescargaEjecucion[];
+   datos: ExploradorGcs | CarpetaUsuarioGcs | null;
+   cargando: boolean;
+-  error: string | null;
++  error: ErrorSeccion | null;
+   onAbrirCarpeta: (carpeta: string) => void;
+-  onSubir: () => void;
+   onDescargar: (nombre: string) => Promise<void>;
+   onNavegarRuta: (ruta: string) => void;
++  onVolverError?: () => void;
++  onReintentar: () => void;
+   puedeEliminar?: boolean;
+   onEliminarArchivo?: (nombre: string) => void;
+   onEliminarCarpeta?: (carpeta: string) => void;
+@@ -120,8 +164,21 @@ export function SeccionExploradorGcs({
+   tenantId?: string;
+   usuarioId?: string;
+ }) {
+-  if (!datos && !cargando && !error) return null;
+-  const segmentos = datos?.ruta.split("/").filter(Boolean) ?? [];
++  const [busqueda, setBusqueda] = useState("");
++  const [orden, setOrden] = useState<Orden>("nombre");
++  const [menuAbierto, setMenuAbierto] = useState<string | null>(null);
++  const [descargando, setDescargando] = useState<string | null>(null);
++  const idBusqueda = useId();
++
++  useEffect(() => {
++    void rutaActual;
++    setBusqueda("");
++    setMenuAbierto(null);
++    setDescargando(null);
++  }, [rutaActual]);
++
++  const ruta = datos?.ruta ?? rutaActual ?? "";
++  const segmentos = ruta.split("/").filter(Boolean);
+   const datosUsuario =
+     mostrarEjecucionesAmigables && datos && "carpetaUsuario" in datos
+       ? datos
+@@ -135,276 +192,520 @@ export function SeccionExploradorGcs({
+   const esCarpetaEjecucion =
+     mostrarEjecucionesAmigables && segmentos.some(esUuid);
+ 
++  const carpetas = useMemo(
++    () =>
++      (datos?.carpetas ?? []).map((carpeta) => {
++        const nombre = carpeta.replace(/\/$/, "");
++        const ejecucion = ejecucionPorCarpeta.get(carpeta);
++        const pareceEjecucion = esUuid(nombre);
++        return {
++          tipo: "carpeta" as const,
++          clave: carpeta,
++          nombre: ejecucion
++            ? formatearFechaISO(ejecucion.ejecutadoEn)
++            : pareceEjecucion
++              ? `Ejecución ${abreviarUuid(nombre)}`
++              : nombre,
++          nombreAccesible: ejecucion
++            ? `Ejecución del ${formatearFechaISO(ejecucion.ejecutadoEn)}`
++            : nombre,
++          fecha: ejecucion?.ejecutadoEn ?? null,
++          tamano: null,
++          esEjecucion: pareceEjecucion,
++          abrir: () => onAbrirCarpeta(carpeta),
++          eliminar:
++            puedeEliminar && !pareceEjecucion
++              ? () => onEliminarCarpeta?.(carpeta)
++              : undefined,
++        };
++      }),
++    [
++      datos?.carpetas,
++      ejecucionPorCarpeta,
++      puedeEliminar,
++      onAbrirCarpeta,
++      onEliminarCarpeta,
++    ],
++  );
++
++  const archivos = useMemo(
++    () =>
++      (datos?.archivos ?? []).map((archivo) => ({
++        tipo: "archivo" as const,
++        clave: archivo.nombre,
++        nombre: archivo.nombre,
++        archivo,
++        fecha: archivo.fecha,
++        tamano: archivo.tamano,
++        eliminar:
++          puedeEliminar && onEliminarArchivo
++            ? () => onEliminarArchivo(archivo.nombre)
++            : undefined,
++      })),
++    [datos?.archivos, puedeEliminar, onEliminarArchivo],
++  );
++
++  async function descargarArchivo(nombre: string) {
++    if (descargando) return;
++    setDescargando(nombre);
++    try {
++      await onDescargar(nombre);
++    } finally {
++      setDescargando(null);
++    }
++  }
++
++  const consulta = normalizar(busqueda.trim());
++  const carpetasFiltradas = carpetas.filter((item) =>
++    normalizar(item.nombreAccesible).includes(consulta),
++  );
++  const archivosFiltrados = archivos.filter((item) =>
++    normalizar(item.nombre).includes(consulta),
++  );
++  const ordenar = <
++    T extends { nombre: string; fecha: string | null; tamano: number | null },
++  >(
++    items: T[],
++  ) =>
++    [...items].sort((a, b) => {
++      if (orden === "fecha") {
++        const fechaA = a.fecha ? new Date(a.fecha).getTime() : 0;
++        const fechaB = b.fecha ? new Date(b.fecha).getTime() : 0;
++        return fechaA - fechaB || a.nombre.localeCompare(b.nombre, "es");
++      }
++      if (orden === "tamano") {
++        return (
++          (a.tamano ?? -1) - (b.tamano ?? -1) ||
++          a.nombre.localeCompare(b.nombre, "es")
++        );
++      }
++      return a.nombre.localeCompare(b.nombre, "es");
++    });
++  const carpetasVisibles = ordenar(carpetasFiltradas);
++  const archivosVisibles = ordenar(archivosFiltrados);
++  const totalElementos = carpetas.length + archivos.length;
++  const elementosVisibles = carpetasVisibles.length + archivosVisibles.length;
++
+   return (
+-    <section className="rounded-lg border border-line-200 bg-surface p-5">
+-      <div className="flex flex-wrap items-start justify-between gap-4">
+-        <div className="flex min-w-0 items-start gap-3">
+-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-app text-brand-700">
+-            <Icon name="folder" />
+-          </span>
+-          <div className="min-w-0">
+-            <h2 className="text-xl font-semibold text-ink-900">{titulo}</h2>
+-            {descripcion && (
+-              <p className="mt-1 max-w-3xl text-sm text-ink-500">
+-                {descripcion}
+-              </p>
+-            )}
+-            {mostrarBucket && datos && (
+-              <p className="mt-1 font-mono text-xs text-ink-400">
+-                GCS · {datos.bucket}
+-              </p>
+-            )}
+-          </div>
++    <section className="space-y-4" aria-label={titulo}>
++      <div className="flex flex-wrap items-start justify-between gap-3">
++        <div>
++          <h2 className="text-xl font-semibold text-ink-900">{titulo}</h2>
++          {totalElementos > 0 && (
++            <p className="mt-0.5 text-[13px] text-ink-500">
++              {consulta
++                ? `${elementosVisibles} coincidencias`
++                : `${carpetas.length} ${carpetas.length === 1 ? "carpeta" : "carpetas"} · ${archivos.length} ${archivos.length === 1 ? "archivo" : "archivos"}`}
++            </p>
++          )}
+         </div>
+-        {datos?.ruta && (
+-          <Tooltip contenido="Sube a la carpeta anterior.">
+-            <Button variant="outline" size="sm" onClick={onSubir}>
+-              <Icon name="chev" size="sm" /> Atrás
+-            </Button>
+-          </Tooltip>
++        {urlDescargarTodo && datos?.ruta && datos.archivos.length > 0 && (
++          <Button
++            asChild
++            variant="outline"
++            size="sm"
++            className="whitespace-nowrap"
++          >
++            <a href={urlDescargarTodo}>Descargar carpeta (.zip)</a>
++          </Button>
+         )}
+       </div>
+ 
+-      {datos && (
+-        <div className="mt-4">
+-          <nav
+-            aria-label="Ruta actual"
+-            className="flex flex-wrap items-center gap-1.5 text-sm"
+-          >
+-            <button
+-              type="button"
+-              onClick={() => onNavegarRuta("")}
+-              className="rounded px-1 font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+-            >
+-              {nombreRaiz}
+-            </button>
+-            {segmentos.map((segmento, indice) => {
+-              const ruta = `${segmentos.slice(0, indice + 1).join("/")}/`;
+-              return (
+-                <span key={ruta} className="inline-flex items-center gap-1.5">
+-                  <span className="text-ink-300">/</span>
+-                  <button
+-                    type="button"
+-                    onClick={() => onNavegarRuta(ruta)}
+-                    className={
+-                      indice === segmentos.length - 1
+-                        ? "font-semibold text-ink-800"
+-                        : "rounded px-1 text-brand-700 hover:underline"
+-                    }
+-                  >
+-                    {etiquetaSegmentoRuta(
+-                      segmento,
+-                      indice,
+-                      segmentos.length,
+-                      datosUsuario?.ejecucionActual ?? null,
+-                    )}
+-                  </button>
++      <nav
++        aria-label="Ruta actual"
++        className="flex flex-wrap items-center gap-1.5 text-sm text-ink-500"
++      >
++        <button
++          type="button"
++          onClick={() => onNavegarRuta("")}
++          className="rounded px-1 font-semibold text-ink-700 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++        >
++          {nombreRaiz}
++        </button>
++        {segmentos.map((segmento, indice) => {
++          const destino = `${segmentos.slice(0, indice + 1).join("/")}/`;
++          const esUltimo = indice === segmentos.length - 1;
++          const etiqueta = etiquetaSegmentoRuta(
++            segmento,
++            indice,
++            segmentos.length,
++            datosUsuario?.ejecucionActual ?? null,
++          );
++          return (
++            <span key={destino} className="inline-flex items-center gap-1.5">
++              <span aria-hidden="true" className="text-ink-300">
++                /
++              </span>
++              {esUltimo ? (
++                <span aria-current="page" className="text-ink-800">
++                  {etiqueta}
+                 </span>
+-              );
+-            })}
+-          </nav>
+-          {mostrarRutaTecnica && (
+-            <p className="mt-2 truncate font-mono text-xs text-ink-400">
+-              /{datos.prefijoBase}
+-              {datos.ruta}
+-            </p>
+-          )}
+-          {!esCarpetaEjecucion &&
+-            urlDescargarTodo &&
+-            datos.archivos.length > 0 &&
+-            datos.ruta && (
+-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand-100 bg-brand-50/40 px-4 py-3">
+-                <p className="text-sm font-semibold text-ink-800">
+-                  {datos.archivos.length}{" "}
+-                  {datos.archivos.length === 1 ? "archivo" : "archivos"} ·{" "}
+-                  {formatearTamano(
+-                    datos.archivos.reduce(
+-                      (total, archivo) => total + archivo.tamano,
+-                      0,
+-                    ),
+-                  )}
+-                </p>
+-                <Tooltip contenido="Descarga esta carpeta completa en un ZIP.">
+-                  <Button asChild size="sm">
+-                    <a href={urlDescargarTodo}>
+-                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+-                      Descargar carpeta (.zip)
+-                    </a>
+-                  </Button>
+-                </Tooltip>
+-              </div>
+-            )}
++              ) : (
++                <button
++                  type="button"
++                  onClick={() => onNavegarRuta(destino)}
++                  className="rounded px-1 font-medium text-ink-600 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
++                >
++                  {etiqueta}
++                </button>
++              )}
++            </span>
++          );
++        })}
++      </nav>
++
++      {datos && !error && !cargando && totalElementos > 0 && (
++        <div className="flex flex-wrap items-end gap-2">
++          <label htmlFor={idBusqueda} className="sr-only">
++            Buscar en esta carpeta
++          </label>
++          <div className="relative min-w-[240px] flex-1">
++            <Search
++              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
++              aria-hidden="true"
++            />
++            <Input
++              id={idBusqueda}
++              type="search"
++              value={busqueda}
++              placeholder="Buscar en esta carpeta"
++              className="pl-9"
++              onChange={(evento) => setBusqueda(evento.target.value)}
++            />
++          </div>
++          <label htmlFor={`${idBusqueda}-orden`} className="sr-only">
++            Ordenar por
++          </label>
++          <span className="pb-2 text-[13px] text-ink-500">Ordenar</span>
++          <Select
++            id={`${idBusqueda}-orden`}
++            value={orden}
++            aria-label="Ordenar por"
++            onChange={(evento) => setOrden(evento.target.value as Orden)}
++          >
++            <option value="nombre">Nombre</option>
++            <option value="fecha">Fecha</option>
++            <option value="tamano">Tamaño</option>
++          </Select>
+         </div>
+       )}
+ 
+-      {cargando && <EstadoCargando />}
+-      {error && (
+-        <p
+-          role="alert"
+-          className="mt-5 rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700"
+-        >
+-          {error}
++      {cargando ? (
++        <TablaCargando />
++      ) : error ? (
++        <ErrorExplorador
++          error={error}
++          onReintentar={onReintentar}
++          onVolver={onVolverError}
++        />
++      ) : elementosVisibles === 0 && consulta ? (
++        <div className="rounded-lg border border-dashed border-line-300 p-8 text-center">
++          <p className="text-sm font-medium text-ink-700">
++            No hay coincidencias
++          </p>
++          <Button
++            variant="outline"
++            size="sm"
++            className="mt-3"
++            onClick={() => setBusqueda("")}
++          >
++            Limpiar búsqueda
++          </Button>
++        </div>
++      ) : totalElementos === 0 && !esCarpetaEjecucion ? (
++        <p className="rounded-lg border border-dashed border-line-300 p-8 text-center text-sm text-ink-500">
++          Esta carpeta está vacía.
+         </p>
+-      )}
+-
+-      {datos && !error && (
+-        <div className="mt-5 space-y-2">
+-          {datos.carpetas.map((carpeta) => {
+-            const ejecucion = ejecucionPorCarpeta.get(carpeta);
+-            const nombreCarpeta = carpeta.replace(/\/$/, "");
+-            const pareceEjecucion = esUuid(nombreCarpeta);
+-            return (
+-              <div
+-                key={carpeta}
+-                className="group flex w-full items-center gap-2 rounded-md border border-line-200 bg-surface p-1.5 transition hover:border-brand-200 hover:bg-brand-50/30"
+-              >
+-                <Tooltip contenido={`Abrir carpeta ${nombreCarpeta}`}>
++      ) : (
++        <Table aria-label={`Contenido de ${titulo}`}>
++          <TableHeader>
++            <TableRow>
++              <TableHead className="w-[46%]" style={ENCABEZADO}>
++                Nombre
++              </TableHead>
++              <TableHead className="w-[14%]" style={ENCABEZADO}>
++                Formato
++              </TableHead>
++              <TableHead className="w-[12%]" style={ENCABEZADO}>
++                Tamaño
++              </TableHead>
++              <TableHead className="w-[16%]" style={ENCABEZADO}>
++                Fecha
++              </TableHead>
++              <TableHead className="w-[12%] text-right" style={ENCABEZADO}>
++                Acciones
++              </TableHead>
++            </TableRow>
++          </TableHeader>
++          <TableBody>
++            {carpetasVisibles.map((carpeta) => (
++              <TableRow key={`carpeta:${carpeta.clave}`}>
++                <TableCell className="align-top">
+                   <button
+                     type="button"
+-                    onClick={() => onAbrirCarpeta(carpeta)}
+-                    className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded px-2.5 py-2 text-left"
++                    onClick={carpeta.abrir}
++                    className="flex items-start gap-2 text-left font-medium text-ink-800 hover:text-brand-700 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                   >
+-                    <span className="flex min-w-0 items-center gap-3">
+-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-brand-700">
+-                        <Icon name="folder" size="sm" />
+-                      </span>
+-                      <span className="min-w-0">
+-                        <span className="flex flex-wrap items-center gap-2">
+-                          <span className="truncate font-semibold text-ink-800">
+-                            {ejecucion
+-                              ? formatearFechaISO(ejecucion.ejecutadoEn)
+-                              : pareceEjecucion
+-                                ? `Ejecución ${abreviarUuid(nombreCarpeta)}`
+-                                : nombreCarpeta}
+-                          </span>
+-                          {ejecucion?.esMasReciente && (
+-                            <span className="rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-700">
+-                              Más reciente
+-                            </span>
+-                          )}
+-                        </span>
+-                        {(ejecucion || pareceEjecucion) && (
+-                          <span className="mt-0.5 block text-xs text-ink-500">
+-                            {ejecucion
+-                              ? "Ejecución del reporte"
+-                              : "Sin fecha registrada"}
+-                          </span>
+-                        )}
+-                      </span>
+-                    </span>
+-                    <Icon
+-                      name="chev"
+-                      size="sm"
+-                      className="rotate-180 text-ink-300 group-hover:text-brand-600"
++                    <Folder
++                      className="mt-0.5 h-4 w-4 shrink-0 text-ink-400"
++                      aria-hidden="true"
+                     />
++                    <span className="break-words">{carpeta.nombre}</span>
+                   </button>
+-                </Tooltip>
+-                {puedeEliminar && !pareceEjecucion && (
+-                  <Tooltip contenido="Elimina esta carpeta y todo su contenido.">
+-                    <button
+-                      type="button"
+-                      onClick={() => onEliminarCarpeta?.(carpeta)}
+-                      className="inline-flex shrink-0 items-center gap-1.5 rounded px-3 py-2 text-sm font-semibold text-danger-600 hover:bg-danger-50"
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  Carpeta
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  —
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  {carpeta.fecha ? formatearFechaISO(carpeta.fecha) : "—"}
++                </TableCell>
++                <TableCell className="align-top text-right">
++                  <div className="flex justify-end gap-1">
++                    <Button variant="ghost" size="sm" onClick={carpeta.abrir}>
++                      Abrir
++                    </Button>
++                    {carpeta.eliminar && (
++                      <MenuAcciones
++                        etiqueta={carpeta.nombre}
++                        abierto={menuAbierto === carpeta.clave}
++                        onAbrir={() => setMenuAbierto(carpeta.clave)}
++                        onCerrar={() => setMenuAbierto(null)}
++                        onEliminar={carpeta.eliminar}
++                      />
++                    )}
++                  </div>
++                </TableCell>
++              </TableRow>
++            ))}
++            {archivosVisibles.map((archivo) => (
++              <TableRow key={`archivo:${archivo.clave}`}>
++                <TableCell className="align-top">
++                  <span className="flex items-start gap-2">
++                    {iconoArchivo(archivo.archivo)}
++                    <span className="break-words font-medium text-ink-800">
++                      {archivo.nombre}
++                    </span>
++                  </span>
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  {formatoArchivo(archivo.archivo)}
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  {formatearTamano(archivo.tamano)}
++                </TableCell>
++                <TableCell className="align-top text-[13px] text-ink-500">
++                  {archivo.fecha ? formatearFechaISO(archivo.fecha) : "—"}
++                </TableCell>
++                <TableCell className="align-top text-right">
++                  <div className="flex justify-end gap-1">
++                    <Button
++                      variant="ghost"
++                      size="sm"
++                      className="whitespace-nowrap"
++                      disabled={descargando !== null}
++                      aria-busy={descargando === archivo.clave}
++                      onClick={() => void descargarArchivo(archivo.nombre)}
+                     >
+-                      <Icon name="trash" size="sm" /> Eliminar
+-                    </button>
+-                  </Tooltip>
+-                )}
+-              </div>
+-            );
+-          })}
+-
+-          {!esCarpetaEjecucion &&
+-            datos.archivos.map((archivo) => (
+-              <FilaArchivo
+-                key={archivo.nombre}
+-                archivo={archivo}
+-                puedeEliminar={puedeEliminar}
+-                onDescargar={onDescargar}
+-                onEliminarArchivo={onEliminarArchivo}
+-              />
++                      <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
++                      {descargando === archivo.clave
++                        ? "Solicitando…"
++                        : "Descargar"}
++                    </Button>
++                    {archivo.eliminar && (
++                      <MenuAcciones
++                        etiqueta={archivo.nombre}
++                        abierto={menuAbierto === archivo.clave}
++                        onAbrir={() => setMenuAbierto(archivo.clave)}
++                        onCerrar={() => setMenuAbierto(null)}
++                        onEliminar={archivo.eliminar}
++                      />
++                    )}
++                  </div>
++                </TableCell>
++              </TableRow>
+             ))}
++          </TableBody>
++        </Table>
++      )}
+ 
+-          {esCarpetaEjecucion && datosUsuario?.ejecucionActual && (
+-            <PartesEnCarpeta
+-              ejecucionId={datosUsuario.ejecucionActual.ejecucionId}
+-              resumen={descargaPorId.get(
+-                datosUsuario.ejecucionActual.ejecucionId,
+-              )}
+-              onAbrirEjecucion={onAbrirEjecucion}
+-              tenantId={tenantId}
+-              usuarioId={usuarioId}
+-            />
+-          )}
+-
+-          {!esCarpetaEjecucion &&
+-            datos.carpetas.length === 0 &&
+-            datos.archivos.length === 0 && (
+-              <div className="rounded-md border border-dashed border-line-300 p-6 text-center text-sm text-ink-500">
+-                Esta carpeta está vacía.
+-              </div>
+-            )}
+-        </div>
++      {esCarpetaEjecucion && datosUsuario?.ejecucionActual && (
++        <PartesEnCarpeta
++          ejecucionId={datosUsuario.ejecucionActual.ejecucionId}
++          resumen={descargaPorId.get(datosUsuario.ejecucionActual.ejecucionId)}
++          onAbrirEjecucion={onAbrirEjecucion}
++          tenantId={tenantId}
++          usuarioId={usuarioId}
++        />
+       )}
+     </section>
+   );
+ }
+ 
+-function FilaArchivo({
+-  archivo,
+-  puedeEliminar,
+-  onDescargar,
+-  onEliminarArchivo,
++const ENCABEZADO = { textTransform: "none" as const, letterSpacing: "normal" };
++
++function TablaCargando() {
++  return (
++    <Table aria-hidden="true">
++      <TableHeader>
++        <TableRow>
++          {["Nombre", "Formato", "Tamaño", "Fecha", "Acciones"].map(
++            (columna) => (
++              <TableHead key={columna} style={ENCABEZADO}>
++                {columna}
++              </TableHead>
++            ),
++          )}
++        </TableRow>
++      </TableHeader>
++      <TableBody>
++        {[1, 2, 3, 4].map((fila) => (
++          <TableRow key={fila}>
++            <TableCell colSpan={5}>
++              <Skeleton className="h-8 w-full" />
++            </TableCell>
++          </TableRow>
++        ))}
++      </TableBody>
++    </Table>
++  );
++}
++
++function ErrorExplorador({
++  error,
++  onReintentar,
++  onVolver,
+ }: {
+-  archivo: ArchivoExploradorGcs;
+-  puedeEliminar: boolean;
+-  onDescargar: (nombre: string) => Promise<void>;
+-  onEliminarArchivo?: (nombre: string) => void;
++  error: ErrorSeccion;
++  onReintentar?: () => void;
++  onVolver?: () => void;
+ }) {
+   return (
+-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line-200 px-4 py-3">
+-      <div className="flex min-w-0 items-center gap-3">
+-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-ink-500">
+-          <Icon name="file-text" size="sm" />
+-        </span>
+-        <div className="min-w-0">
+-          <p className="truncate text-sm font-semibold text-ink-800">
+-            {archivo.nombre}
+-          </p>
+-          <p className="mt-0.5 text-xs text-ink-500">
+-            {archivo.formato} · {formatearTamano(archivo.tamano)}
+-            {archivo.fecha ? ` · ${formatearFechaISO(archivo.fecha)}` : ""}
+-          </p>
+-        </div>
+-      </div>
+-      <div className="flex items-center gap-1">
+-        <Tooltip contenido="Descarga este archivo del almacenamiento.">
++    <div
++      role="alert"
++      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800"
++    >
++      <span className="flex items-center gap-2">
++        <CircleAlert className="h-4 w-4" aria-hidden="true" />
++        {error.mensaje}
++      </span>
++      {error.tipo === "consulta"
++        ? onReintentar && (
++            <Button variant="outline" size="sm" onClick={onReintentar}>
++              Reintentar
++            </Button>
++          )
++        : onVolver && (
++            <Button variant="outline" size="sm" onClick={onVolver}>
++              Volver
++            </Button>
++          )}
++    </div>
++  );
++}
++
++function MenuAcciones({
++  etiqueta,
++  abierto,
++  onAbrir,
++  onCerrar,
++  onEliminar,
++}: {
++  etiqueta: string;
++  abierto: boolean;
++  onAbrir: () => void;
++  onCerrar: () => void;
++  onEliminar: () => void;
++}) {
++  const ref = useRef<HTMLDivElement>(null);
++  const primerElemento = useRef<HTMLButtonElement>(null);
++  useEffect(() => {
++    if (abierto) primerElemento.current?.focus();
++  }, [abierto]);
++  useEffect(() => {
++    if (!abierto) return;
++    const fuera = (evento: MouseEvent) => {
++      if (ref.current && !ref.current.contains(evento.target as Node))
++        onCerrar();
++    };
++    const alEscape = (evento: KeyboardEvent) => {
++      if (evento.key === "Escape") onCerrar();
++    };
++    document.addEventListener("mousedown", fuera);
++    document.addEventListener("keydown", alEscape);
++    return () => {
++      document.removeEventListener("mousedown", fuera);
++      document.removeEventListener("keydown", alEscape);
++    };
++  }, [abierto, onCerrar]);
++  return (
++    <div ref={ref} className="relative">
++      <Button
++        variant="ghost"
++        size="sm"
++        aria-label={`Más acciones para ${etiqueta}`}
++        aria-haspopup="menu"
++        aria-expanded={abierto}
++        onClick={abierto ? onCerrar : onAbrir}
++      >
++        <Ellipsis className="h-4 w-4" aria-hidden="true" />
++      </Button>
++      {abierto && (
++        <div
++          role="menu"
++          className="absolute right-0 top-full z-20 mt-1 min-w-40 rounded-md border border-line-200 bg-surface p-1 shadow-panel"
++        >
+           <button
++            ref={primerElemento}
+             type="button"
+-            className="rounded px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+-            onClick={() => void onDescargar(archivo.nombre)}
++            role="menuitem"
++            onClick={() => {
++              onCerrar();
++              onEliminar();
++            }}
++            className="flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-sm text-danger-700 hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+           >
+-            <span className="inline-flex items-center gap-1.5">
+-              <Icon name="download" size="sm" /> Descargar
+-            </span>
++            <Trash2 className="h-4 w-4" aria-hidden="true" />
++            Eliminar
+           </button>
+-        </Tooltip>
+-        {puedeEliminar && (
+-          <Tooltip contenido="Elimina este archivo de forma permanente.">
+-            <button
+-              type="button"
+-              className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-semibold text-danger-600 hover:bg-danger-50"
+-              onClick={() => onEliminarArchivo?.(archivo.nombre)}
+-            >
+-              <Icon name="trash" size="sm" /> Eliminar
+-            </button>
+-          </Tooltip>
+-        )}
+-      </div>
++        </div>
++      )}
+     </div>
+   );
+ }
+ 
++function iconoArchivo(archivo: ArchivoExploradorGcs) {
++  const formato = formatoArchivo(archivo);
++  const Icono =
++    formato.includes("comprimido") || formato === "ZIP" || formato === "Parquet"
++      ? FileArchive
++      : FileText;
++  return (
++    <Icono
++      className="mt-0.5 h-4 w-4 shrink-0 text-ink-400"
++      aria-hidden="true"
++    />
++  );
++}
++
++function formatoArchivo(archivo: ArchivoExploradorGcs) {
++  const nombre = archivo.nombre.toLowerCase();
++  if (nombre.endsWith(".csv.gz")) return "CSV comprimido";
++  if (nombre.endsWith(".zip")) return "ZIP";
++  if (nombre.endsWith(".csv")) return "CSV";
++  if (nombre.endsWith(".parquet")) return "Parquet";
++  return archivo.formato === "CSV.GZ" ? "CSV comprimido" : archivo.formato;
++}
++
++function normalizar(valor: string) {
++  return valor
++    .normalize("NFD")
++    .replace(/\p{M}+/gu, "")
++    .toLowerCase();
++}
++
+ function PartesEnCarpeta({
+   ejecucionId,
+   resumen,
+diff --git a/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx b/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx
+index 80638c4..85cc147 100644
+--- a/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/lista-ejecuciones-descarga.tsx
+@@ -97,13 +97,22 @@ export function ListaEjecucionesDescarga({
+               </TableCell>
+               <TableCell>
+                 <div className="flex flex-wrap items-center gap-1.5">
+-                  <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
+-                  {resultado &&
+-                    ejecucion.resultado?.estado !== "error_parcial" && (
+-                      <span className="text-secondary text-ink-500">
+-                        {resultado.etiqueta}
+-                      </span>
+-                    )}
++                  <StatusBadge
++                    tono={
++                      resultado &&
++                      !activa &&
++                      ejecucion.resultado?.estado !== "error_parcial"
++                        ? resultado.tono
++                        : estado.tono
++                    }
++                    etiqueta={
++                      resultado &&
++                      !activa &&
++                      ejecucion.resultado?.estado !== "error_parcial"
++                        ? resultado.etiqueta
++                        : estado.etiqueta
++                    }
++                  />
+                 </div>
+               </TableCell>
+               <TableCell className="text-right tabular-nums">
+diff --git a/apps/web/src/modulos/descargas/componentes/vista-explorador-archivos.tsx b/apps/web/src/modulos/descargas/componentes/vista-explorador-archivos.tsx
+index be4e8af..93aee28 100644
+--- a/apps/web/src/modulos/descargas/componentes/vista-explorador-archivos.tsx
++++ b/apps/web/src/modulos/descargas/componentes/vista-explorador-archivos.tsx
+@@ -1,7 +1,7 @@
++import { ErrorClienteApi } from "@/compartido/api/cliente";
+ import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
+-import { Button } from "@/compartido/componentes/ui/button";
+ import { ConfirmDialog } from "@/compartido/componentes/ui/confirm-dialog";
+-import { Tooltip } from "@/compartido/componentes/ui/tooltip";
++
+ import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
+ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+ import { useEffect, useState } from "react";
+@@ -20,10 +20,45 @@ import {
+ import {
+   SeccionCarpetasUsuariosGcs,
+   SeccionExploradorGcs,
+-  rutaPadreRuta,
+ } from "../componentes/explorador-gcs";
+ import type { AmbitoExplorador } from "../hooks/use-navegacion-descargas";
+ 
++type ErrorSeccion = {
++  mensaje: string;
++  tipo: "consulta" | "acceso" | "noDisponible";
++};
++
++function errorSeccion(
++  error: unknown,
++  tipo: "carpeta" | "carpetas",
++): ErrorSeccion | null {
++  if (!error) return null;
++  if (error instanceof ErrorClienteApi) {
++    if (error.estado === 403) {
++      return {
++        mensaje:
++          tipo === "carpeta"
++            ? "No tienes acceso a esta carpeta"
++            : "No tienes acceso a las carpetas de usuarios",
++        tipo: "acceso",
++      };
++    }
++    if (error.estado === 404) {
++      return {
++        mensaje: "La carpeta ya no está disponible",
++        tipo: "noDisponible",
++      };
++    }
++  }
++  return {
++    mensaje:
++      tipo === "carpeta"
++        ? "No se pudo cargar la carpeta"
++        : "No se pudieron cargar las carpetas de usuarios",
++    tipo: "consulta",
++  };
++}
++
+ export function VistaExploradorArchivos({
+   tenantId,
+   usuarioId,
+@@ -107,8 +142,14 @@ export function VistaExploradorArchivos({
+         }),
+       ]);
+     },
+-    onError: (error: Error) =>
+-      mostrarError(error.message || "No se pudo eliminar el elemento."),
++    onError: (error: Error, pendiente) =>
++      mostrarError(
++        error instanceof ErrorClienteApi && error.estado === 404
++          ? "El elemento ya no está disponible."
++          : pendiente.tipo === "archivo"
++            ? "No se pudo eliminar el archivo."
++            : "No se pudo eliminar la carpeta.",
++      ),
+   });
+ 
+   useEffect(() => {
+@@ -133,9 +174,9 @@ export function VistaExploradorArchivos({
+       descargarDesdeEnlace(firmado);
+     } catch (error) {
+       mostrarError(
+-        error instanceof Error
+-          ? error.message
+-          : "No se pudo preparar la descarga.",
++        error instanceof ErrorClienteApi && error.estado === 404
++          ? "El archivo ya no está disponible."
++          : "No se pudo descargar el archivo.",
+       );
+     }
+   }
+@@ -151,9 +192,9 @@ export function VistaExploradorArchivos({
+       descargarDesdeEnlace(firmado);
+     } catch (error) {
+       mostrarError(
+-        error instanceof Error
+-          ? error.message
+-          : "No se pudo preparar la descarga.",
++        error instanceof ErrorClienteApi && error.estado === 404
++          ? "El archivo ya no está disponible."
++          : "No se pudo descargar el archivo.",
+       );
+     }
+   }
+@@ -165,49 +206,42 @@ export function VistaExploradorArchivos({
+           {(
+             [
+               ["personal", "Mi carpeta"],
+-              ["organizacion", "Almacenamiento de la organización"],
++              ["organizacion", "Organización"],
+             ] as const
+           ).map(([id, etiqueta]) => (
+-            <Tooltip
++            <button
+               key={id}
+-              contenido={
+-                id === "personal"
+-                  ? "Consulta únicamente tu carpeta privada."
+-                  : "Explora el almacenamiento técnico de la organización."
+-              }
++              type="button"
++              aria-pressed={ambito === id}
++              onClick={() => onCambiarAmbito(id)}
++              className={`rounded px-3 py-1.5 text-sm font-semibold transition-colors ${
++                ambito === id
++                  ? "bg-brand-50 text-brand-800"
++                  : "text-ink-500 hover:text-ink-800"
++              }`}
+             >
+-              <button
+-                type="button"
+-                aria-pressed={ambito === id}
+-                onClick={() => onCambiarAmbito(id)}
+-                className={`rounded px-3 py-1.5 text-sm font-semibold transition-colors ${
+-                  ambito === id
+-                    ? "bg-brand-50 text-brand-800"
+-                    : "text-ink-500 hover:text-ink-800"
+-                }`}
+-              >
+-                {etiqueta}
+-              </button>
+-            </Tooltip>
++              {etiqueta}
++            </button>
+           ))}
+         </div>
+       )}
+ 
+       {ambito === "personal" ? (
+         <SeccionExploradorGcs
+-          titulo="Mi carpeta"
+-          descripcion="Navega por tus carpetas y descarga los archivos disponibles."
+-          nombreRaiz={carpeta.data?.carpetaUsuario ?? "Tu carpeta"}
++          titulo="Contenido"
++          nombreRaiz="Mi carpeta"
++          rutaActual={rutaCarpeta}
+           datos={carpeta.data ?? null}
+           cargando={carpeta.isLoading}
+-          error={carpeta.error instanceof Error ? carpeta.error.message : null}
++          error={errorSeccion(carpeta.error, "carpeta")}
++          onReintentar={() => void carpeta.refetch()}
++          onVolverError={rutaCarpeta ? () => onIrCarpeta("") : undefined}
+           mostrarEjecucionesAmigables
+           ejecucionesAccesibles={ejecucionesAccesibles}
+           onNavegarRuta={onIrCarpeta}
+           onAbrirCarpeta={(carpetaRuta) =>
+             onIrCarpeta(`${rutaCarpeta}${carpetaRuta}`)
+           }
+-          onSubir={() => onIrCarpeta(rutaPadreRuta(rutaCarpeta))}
+           onDescargar={descargarArchivo}
+           puedeEliminar={puedeAdministrar}
+           urlDescargarTodo={urlZipCarpetaUsuarioGcs(rutaCarpeta)}
+@@ -233,30 +267,29 @@ export function VistaExploradorArchivos({
+         <>
+           <SeccionCarpetasUsuariosGcs
+             carpetas={carpetasUsuarios.data ?? []}
++            cargando={carpetasUsuarios.isLoading}
++            error={errorSeccion(carpetasUsuarios.error, "carpetas")}
++            onReintentar={() => void carpetasUsuarios.refetch()}
++            onVolver={() => onIrAlmacenamiento("")}
+             onAbrir={(carpetaUsuario) =>
+               onIrAlmacenamiento(`${carpetaUsuario}/`)
+             }
+           />
+           <SeccionExploradorGcs
+-            titulo="Almacenamiento de la organización"
+-            descripcion="Explora la estructura técnica del almacenamiento y revisa archivos fuera de los accesos de usuario."
+-            nombreRaiz="Raíz de reportes"
+-            mostrarBucket
+-            mostrarRutaTecnica
++            titulo="Archivos de la organización"
++            nombreRaiz="Organización"
++            rutaActual={rutaAlmacenamiento}
+             datos={explorador.data ?? null}
+             cargando={explorador.isLoading}
+-            error={
+-              explorador.error instanceof Error
+-                ? explorador.error.message
+-                : null
++            error={errorSeccion(explorador.error, "carpeta")}
++            onReintentar={() => void explorador.refetch()}
++            onVolverError={
++              rutaAlmacenamiento ? () => onIrAlmacenamiento("") : undefined
+             }
+             onNavegarRuta={onIrAlmacenamiento}
+             onAbrirCarpeta={(carpetaRuta) =>
+               onIrAlmacenamiento(`${rutaAlmacenamiento}${carpetaRuta}`)
+             }
+-            onSubir={() =>
+-              onIrAlmacenamiento(rutaPadreRuta(rutaAlmacenamiento))
+-            }
+             onDescargar={(nombre) =>
+               descargarArchivoAdministrativo(
+                 nombre,
+@@ -275,17 +308,17 @@ export function VistaExploradorArchivos({
+         variant="danger"
+         titulo={
+           eliminacion?.tipo === "carpeta"
+-            ? "¿Eliminar esta carpeta y todo su contenido?"
+-            : "¿Eliminar este archivo?"
++            ? "¿Eliminar carpeta?"
++            : "¿Eliminar archivo?"
+         }
+         mensaje={
+           eliminacion?.tipo === "carpeta"
+-            ? `Se eliminará "${eliminacion?.nombre}" y todos los archivos y subcarpetas que contiene. Esta acción no se puede deshacer.`
+-            : `¿Eliminar "${eliminacion?.nombre ?? ""}"? Esta acción no se puede deshacer.`
++            ? `Se eliminarán la carpeta "${eliminacion?.nombre}", sus archivos y subcarpetas. Esta acción no se puede deshacer.`
++            : `Se eliminará el archivo "${eliminacion?.nombre ?? ""}". Esta acción no se puede deshacer.`
+         }
+         confirmText={
+           eliminacion?.tipo === "carpeta"
+-            ? "Eliminar carpeta y todo su contenido"
++            ? "Eliminar carpeta"
+             : "Eliminar archivo"
+         }
+         confirmDisabled={eliminar.isPending}
+diff --git a/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx b/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx
+index 6d36c5b..70f2158 100644
+--- a/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx
++++ b/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx
+@@ -23,18 +23,13 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+ import { useEffect, useMemo, useState } from "react";
+ import { listarDescargasAdministracion } from "./api";
+ import { EstadoAcceso, EstadoVacio } from "./componentes/estado-descarga";
+-import { presentarEstadoAdministracion } from "./presentacion-administracion";
++import {
++  type CategoriaAdministracion,
++  presentarEstadoAdministracion,
++} from "./presentacion-administracion";
+ import { formatearFechaISO } from "./presentacion-ejecucion";
+ 
+-type EstadoFiltro =
+-  | "todos"
+-  | "disponibles"
+-  | "incompletos"
+-  | "activas"
+-  | "fallidas"
+-  | "canceladas"
+-  | "sin_registros"
+-  | "eliminadas";
++type EstadoFiltro = "todos" | CategoriaAdministracion;
+ type PeriodoFiltro = "todas" | "7" | "30" | "90";
+ type OrdenFiltro = "recientes" | "antiguas";
+ 
+@@ -78,7 +73,9 @@ const ESTADOS: Array<{ value: EstadoFiltro; label: string }> = [
+   { value: "fallidas", label: "Fallidas" },
+   { value: "canceladas", label: "Canceladas" },
+   { value: "sin_registros", label: "Sin registros" },
++  { value: "sin_archivos", label: "Sin archivos" },
+   { value: "eliminadas", label: "Archivos eliminados" },
++  { value: "desconocida", label: "Disponibilidad sin confirmar" },
+ ];
+ 
+ const PERIODOS: Array<{ value: PeriodoFiltro; label: string }> = [
+@@ -125,34 +122,6 @@ function normalizar(valor: string): string {
+     .toLowerCase();
+ }
+ 
+-function coincideEstado(
+-  ejecucion: ResumenDescargaEjecucion,
+-  filtro: EstadoFiltro,
+-): boolean {
+-  const resultado = ejecucion.resultado?.estado;
+-  switch (filtro) {
+-    case "disponibles":
+-      return resultado === "disponible";
+-    case "incompletos":
+-      return resultado === "error_parcial";
+-    case "activas":
+-      return (
+-        ["preparando", "iniciada", "cancelando"].includes(ejecucion.estado) ||
+-        resultado === "pendiente"
+-      );
+-    case "fallidas":
+-      return ejecucion.estado === "error" || ejecucion.estado === "fallida";
+-    case "canceladas":
+-      return ejecucion.estado === "detenida";
+-    case "sin_registros":
+-      return resultado === "sin_archivos";
+-    case "eliminadas":
+-      return resultado === "eliminado";
+-    default:
+-      return true;
+-  }
+-}
+-
+ function enlaceAdministracion(
+   ejecucionId: string,
+   filtros: Filtros,
+@@ -245,7 +214,12 @@ export function PaginaAdministracionDescargas() {
+           item.propietarioCorreo !== filtros.usuario
+         )
+           return false;
+-        if (!coincideEstado(item, filtros.estado)) return false;
++        if (
++          filtros.estado !== "todos" &&
++          presentarEstadoAdministracion(item).categoria !== filtros.estado
++        ) {
++          return false;
++        }
+         if (dias != null) {
+           const creado = new Date(item.creadoEn).getTime();
+           if (!Number.isFinite(creado) || creado < hoy - dias * 86_400_000) {
+@@ -276,7 +250,9 @@ export function PaginaAdministracionDescargas() {
+     filtros.estado !== "todos" ||
+     filtros.usuario !== "todos" ||
+     filtros.periodo !== "todas";
+-  const limpiar = () => setFiltros(FILTROS_INICIALES);
++  const mostrarLimpiar = hayFiltros;
++  const limpiar = () =>
++    setFiltros((actual) => ({ ...FILTROS_INICIALES, orden: actual.orden }));
+   const cambiar = (cambio: Partial<Filtros>) =>
+     setFiltros((actual) => ({ ...actual, ...cambio, pagina: 1 }));
+ 
+@@ -316,8 +292,10 @@ export function PaginaAdministracionDescargas() {
+               id="admin-buscar"
+               type="search"
+               value={filtros.q}
+-              disabled={consulta.isLoading}
+-              placeholder="Buscar reporte, usuario o correo"
++              disabled={
++                consulta.isLoading || (consulta.isError && datos.length === 0)
++              }
++              placeholder="Buscar reporte o correo"
+               onChange={(evento) => cambiar({ q: evento.target.value })}
+             />
+           </label>
+@@ -330,7 +308,9 @@ export function PaginaAdministracionDescargas() {
+               id="admin-usuario"
+               className="w-[240px]"
+               value={filtros.usuario}
+-              disabled={consulta.isLoading}
++              disabled={
++                consulta.isLoading || (consulta.isError && datos.length === 0)
++              }
+               onChange={(evento) => cambiar({ usuario: evento.target.value })}
+             >
+               <option value="todos">Todos</option>
+@@ -353,7 +333,9 @@ export function PaginaAdministracionDescargas() {
+               id="admin-estado"
+               className="w-[210px]"
+               value={filtros.estado}
+-              disabled={consulta.isLoading}
++              disabled={
++                consulta.isLoading || (consulta.isError && datos.length === 0)
++              }
+               onChange={(evento) =>
+                 cambiar({ estado: evento.target.value as EstadoFiltro })
+               }
+@@ -374,7 +356,9 @@ export function PaginaAdministracionDescargas() {
+               id="admin-periodo"
+               className="w-[170px]"
+               value={filtros.periodo}
+-              disabled={consulta.isLoading}
++              disabled={
++                consulta.isLoading || (consulta.isError && datos.length === 0)
++              }
+               onChange={(evento) =>
+                 cambiar({ periodo: evento.target.value as PeriodoFiltro })
+               }
+@@ -395,7 +379,9 @@ export function PaginaAdministracionDescargas() {
+               id="admin-orden"
+               className="w-[160px]"
+               value={filtros.orden}
+-              disabled={consulta.isLoading}
++              disabled={
++                consulta.isLoading || (consulta.isError && datos.length === 0)
++              }
+               onChange={(evento) =>
+                 cambiar({ orden: evento.target.value as OrdenFiltro })
+               }
+@@ -404,12 +390,22 @@ export function PaginaAdministracionDescargas() {
+               <option value="antiguas">Más antiguas</option>
+             </Select>
+           </label>
+-          {hayFiltros && !(datos.length > 0 && filtrados.length === 0) && (
+-            <Button variant="ghost" size="sm" onClick={limpiar}>
+-              Limpiar filtros
+-            </Button>
+-          )}
++          <Button
++            variant="ghost"
++            size="sm"
++            className="shrink-0"
++            disabled={!mostrarLimpiar}
++            onClick={limpiar}
++          >
++            Limpiar filtros
++          </Button>
+         </div>
++        {!consulta.isLoading && !consulta.isError && datos.length > 0 && (
++          <p className="mt-2 text-[13px] text-ink-500">
++            {filtrados.length}{" "}
++            {filtrados.length === 1 ? "ejecución" : "ejecuciones"}
++          </p>
++        )}
+       </section>
+ 
+       {consulta.isError && datos.length > 0 && (
+@@ -433,24 +429,12 @@ export function PaginaAdministracionDescargas() {
+       ) : consulta.isError && datos.length === 0 ? (
+         <ErrorState
+           titulo="No se pudieron cargar las ejecuciones"
+-          descripcion="La consulta no se completó."
+           onReintentar={() => void consulta.refetch()}
+         />
+       ) : datos.length === 0 ? (
+-        <EstadoVacio
+-          titulo="No hay ejecuciones de otros usuarios"
+-          descripcion="Cuando otros usuarios generen resultados aparecerán aquí."
+-        />
++        <EstadoVacio titulo="No hay ejecuciones de otros usuarios" />
+       ) : filtrados.length === 0 ? (
+-        <EstadoVacio
+-          titulo="No hay ejecuciones para estos filtros"
+-          descripcion="Ajusta la búsqueda o el estado seleccionado."
+-          accion={
+-            <Button variant="outline" onClick={limpiar}>
+-              Limpiar filtros
+-            </Button>
+-          }
+-        />
++        <EstadoVacio titulo="No hay ejecuciones para estos filtros" />
+       ) : (
+         <div className="space-y-3">
+           <Table aria-label="Ejecuciones de otros usuarios">
+diff --git a/apps/web/src/modulos/descargas/pagina-descargas.test.tsx b/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
+index 991e6b0..cff5002 100644
+--- a/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
++++ b/apps/web/src/modulos/descargas/pagina-descargas.test.tsx
+@@ -107,6 +107,7 @@ const propia = ejecucion({
+   flujoIdQlik: "df-1",
+   reporteNombre: "Ventas propias",
+   filasExportadas: "99999999999999999999",
++  archivosExistentes: true,
+   resultado: {
+     estado: "disponible",
+     partesDescarga: 2,
+@@ -119,6 +120,7 @@ const compartida = ejecucion({
+   creadoPorUsuarioId: "44444444-4444-4444-8444-444444444444",
+   propietarioCorreo: "ana@empresa.com",
+   reporteNombre: "Compartido finanzas",
++  archivosExistentes: true,
+   resultado: {
+     estado: "disponible",
+     partesDescarga: 1,
+@@ -878,6 +880,7 @@ test("administración muestra una tabla con acciones según el estado", async ()
+       id: "a-1",
+       reporteNombre: "Reporte disponible",
+       estado: "completada",
++      archivosExistentes: true,
+       resultado: { estado: "disponible" },
+     }),
+     ejecucion({
+@@ -910,6 +913,7 @@ test("administración filtra por reporte y conserva el estado de filtros", async
+       id: "a-1",
+       reporteNombre: "Cartera de clientes",
+       estado: "completada",
++      archivosExistentes: true,
+       resultado: { estado: "disponible" },
+     }),
+     ejecucion({
+@@ -945,6 +949,7 @@ test("administración pagina de 25 en 25 y conserva el total cargado", async ()
+       reporteNombre: `Reporte ${indice + 1}`,
+       creadoEn: `2026-12-${String((indice % 9) + 1).padStart(2, "0")}T10:00:00.000Z`,
+       estado: "completada",
++      archivosExistentes: true,
+       resultado: { estado: "disponible" },
+     }),
+   );
+diff --git a/apps/web/src/modulos/descargas/presentacion-administracion.test.ts b/apps/web/src/modulos/descargas/presentacion-administracion.test.ts
+index c347242..faaa600 100644
+--- a/apps/web/src/modulos/descargas/presentacion-administracion.test.ts
++++ b/apps/web/src/modulos/descargas/presentacion-administracion.test.ts
+@@ -25,11 +25,17 @@ test("distingue disponibilidad, progreso y fallo con acciones contextuales", ()
+     etiqueta: "Procesando datos",
+     accion: "Ver progreso",
+   });
++  expect(
++    presentarEstadoAdministracion({
++      ...ejecucion("completada", { estado: "disponible" }),
++      archivosExistentes: true,
++    }),
++  ).toMatchObject({ etiqueta: "Archivos disponibles", accion: "Ver archivos" });
+   expect(
+     presentarEstadoAdministracion(
+       ejecucion("completada", { estado: "disponible" }),
+     ),
+-  ).toMatchObject({ etiqueta: "Archivos disponibles", accion: "Ver archivos" });
++  ).toMatchObject({ etiqueta: "Disponibilidad sin confirmar" });
+   expect(
+     presentarEstadoAdministracion(
+       ejecucion("completada", { estado: "error_parcial" }),
+@@ -48,9 +54,20 @@ test("distingue disponibilidad, progreso y fallo con acciones contextuales", ()
+   });
+   expect(
+     presentarEstadoAdministracion(
+-      ejecucion("completada", { estado: "sin_archivos" }),
++      ejecucion("completada", {
++        estado: "sin_archivos",
++        filasExportadas: "0",
++      }),
+     ),
+   ).toMatchObject({ etiqueta: "Sin registros", accion: "Ver detalle" });
++  expect(
++    presentarEstadoAdministracion(
++      ejecucion("completada", {
++        estado: "sin_archivos",
++        filasExportadas: "1284500",
++      }),
++    ),
++  ).toMatchObject({ etiqueta: "Sin archivos", accion: "Ver detalle" });
+   expect(presentarEstadoAdministracion(ejecucion("error"))).toMatchObject({
+     etiqueta: "Fallida",
+     accion: "Ver detalle",
+@@ -59,11 +76,14 @@ test("distingue disponibilidad, progreso y fallo con acciones contextuales", ()
+     etiqueta: "Cancelada",
+     accion: "Ver detalle",
+   });
++  expect(
++    presentarEstadoAdministracion(ejecucion("error", { estado: "pendiente" })),
++  ).toMatchObject({ etiqueta: "Fallida", categoria: "fallidas" });
+ });
+ 
+ test("no presenta una ejecución completada sin resultado como éxito", () => {
+   expect(presentarEstadoAdministracion(ejecucion("completada"))).toMatchObject({
+-    etiqueta: "Disponibilidad desconocida",
++    etiqueta: "Disponibilidad sin confirmar",
+     accion: "Ver detalle",
+   });
+ });
+diff --git a/apps/web/src/modulos/descargas/presentacion-administracion.ts b/apps/web/src/modulos/descargas/presentacion-administracion.ts
+index 7ae7d2e..f1fd52b 100644
+--- a/apps/web/src/modulos/descargas/presentacion-administracion.ts
++++ b/apps/web/src/modulos/descargas/presentacion-administracion.ts
+@@ -7,10 +7,28 @@ export type AccionAdministracion =
+   | "Ver resultados"
+   | "Ver detalle";
+ 
++export type CategoriaAdministracion =
++  | "disponibles"
++  | "incompletos"
++  | "activas"
++  | "fallidas"
++  | "canceladas"
++  | "sin_registros"
++  | "sin_archivos"
++  | "eliminadas"
++  | "desconocida";
++
+ export interface EstadoAdministracion {
+   etiqueta: string;
+   tono: TonoEstadoDescarga;
+   accion: AccionAdministracion;
++  categoria: CategoriaAdministracion;
++}
++
++function sinRegistrosConfirmado(ejecucion: ResumenDescargaEjecucion) {
++  const filas =
++    ejecucion.filasExportadas ?? ejecucion.resultado?.filasExportadas ?? null;
++  return filas != null && /^0+$/.test(filas);
+ }
+ 
+ export function presentarEstadoAdministracion(
+@@ -19,19 +37,35 @@ export function presentarEstadoAdministracion(
+   const resultado = ejecucion.resultado?.estado;
+ 
+   if (ejecucion.estado === "error" || ejecucion.estado === "fallida") {
+-    return { etiqueta: "Fallida", tono: "error", accion: "Ver detalle" };
++    return {
++      etiqueta: "Fallida",
++      tono: "error",
++      accion: "Ver detalle",
++      categoria: "fallidas",
++    };
+   }
+   if (ejecucion.estado === "detenida") {
+-    return { etiqueta: "Cancelada", tono: "neutral", accion: "Ver detalle" };
++    return {
++      etiqueta: "Cancelada",
++      tono: "neutral",
++      accion: "Ver detalle",
++      categoria: "canceladas",
++    };
+   }
+   if (ejecucion.estado === "preparando") {
+-    return { etiqueta: "En espera", tono: "progreso", accion: "Ver progreso" };
++    return {
++      etiqueta: "En espera",
++      tono: "progreso",
++      accion: "Ver progreso",
++      categoria: "activas",
++    };
+   }
+   if (ejecucion.estado === "iniciada") {
+     return {
+       etiqueta: "Procesando datos",
+       tono: "progreso",
+       accion: "Ver progreso",
++      categoria: "activas",
+     };
+   }
+   if (ejecucion.estado === "cancelando") {
+@@ -39,13 +73,7 @@ export function presentarEstadoAdministracion(
+       etiqueta: "Cancelación solicitada",
+       tono: "progreso",
+       accion: "Ver progreso",
+-    };
+-  }
+-  if (resultado === "disponible") {
+-    return {
+-      etiqueta: "Archivos disponibles",
+-      tono: "exito",
+-      accion: "Ver archivos",
++      categoria: "activas",
+     };
+   }
+   if (resultado === "error_parcial") {
+@@ -53,6 +81,15 @@ export function presentarEstadoAdministracion(
+       etiqueta: "Resultados incompletos",
+       tono: "progreso",
+       accion: "Ver resultados",
++      categoria: "incompletos",
++    };
++  }
++  if (resultado === "eliminado") {
++    return {
++      etiqueta: "Archivos eliminados",
++      tono: "neutral",
++      accion: "Ver detalle",
++      categoria: "eliminadas",
+     };
+   }
+   if (resultado === "pendiente") {
+@@ -60,32 +97,65 @@ export function presentarEstadoAdministracion(
+       etiqueta: "Preparando archivos",
+       tono: "progreso",
+       accion: "Ver progreso",
++      categoria: "activas",
+     };
+   }
+-  if (resultado === "sin_archivos") {
++  if (resultado === "disponible") {
++    const archivosDeclarados = ejecucion.archivos?.length ?? 0;
++    const disponiblesConfirmados =
++      ejecucion.archivosExistentes === true ||
++      (ejecucion.archivosExistentes !== false && archivosDeclarados > 0);
++    if (!disponiblesConfirmados) {
++      return {
++        etiqueta: "Disponibilidad sin confirmar",
++        tono: "neutral",
++        accion: "Ver detalle",
++        categoria: "desconocida",
++      };
++    }
+     return {
+-      etiqueta: "Sin registros",
+-      tono: "neutral",
+-      accion: "Ver detalle",
++      etiqueta: "Archivos disponibles",
++      tono: "exito",
++      accion: "Ver archivos",
++      categoria: "disponibles",
+     };
+   }
+-  if (resultado === "eliminado") {
++  if (resultado === "sin_archivos") {
++    if (sinRegistrosConfirmado(ejecucion)) {
++      return {
++        etiqueta: "Sin registros",
++        tono: "neutral",
++        accion: "Ver detalle",
++        categoria: "sin_registros",
++      };
++    }
+     return {
+-      etiqueta: "Archivos eliminados",
++      etiqueta: "Sin archivos",
+       tono: "neutral",
+       accion: "Ver detalle",
++      categoria: "sin_archivos",
+     };
+   }
+   if (ejecucion.estado === "completada") {
++    if (ejecucion.archivosExistentes === false) {
++      return {
++        etiqueta: "Sin archivos",
++        tono: "neutral",
++        accion: "Ver detalle",
++        categoria: "sin_archivos",
++      };
++    }
+     return {
+-      etiqueta: "Disponibilidad desconocida",
++      etiqueta: "Disponibilidad sin confirmar",
+       tono: "neutral",
+       accion: "Ver detalle",
++      categoria: "desconocida",
+     };
+   }
+   return {
+     etiqueta: "Estado desconocido",
+     tono: "neutral",
+     accion: "Ver detalle",
++    categoria: "desconocida",
+   };
+ }
+diff --git a/apps/web/src/modulos/descargas/presentacion-ejecucion.ts b/apps/web/src/modulos/descargas/presentacion-ejecucion.ts
+index 8f1e78c..0d311c2 100644
+--- a/apps/web/src/modulos/descargas/presentacion-ejecucion.ts
++++ b/apps/web/src/modulos/descargas/presentacion-ejecucion.ts
+@@ -47,7 +47,11 @@ const ESTADOS_EJECUCION: Record<string, EstadoDescargaPresentado> = {
+     tono: "progreso",
+     activo: true,
+   },
+-  cancelando: { etiqueta: "Cancelando", tono: "progreso", activo: true },
++  cancelando: {
++    etiqueta: "Cancelación solicitada",
++    tono: "progreso",
++    activo: true,
++  },
+   completada: { etiqueta: "Completada", tono: "exito", activo: false },
+   error: { etiqueta: "Error de ejecución", tono: "error", activo: false },
+   fallida: { etiqueta: "Fallida", tono: "error", activo: false },
+@@ -82,7 +86,7 @@ const ESTADOS_RESULTADO: Record<
+   disponible: { etiqueta: "Archivos disponibles", tono: "exito" },
+   sin_archivos: { etiqueta: "Sin archivos", tono: "neutral" },
+   eliminado: { etiqueta: "Eliminado", tono: "neutral" },
+-  error_parcial: { etiqueta: "Archivos incompletos", tono: "error" },
++  error_parcial: { etiqueta: "Resultados incompletos", tono: "error" },
+ };
+ 
+ export function presentarEstadoResultado(estado: string | null | undefined) {
+diff --git a/apps/web/src/modulos/inicio/componentes/inicio-operativo.test.tsx b/apps/web/src/modulos/inicio/componentes/inicio-operativo.test.tsx
+new file mode 100644
+index 0000000..ff8dc8c
+--- /dev/null
++++ b/apps/web/src/modulos/inicio/componentes/inicio-operativo.test.tsx
+@@ -0,0 +1,113 @@
++import { act } from "react";
++import { type Root, createRoot } from "react-dom/client";
++import { afterEach, expect, test, vi } from "vitest";
++import {
++  type DatosInicio,
++  type EjecucionInicio,
++  InicioOperativo,
++  type ReporteInicio,
++} from "./inicio-operativo";
++
++(
++  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
++).IS_REACT_ACT_ENVIRONMENT = true;
++
++let raiz: Root | null = null;
++let contenedor: HTMLDivElement | null = null;
++
++afterEach(() => {
++  if (raiz) act(() => raiz?.unmount());
++  contenedor?.remove();
++  raiz = null;
++  contenedor = null;
++});
++
++function montar({
++  reportes,
++  ejecuciones,
++}: {
++  reportes: DatosInicio<ReporteInicio>;
++  ejecuciones: DatosInicio<EjecucionInicio>;
++}) {
++  contenedor = document.createElement("div");
++  document.body.append(contenedor);
++  raiz = createRoot(contenedor);
++  act(() => {
++    raiz?.render(
++      <InicioOperativo
++        reportes={reportes}
++        ejecuciones={ejecuciones}
++        onVerReportes={vi.fn()}
++        onVerDescargas={vi.fn()}
++        onCrearReporte={vi.fn()}
++      />,
++    );
++  });
++  return contenedor;
++}
++
++test("muestra reportes y ejecuciones con acciones contextuales", () => {
++  const onAbrirReporte = vi.fn();
++  const onEjecutar = vi.fn();
++  const onAbrirEjecucion = vi.fn();
++  const vista = montar({
++    reportes: {
++      estado: "listo",
++      items: [
++        {
++          id: "r-1",
++          nombre: "Ventas por producto",
++          espacio: "Operación comercial",
++          onAbrir: onAbrirReporte,
++          onEjecutar,
++        },
++      ],
++    },
++    ejecuciones: {
++      estado: "listo",
++      items: [
++        {
++          id: "e-1",
++          reporte: "Ventas por producto",
++          fecha: "2 dic 2026, 9:40",
++          estado: "Archivos disponibles",
++          accion: "Ver descargas",
++          onAbrir: onAbrirEjecucion,
++        },
++      ],
++    },
++  });
++
++  expect(vista.textContent).toContain("Reportes");
++  expect(vista.textContent).toContain("Últimas ejecuciones");
++  expect(vista.textContent).toContain("Operación comercial");
++  expect(vista.textContent).toContain("Ver descargas");
++
++  const nombre = [...vista.querySelectorAll("button")].find((boton) =>
++    boton.textContent?.includes("Ventas por producto"),
++  );
++  const ejecutar = [...vista.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Ejecutar",
++  );
++  const abrir = [...vista.querySelectorAll("button")].find(
++    (boton) => boton.textContent === "Ver descargas",
++  );
++  act(() => {
++    nombre?.click();
++    ejecutar?.click();
++    abrir?.click();
++  });
++  expect(onAbrirReporte).toHaveBeenCalledOnce();
++  expect(onEjecutar).toHaveBeenCalledOnce();
++  expect(onAbrirEjecucion).toHaveBeenCalledOnce();
++});
++
++test("mantiene independientes los estados vacío y error", () => {
++  const vista = montar({
++    reportes: { estado: "listo", items: [] },
++    ejecuciones: { estado: "error", onReintentar: vi.fn() },
++  });
++  expect(vista.textContent).toContain("No hay reportes disponibles");
++  expect(vista.textContent).toContain("No se pudieron cargar las ejecuciones");
++  expect(vista.querySelector('[role="alert"]')).not.toBeNull();
++});
+diff --git a/apps/web/src/modulos/inicio/componentes/inicio-operativo.tsx b/apps/web/src/modulos/inicio/componentes/inicio-operativo.tsx
+new file mode 100644
+index 0000000..0e6b467
+--- /dev/null
++++ b/apps/web/src/modulos/inicio/componentes/inicio-operativo.tsx
+@@ -0,0 +1,264 @@
++import { Button } from "@/compartido/componentes/ui/button";
++import { PageHeader } from "@/compartido/componentes/ui/page-header";
++import { PageLayout } from "@/compartido/componentes/ui/page-layout";
++import { ArrowRight, CircleAlert, FileText, Search } from "lucide-react";
++import { useState } from "react";
++
++// Presentación: el adaptador de la página existente suministra solo datos y
++// acciones ya autorizados. No consulta APIs ni modifica permisos.
++export interface ReporteInicio {
++  id: string;
++  nombre: string;
++  espacio?: string;
++  onAbrir: () => void;
++  onEjecutar?: () => void;
++}
++export interface EjecucionInicio {
++  id: string;
++  reporte: string;
++  fecha: string; // Formateada con el helper existente de la aplicación.
++  estado: string; // Etiqueta de la clasificación de estados compartida.
++  accion: "Ver progreso" | "Ver resultados" | "Ver descargas" | "Ver detalle";
++  onAbrir: () => void;
++}
++export type DatosInicio<T> =
++  | { estado: "cargando" }
++  | { estado: "error"; onReintentar: () => void }
++  | { estado: "listo"; items: readonly T[] };
++
++interface InicioOperativoProps {
++  reportes: DatosInicio<ReporteInicio>;
++  ejecuciones: DatosInicio<EjecucionInicio>;
++  onVerReportes: () => void;
++  onVerDescargas: () => void;
++  onCrearReporte?: () => void;
++}
++
++function normalizar(valor: string) {
++  return valor
++    .normalize("NFD")
++    .replace(/\p{M}+/gu, "")
++    .toLocaleLowerCase("es");
++}
++
++function EstadoSeccion({
++  estado,
++  mensaje,
++  onReintentar,
++}: {
++  estado: "cargando" | "error" | "vacio";
++  mensaje: string;
++  onReintentar?: () => void;
++}) {
++  return (
++    <div
++      className="flex flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-ink-600"
++      role={estado === "error" ? "alert" : "status"}
++    >
++      <span className="inline-flex items-center gap-2">
++        {estado === "error" && (
++          <CircleAlert className="h-4 w-4 text-danger-700" aria-hidden="true" />
++        )}
++        {mensaje}
++      </span>
++      {onReintentar && (
++        <Button variant="outline" size="sm" onClick={onReintentar}>
++          Reintentar
++        </Button>
++      )}
++    </div>
++  );
++}
++
++export function InicioOperativo({
++  reportes,
++  ejecuciones,
++  onVerReportes,
++  onVerDescargas,
++  onCrearReporte,
++}: InicioOperativoProps) {
++  const [busqueda, setBusqueda] = useState("");
++  const visibles =
++    reportes.estado === "listo"
++      ? reportes.items.filter((r) =>
++          normalizar(`${r.nombre} ${r.espacio ?? ""}`).includes(
++            normalizar(busqueda),
++          ),
++        )
++      : [];
++  return (
++    <PageLayout>
++      <PageHeader
++        title="Inicio"
++        actions={
++          onCrearReporte ? (
++            <Button onClick={onCrearReporte}>Crear reporte</Button>
++          ) : undefined
++        }
++      />
++      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
++        <section
++          aria-labelledby="inicio-reportes"
++          className="min-w-0 rounded-lg border border-line-200 bg-surface"
++        >
++          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-200 px-4 py-3">
++            <h2
++              id="inicio-reportes"
++              className="text-base font-semibold text-ink-900"
++            >
++              Reportes
++            </h2>
++            <Button variant="ghost" size="sm" onClick={onVerReportes}>
++              Ver reportes{" "}
++              <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
++            </Button>
++          </div>
++          {reportes.estado === "listo" && reportes.items.length > 1 && (
++            <div className="border-b border-line-200 px-4 py-3">
++              <div className="relative max-w-sm">
++                <Search
++                  className="absolute left-3 top-2.5 h-4 w-4 text-ink-400"
++                  aria-hidden="true"
++                />
++                <input
++                  type="search"
++                  aria-label="Buscar en los reportes de Inicio"
++                  placeholder="Buscar reporte"
++                  value={busqueda}
++                  onChange={(e) => setBusqueda(e.target.value)}
++                  className="h-9 w-full rounded-md border border-line-200 bg-surface pl-9 pr-3 text-sm focus-visible:ring-2 focus-visible:ring-brand-500"
++                />
++              </div>
++            </div>
++          )}
++          {reportes.estado === "cargando" ? (
++            <EstadoSeccion estado="cargando" mensaje="Cargando reportes…" />
++          ) : reportes.estado === "error" ? (
++            <EstadoSeccion
++              estado="error"
++              mensaje="No se pudieron cargar los reportes"
++              onReintentar={reportes.onReintentar}
++            />
++          ) : reportes.items.length === 0 ? (
++            <EstadoSeccion
++              estado="vacio"
++              mensaje="No hay reportes disponibles"
++            />
++          ) : visibles.length === 0 ? (
++            <div className="flex items-center justify-between gap-2 p-4 text-sm text-ink-600">
++              No hay coincidencias
++              <Button size="sm" variant="ghost" onClick={() => setBusqueda("")}>
++                Limpiar búsqueda
++              </Button>
++            </div>
++          ) : (
++            <ul className="divide-y divide-line-200">
++              {visibles.slice(0, 8).map((r) => (
++                <li
++                  key={r.id}
++                  className="flex min-h-14 items-center gap-2 px-4 py-2 hover:bg-app"
++                >
++                  <FileText
++                    className="h-4 w-4 shrink-0 text-ink-500"
++                    aria-hidden="true"
++                  />
++                  <button
++                    type="button"
++                    className="min-w-0 flex-1 rounded text-left focus-visible:ring-2 focus-visible:ring-brand-500"
++                    onClick={r.onAbrir}
++                  >
++                    <span className="block break-words text-sm font-medium text-ink-800">
++                      {r.nombre}
++                    </span>
++                    {r.espacio && (
++                      <span className="block break-words text-xs text-ink-500">
++                        {r.espacio}
++                      </span>
++                    )}
++                  </button>
++                  {r.onEjecutar && (
++                    <Button
++                      variant="outline"
++                      size="sm"
++                      onClick={r.onEjecutar}
++                      aria-label={`Ejecutar ${r.nombre}`}
++                    >
++                      Ejecutar
++                    </Button>
++                  )}
++                </li>
++              ))}
++            </ul>
++          )}
++          {reportes.estado === "listo" && visibles.length > 8 && (
++            <div className="border-t border-line-200 px-4 py-2 text-xs text-ink-500">
++              8 de {visibles.length} reportes de esta vista
++            </div>
++          )}
++        </section>
++        <section
++          aria-labelledby="inicio-ejecuciones"
++          className="min-w-0 rounded-lg border border-line-200 bg-surface"
++        >
++          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-200 px-4 py-3">
++            <h2
++              id="inicio-ejecuciones"
++              className="text-base font-semibold text-ink-900"
++            >
++              Últimas ejecuciones
++            </h2>
++            <Button variant="ghost" size="sm" onClick={onVerDescargas}>
++              Ver descargas{" "}
++              <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
++            </Button>
++          </div>
++          {ejecuciones.estado === "cargando" ? (
++            <EstadoSeccion estado="cargando" mensaje="Cargando ejecuciones…" />
++          ) : ejecuciones.estado === "error" ? (
++            <EstadoSeccion
++              estado="error"
++              mensaje="No se pudieron cargar las ejecuciones"
++              onReintentar={ejecuciones.onReintentar}
++            />
++          ) : ejecuciones.items.length === 0 ? (
++            <EstadoSeccion
++              estado="vacio"
++              mensaje="Todavía no hay ejecuciones"
++            />
++          ) : (
++            <ul className="divide-y divide-line-200">
++              {ejecuciones.items.slice(0, 8).map((e) => (
++                <li
++                  key={e.id}
++                  className="flex min-h-16 flex-wrap items-center gap-2 px-4 py-2"
++                >
++                  <div className="min-w-0 flex-1">
++                    <p className="break-words text-sm font-medium text-ink-800">
++                      {e.reporte}
++                    </p>
++                    <p className="text-xs text-ink-500">
++                      {e.fecha} · {e.estado}
++                    </p>
++                  </div>
++                  <Button
++                    variant="outline"
++                    size="sm"
++                    onClick={e.onAbrir}
++                    aria-label={`${e.accion}: ${e.reporte}, ${e.fecha}`}
++                  >
++                    {e.accion}
++                  </Button>
++                </li>
++              ))}
++            </ul>
++          )}
++          {ejecuciones.estado === "listo" && ejecuciones.items.length > 8 && (
++            <div className="border-t border-line-200 px-4 py-2 text-xs text-ink-500">
++              8 de {ejecuciones.items.length} ejecuciones de esta vista
++            </div>
++          )}
++        </section>
++      </div>
++    </PageLayout>
++  );
++}
+diff --git a/apps/web/src/modulos/inicio/pagina-inicio.tsx b/apps/web/src/modulos/inicio/pagina-inicio.tsx
+index e9a9ef7..705bf2f 100644
+--- a/apps/web/src/modulos/inicio/pagina-inicio.tsx
++++ b/apps/web/src/modulos/inicio/pagina-inicio.tsx
+@@ -1,121 +1,170 @@
+-import { useVistaUsuarioFinal } from "@/app/contexto-vista";
+-import { Icon, type IconName } from "@/compartido/componentes/ui/icon";
++import { useContextoVista } from "@/app/contexto-vista";
++import { useNotificaciones } from "@/compartido/componentes/feedback/notificaciones";
++import { useTenantActivo } from "@/compartido/hooks/use-tenant-activo";
+ import { obtenerSesion } from "@/modulos/autenticacion/api";
+-import { useQuery } from "@tanstack/react-query";
+-import { Link } from "@tanstack/react-router";
++import { useDescargas } from "@/modulos/descargas/hooks/use-descargas";
++import { presentarEstadoAdministracion } from "@/modulos/descargas/presentacion-administracion";
++import { formatearFechaISO } from "@/modulos/descargas/presentacion-ejecucion";
++import { obtenerReportes } from "@/modulos/reportes/api";
++import { ModalConfirmarEjecucion } from "@/modulos/reportes/componentes/modal-confirmar-ejecucion";
++import { ModalEjecucionIniciada } from "@/modulos/reportes/componentes/modal-ejecucion-iniciada";
++import { useEjecutarReporte } from "@/modulos/reportes/hooks/use-ejecutar-reporte";
++import type { ResumenReporte } from "@qlik/contratos";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { useNavigate } from "@tanstack/react-router";
++import { useState } from "react";
++import {
++  type DatosInicio,
++  type EjecucionInicio,
++  InicioOperativo,
++  type ReporteInicio,
++} from "./componentes/inicio-operativo";
+ 
+-function Acceso({
+-  to,
+-  icono,
+-  titulo,
+-  descripcion,
+-}: {
+-  to: "/reportes" | "/descargas" | "/configuracion";
+-  icono: IconName;
+-  titulo: string;
+-  descripcion: string;
+-}) {
+-  return (
+-    <Link
+-      to={to}
+-      className="group flex min-h-28 items-center gap-4 rounded-lg border border-line-200 bg-surface p-5 transition-colors hover:border-line-300 hover:bg-surface-subtle"
+-    >
+-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-app text-ink-600 transition-colors group-hover:bg-brand-50 group-hover:text-brand-700">
+-        <Icon name={icono} />
+-      </span>
+-      <span className="min-w-0 flex-1">
+-        <span className="block text-base font-semibold text-ink-900">
+-          {titulo}
+-        </span>
+-        <span className="mt-1 block text-sm leading-5 text-ink-500">
+-          {descripcion}
+-        </span>
+-      </span>
+-      <Icon
+-        name="chev"
+-        size="sm"
+-        className="rotate-180 text-ink-300 transition-colors group-hover:text-brand-600"
+-      />
+-    </Link>
+-  );
++function datos<T>(
++  consulta: {
++    data: unknown[] | undefined;
++    isError: boolean;
++    refetch: () => unknown;
++  },
++  items: T[],
++): DatosInicio<T> {
++  if (consulta.isError) {
++    return { estado: "error", onReintentar: () => void consulta.refetch() };
++  }
++  if (!consulta.data) return { estado: "cargando" };
++  return { estado: "listo", items };
+ }
+ 
+ export function PaginaInicio() {
+-  const modoUsuarioFinal = useVistaUsuarioFinal();
+-  const { data: sesion } = useQuery({
++  const navegar = useNavigate();
++  const cliente = useQueryClient();
++  const { mostrarError } = useNotificaciones();
++  const { modoUsuarioFinal } = useContextoVista();
++  const { tenant } = useTenantActivo();
++  const sesion = useQuery({
+     queryKey: ["sesion"],
+     queryFn: obtenerSesion,
++    retry: false,
++  });
++  const reportes = useQuery({
++    queryKey: ["reportes", tenant?.id, modoUsuarioFinal],
++    queryFn: () => obtenerReportes(undefined, undefined, modoUsuarioFinal),
++    enabled: Boolean(tenant?.id),
++    retry: false,
++  });
++  const descargas = useDescargas({
++    tenantId: tenant?.id,
++    usuarioId: sesion.data?.usuario?.id,
++  });
++  const [reporteAConfirmar, setReporteAConfirmar] =
++    useState<ResumenReporte | null>(null);
++  const [reporteIniciado, setReporteIniciado] = useState<{
++    id: string;
++    nombre: string;
++  } | null>(null);
++  const ejecucion = useEjecutarReporte({
++    reporteId: reporteAConfirmar?.id ?? null,
++    tenantId: tenant?.id,
++    onIniciada: () => {
++      if (reporteAConfirmar) {
++        setReporteIniciado({
++          id: reporteAConfirmar.id,
++          nombre: reporteAConfirmar.nombre,
++        });
++      }
++      setReporteAConfirmar(null);
++      void cliente.invalidateQueries({ queryKey: ["descargas"] });
++    },
++    onError: mostrarError,
+   });
+-  const tenantActivo = sesion?.tenantsDisponibles.find(
+-    (tenant) => tenant.id === sesion?.tenantActivoId,
+-  );
+-  const esAdmin =
+-    (sesion?.esSuperadmin ?? false) ||
+-    (sesion?.membresias ?? []).some((membresia) => membresia.rol === "admin");
+ 
+-  return (
+-    <div className="mx-auto w-full max-w-[1120px]">
+-      <header className="border-b border-line-200 pb-6">
+-        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-700">
+-          Inicio
+-        </p>
+-        <h1 className="mt-1 font-display text-display font-semibold tracking-tight text-ink-900">
+-          Bienvenido a Qlik Report
+-        </h1>
+-        <p className="mt-2 max-w-2xl text-sm leading-6 text-ink-500">
+-          Ejecuta tus reportes y accede a los archivos generados desde un solo
+-          lugar.
+-        </p>
+-        {tenantActivo && (
+-          <div className="mt-4 flex items-center gap-2 text-sm text-ink-600">
+-            <Icon name="cloud" size="sm" className="text-obj-600" />
+-            <span>
+-              {tenantActivo.organizacionNombre ??
+-                tenantActivo.nombre ??
+-                tenantActivo.host}
+-            </span>
+-            {esAdmin && !modoUsuarioFinal && (
+-              <span className="ml-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+-                Administrador
+-              </span>
+-            )}
+-          </div>
+-        )}
+-      </header>
++  const reportesInicio: ReporteInicio[] = (reportes.data ?? [])
++    .slice()
++    .sort(
++      (a, b) =>
++        new Date(b.modificadoEn ?? b.creadoEn ?? 0).getTime() -
++        new Date(a.modificadoEn ?? a.creadoEn ?? 0).getTime(),
++    )
++    .map((reporte) => ({
++      id: reporte.id,
++      nombre: reporte.nombre,
++      espacio: reporte.espacioNombre ?? undefined,
++      onAbrir: () =>
++        void navegar({
++          to: "/reportes/$id",
++          params: { id: reporte.id },
++        }),
++      onEjecutar: () => setReporteAConfirmar(reporte),
++    }));
+ 
+-      <section className="mt-7">
+-        <h2 className="text-lg font-semibold text-ink-900">
+-          ¿Qué necesitas hacer?
+-        </h2>
+-        <div className="mt-3 grid gap-3 md:grid-cols-2">
+-          <Acceso
+-            to="/reportes"
+-            icono="file-text"
+-            titulo="Reportes"
+-            descripcion="Consulta y ejecuta los reportes disponibles."
+-          />
+-          <Acceso
+-            to="/descargas"
+-            icono="download"
+-            titulo="Descargas"
+-            descripcion="Consulta y descarga los archivos de tus ejecuciones."
+-          />
+-        </div>
+-      </section>
++  const ejecucionesInicio: EjecucionInicio[] = (descargas.data ?? [])
++    .slice()
++    .sort(
++      (a, b) =>
++        new Date(b.finalizadoEn ?? b.creadoEn).getTime() -
++        new Date(a.finalizadoEn ?? a.creadoEn).getTime(),
++    )
++    .map((item) => {
++      const estado = presentarEstadoAdministracion(item);
++      const accion =
++        estado.accion === "Ver archivos"
++          ? "Ver descargas"
++          : estado.accion === "Ver resultados"
++            ? "Ver resultados"
++            : estado.accion === "Ver progreso"
++              ? "Ver progreso"
++              : "Ver detalle";
++      return {
++        id: item.id,
++        reporte: item.reporteNombre,
++        fecha: formatearFechaISO(item.creadoEn),
++        estado: estado.etiqueta,
++        accion,
++        onAbrir: () =>
++          void navegar({
++            to: "/descargas/ejecuciones/$ejecucionId",
++            params: { ejecucionId: item.id },
++          }),
++      };
++    });
+ 
+-      {esAdmin && !modoUsuarioFinal && (
+-        <section className="mt-8 border-t border-line-200 pt-6">
+-          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.1em] text-ink-400">
+-            Administración
+-          </p>
+-          <Acceso
+-            to="/configuracion"
+-            icono="admin"
+-            titulo="Configuración de la plataforma"
+-            descripcion="Administra conexiones, acceso y permisos de usuarios."
+-          />
+-        </section>
++  return (
++    <>
++      <InicioOperativo
++        reportes={datos(reportes, reportesInicio)}
++        ejecuciones={datos(descargas, ejecucionesInicio)}
++        onVerReportes={() => void navegar({ to: "/reportes" })}
++        onVerDescargas={() => void navegar({ to: "/descargas" })}
++        onCrearReporte={() =>
++          void navegar({ to: "/reportes", search: { crear: true } })
++        }
++      />
++      <ModalConfirmarEjecucion
++        abierto={reporteAConfirmar !== null}
++        reporte={reporteAConfirmar}
++        tenant={tenant}
++        ejecutando={ejecucion.ejecutando}
++        riesgoPendiente={ejecucion.riesgoPendiente}
++        onCerrar={() => {
++          if (ejecucion.ejecutando) return;
++          setReporteAConfirmar(null);
++          ejecucion.limpiar();
++        }}
++        onEjecutar={ejecucion.ejecutar}
++        onConfirmarRiesgo={ejecucion.confirmarRiesgo}
++        onVolverALaConfirmacion={ejecucion.volverALaConfirmacion}
++      />
++      {ejecucion.resultado && reporteIniciado && (
++        <ModalEjecucionIniciada
++          resultado={ejecucion.resultado}
++          reporteId={reporteIniciado.id}
++          reporteNombre={reporteIniciado.nombre}
++          onCerrar={() => {
++            ejecucion.cerrarResultado();
++            setReporteIniciado(null);
++          }}
++        />
+       )}
+-    </div>
++    </>
+   );
+ }
+diff --git a/apps/web/src/modulos/reportes/pagina-reportes.tsx b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+index 11d195c..c05147a 100644
+--- a/apps/web/src/modulos/reportes/pagina-reportes.tsx
++++ b/apps/web/src/modulos/reportes/pagina-reportes.tsx
+@@ -67,7 +67,10 @@ export function PaginaReportes() {
+     queryFn: () => obtenerReportes(undefined, undefined, modoUsuarioFinal),
+     retry: false,
+   });
+-  const [modalAbierto, setModalAbierto] = useState(false);
++  const [modalAbierto, setModalAbierto] = useState(() => {
++    const crear = new URLSearchParams(window.location.search).get("crear");
++    return crear === "true" || crear === "1";
++  });
+   const [creacionOculta, setCreacionOculta] = useState(false);
+   const creacionPendiente = useQuery({
+     queryKey: ["creacion-pendiente", tenantActivo?.id],

@@ -1,0 +1,7 @@
+Repositorio: /home/andresadmin/Downloads/bq_reporter_generator
+Rama: main
+Commit base: ba396e9c9a4ce21e0396cdb82901d83aaa20ebb7
+Commit de código renderizado: 944606793ddde1cf78393227c51bc3433aa818d2
+Mensaje: feat(ui): cierre integral de escritorio UI-FINAL
+Estado de las capturas: árbol de trabajo idéntico al commit 9446067 (sin cambios de código posteriores).
+Fecha de generación: 2026-12-08

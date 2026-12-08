@@ -1,0 +1,26 @@
+ .../src/compartido/componentes/ui/empty-state.tsx  |  10 +-
+ .../src/compartido/componentes/ui/error-state.tsx  |   6 +-
+ apps/web/src/compartido/componentes/ui/table.tsx   |   2 +-
+ .../componentes/resumen-configuracion.test.tsx     |   7 +-
+ .../admin/componentes/resumen-configuracion.tsx    |  23 +-
+ .../modulos/admin/componentes/seccion-talend.tsx   | 201 ++---
+ .../modulos/admin/componentes/seccion-usuarios.tsx |   2 +-
+ .../web/src/modulos/admin/pagina-configuracion.tsx |   9 +-
+ .../web/src/modulos/autenticacion/pagina-login.tsx |  66 +-
+ apps/web/src/modulos/descargas/api.ts              |  15 +-
+ .../componentes/detalle-ejecucion-descarga.tsx     |  24 +-
+ .../descargas/componentes/estado-descarga.tsx      |   2 +-
+ .../descargas/componentes/explorador-gcs.test.tsx  | 120 +++
+ .../descargas/componentes/explorador-gcs.tsx       | 885 ++++++++++++++-------
+ .../componentes/lista-ejecuciones-descarga.tsx     |  23 +-
+ .../componentes/vista-explorador-archivos.tsx      | 139 ++--
+ .../descargas/pagina-administracion-descargas.tsx  | 114 ++-
+ .../modulos/descargas/pagina-descargas.test.tsx    |   5 +
+ .../descargas/presentacion-administracion.test.ts  |  26 +-
+ .../descargas/presentacion-administracion.ts       | 104 ++-
+ .../modulos/descargas/presentacion-ejecucion.ts    |   8 +-
+ .../inicio/componentes/inicio-operativo.test.tsx   | 113 +++
+ .../inicio/componentes/inicio-operativo.tsx        | 264 ++++++
+ apps/web/src/modulos/inicio/pagina-inicio.tsx      | 263 +++---
+ apps/web/src/modulos/reportes/pagina-reportes.tsx  |   5 +-
+ 25 files changed, 1715 insertions(+), 721 deletions(-)

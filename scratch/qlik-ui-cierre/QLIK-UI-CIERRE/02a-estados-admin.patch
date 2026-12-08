@@ -1,0 +1,31 @@
+diff --git a/apps/web/src/modulos/descargas/presentacion-administracion.ts b/apps/web/src/modulos/descargas/presentacion-administracion.ts
+--- a/apps/web/src/modulos/descargas/presentacion-administracion.ts
++++ b/apps/web/src/modulos/descargas/presentacion-administracion.ts
+@@ -41,7 +41,8 @@
+       accion: "Ver progreso",
+     };
+   }
+-  if (resultado === "disponible") {
++  const filas = ejecucion.resultado?.filasExportadas ?? ejecucion.filasExportadas;
++  if (resultado === "disponible" && (ejecucion.archivosExistentes === true || (ejecucion.archivosExistentes !== false && (ejecucion.archivos?.length ?? 0) > 0))) {
+     return {
+       etiqueta: "Archivos disponibles",
+       tono: "exito",
+@@ -64,7 +65,7 @@
+   }
+   if (resultado === "sin_archivos") {
+     return {
+-      etiqueta: "Sin registros",
++      etiqueta: /^0+$/.test(String(filas ?? "")) ? "Sin registros" : "Sin archivos",
+       tono: "neutral",
+       accion: "Ver detalle",
+     };
+@@ -78,7 +79,7 @@
+   }
+   if (ejecucion.estado === "completada") {
+     return {
+-      etiqueta: "Disponibilidad desconocida",
++      etiqueta: "Disponibilidad sin confirmar",
+       tono: "neutral",
+       accion: "Ver detalle",
+     };

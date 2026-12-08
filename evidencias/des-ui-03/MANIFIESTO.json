@@ -1,0 +1,153 @@
+{
+  "generadoEn": "2026-12-08T13:03:15.674Z",
+  "directorio": ".",
+  "navegador": "capturas existentes; metadatos de navegador no declarados",
+  "deviceScaleFactor": 1,
+  "imagenes": [
+    {
+      "archivo": "01-listado-390x844.png",
+      "escenario": "01 listado 390x844",
+      "bytes": 62774,
+      "ancho": 390,
+      "alto": 844,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "b746700521643c257880205ba8ff5ddd5be702cf634d42769aca937311d5b672"
+    },
+    {
+      "archivo": "02-listado-320x844.png",
+      "escenario": "02 listado 320x844",
+      "bytes": 54674,
+      "ancho": 320,
+      "alto": 844,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "ebec2a6c1205ff3ee8e005bfa4e0e65eb311b61a03bd72b2b2bfe6046584419a"
+    },
+    {
+      "archivo": "03-listado-768x1024.png",
+      "escenario": "03 listado 768x1024",
+      "bytes": 71292,
+      "ancho": 768,
+      "alto": 1024,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "d733356e0b909742768a871872587b2e9666300e1971d91a9af5620d9fb02f0a"
+    },
+    {
+      "archivo": "04-listado-1440x900.png",
+      "escenario": "04 listado",
+      "bytes": 76678,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "a55cb62c5437c95883c30c7155add00e56baf95ef2a684ebf84884a371181cf7"
+    },
+    {
+      "archivo": "05-detalle-config-1440x900.png",
+      "escenario": "05 detalle config",
+      "bytes": 127461,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "296676655ba0ecbc2d1a786967c875fb7ae8704abbeedb990243cbe7ae52b63f"
+    },
+    {
+      "archivo": "06-preferencias-dialogo-1440x900.png",
+      "escenario": "06 preferencias dialogo",
+      "bytes": 102070,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "fb19dd6a1a149fbb2a93526ef52ce9aeb7308c5a77a28b6ddec3c01ab37e2805"
+    },
+    {
+      "archivo": "07-csv-2m-advertencia-1440x900.png",
+      "escenario": "07 csv 2m advertencia",
+      "bytes": 110701,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "23e948dd00708493713d6f6d2942728b31382af2058375f531d8d541e4534e34"
+    },
+    {
+      "archivo": "08-excel-invalido-1440x900.png",
+      "escenario": "08 excel invalido",
+      "bytes": 110674,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "ba3be1ad08fd4abc4cf42fb6a7d1d79e1f12a201d59d98de8e23e37259000998"
+    },
+    {
+      "archivo": "09-resultados-incompletos-1440x900.png",
+      "escenario": "09 resultados incompletos",
+      "bytes": 117405,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "e835aae97036563bf501533a151a280c9ba664a9b7ed96de22fc62783065e547"
+    },
+    {
+      "archivo": "10-ejecucion-fallida-1440x900.png",
+      "escenario": "10 ejecucion fallida",
+      "bytes": 67017,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "3bb34d85452bbf9b88fcc65dd1745eeb0ac251a7662c28006363206449338e3c"
+    },
+    {
+      "archivo": "11-listado-1024x768.png",
+      "escenario": "11 listado 1024x768",
+      "bytes": 74803,
+      "ancho": 1024,
+      "alto": 768,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "5444a198bcd403f1f838d74339c0eb5df4bc5b09765ae71ac3c7265666765172"
+    },
+    {
+      "archivo": "12-detalle-390x844.png",
+      "escenario": "12 detalle 390x844",
+      "bytes": 67591,
+      "ancho": 390,
+      "alto": 844,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "250f6974bb232bf74afa884f73e71dd00d3a62cdfdd8e94ada8c57233709102b"
+    }
+  ],
+  "duplicados": []
+}

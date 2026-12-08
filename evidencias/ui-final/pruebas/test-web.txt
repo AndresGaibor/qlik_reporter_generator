@@ -1,0 +1,15 @@
+$ bun run --cwd apps/web test:run
+$ vitest run
+3:32:52 PM [vite] warning: `esbuild` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `oxc` instead.
+3:32:52 PM [vite] warning: `optimizeDeps.esbuildOptions` option was specified by "vite:react-babel" plugin. This option is deprecated, please use `optimizeDeps.rolldownOptions` instead.
+Both esbuild and oxc options were set. oxc options will be used and esbuild options will be ignored. The following esbuild options were set: `{ jsx: 'automatic', jsxImportSource: undefined }`
+
+ RUN  v4.1.10 /home/andresadmin/Downloads/bq_reporter_generator/apps/web
+
+Not implemented: navigation to another Document
+
+ Test Files  66 passed (66)
+      Tests  321 passed (321)
+   Start at  15:32:52
+   Duration  14.47s (transform 10.30s, setup 6.63s, import 22.45s, tests 13.20s, environment 88.95s)
+

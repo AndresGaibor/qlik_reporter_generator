@@ -1,0 +1,3 @@
+Verificación base (1366x768, 1440x900, 1920x1080): 33 rutas capturadas sin scroll horizontal accidental.
+Rutas medidas: Inicio (normal, vacío, error), Reportes (lista, detalle, seguimiento), Descargas (lista, detalle disponible, parcial, fallida), Explorador (personal, carpeta, organización), Administración (normal, filtros, vacía, error), Configuración, Login.
+Capturas de interacción/diálogos no medidas de forma independiente.

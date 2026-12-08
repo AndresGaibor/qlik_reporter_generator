@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+--- a/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
++++ b/apps/web/src/modulos/descargas/componentes/detalle-ejecucion-descarga.tsx
+@@ -199,8 +199,9 @@
+                 : "Procesando datos"}
+           </h2>
+           <p className="mt-1 text-sm text-ink-600">
+-            Puedes salir de esta pantalla. La ejecución continuará y podrás
+-            volver desde el listado de {origenLabel}.
++            {estado.etiqueta === "Cancelando"
++              ? "La cancelación todavía no está confirmada."
++              : <>Puedes salir de esta pantalla y volver desde {origenLabel}.</>}
+           </p>
+         </div>
+       ) : (

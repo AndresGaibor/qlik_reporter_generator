@@ -17,17 +17,11 @@ Las capturas 03–06 reutilizan estados visuales ya aprobados de SPACE-03; no se
 crearon diferencias artificiales. Las pruebas automatizadas cubren concurrencia,
 CAS, flags y reconciliación.
 
-## Hashes
+## Manifiesto
 
-| Archivo | Dimensiones | Bytes | SHA-256 |
-| --- | ---: | ---: | --- |
-| `01-pendiente-servidor-otra-sesion-1440x900.png` | 1440x900 | 145659 | `16e371eda913ceb05d9331024fce881650c4d9024222bb5b351cec23ac688d57` |
-| `02-reconciliacion-servidor-confirmada-1440x900.png` | 1440x900 | 104527 | `97656975d69d9fb5cd923bdbe8d98aff18943684b89ba91d8058122e96a567ee` |
-| `03-capacidades-apagadas-creacion-1440x900.png` | 1440x900 | 79913 | `896d1c4a2c3dbf0b92daca5856c275f7ccc7c444c998ed1fd5c458e5da7f32d8` |
-| `04-capacidades-apagadas-movimiento-1440x900.png` | 1440x900 | 102428 | `edf0dc77ba18db87078081b8d6bbe45928b2c8977f50992a55646c20eda9da3b` |
-| `05-error-destino-1440x900.png` | 1440x900 | 139130 | `e6fd40e3974b450448e8168a3f1aedfa313f19b015f1e724f7bf86479f0874cc` |
-| `06-creacion-parcial-1440x900.png` | 1440x900 | 80570 | `76420772aaa2e58440e8aaeafc5fbe47ddc1d80072a56b3a836dba78b8263088` |
-| `mosaico-general.png` | 1920x1080 | 40204 | `304b147f615e9a4ddf0baf748d5b37076a5232f0bda8bb85cd1ae59c06c43015` |
+Dimensiones, bytes, SHA-256 y duplicados se generan automáticamente en
+`MANIFIESTO.md` y `MANIFIESTO.json` con
+`bun scripts/generar-manifiesto-evidencias.ts evidencias/space-04`.
 
 ## Resultados
 

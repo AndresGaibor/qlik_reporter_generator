@@ -1,0 +1,4 @@
+$ bun run --cwd packages/contratos typecheck && bun run --cwd apps/api typecheck && bun run --cwd apps/web typecheck
+$ tsc --noEmit
+$ tsc --noEmit
+$ tsc --noEmit --pretty false && tsc --noEmit --pretty false -p tsconfig.node.json

@@ -1,0 +1,129 @@
+{
+  "generadoEn": "2026-12-08T12:43:28.106Z",
+  "directorio": ".",
+  "navegador": "capturas existentes; metadatos de navegador no declarados",
+  "deviceScaleFactor": 1,
+  "imagenes": [
+    {
+      "archivo": "01-listado-390x844.png",
+      "escenario": "01 listado 390x844",
+      "bytes": 66476,
+      "ancho": 390,
+      "alto": 844,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "eced8b8d11a043c8013d333e6ffc56261901f0c587adf91485a1aa009bde6fbc"
+    },
+    {
+      "archivo": "02-listado-320x844.png",
+      "escenario": "02 listado 320x844",
+      "bytes": 57101,
+      "ancho": 320,
+      "alto": 844,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "0d57098fa4ffe1013fb02a2cca65163aad4c290efc23887983b9d060a51925ad"
+    },
+    {
+      "archivo": "03-listado-768x1024.png",
+      "escenario": "03 listado 768x1024",
+      "bytes": 78703,
+      "ancho": 768,
+      "alto": 1024,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "4f4c0b19156ab47ee6c8450a1f88f73543ffb06308a482548ec9ca5aec275d26"
+    },
+    {
+      "archivo": "04-listado-1024x768.png",
+      "escenario": "04 listado 1024x768",
+      "bytes": 82090,
+      "ancho": 1024,
+      "alto": 768,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "0b20bbdee675a3c7592c1909a2a3413c785caa0cdf5f0a57bf5bc00d676511f6"
+    },
+    {
+      "archivo": "05-listado-1440x900.png",
+      "escenario": "05 listado",
+      "bytes": 79449,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "f768dde08240b22d86bcd899aa4aee6d3c6add3bfa2458bfe1f8f98fb4702a13"
+    },
+    {
+      "archivo": "06-detalle-encabezado-1440x900.png",
+      "escenario": "06 detalle encabezado",
+      "bytes": 127461,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "296676655ba0ecbc2d1a786967c875fb7ae8704abbeedb990243cbe7ae52b63f"
+    },
+    {
+      "archivo": "09-csv-2m-advertencia-1440x900.png",
+      "escenario": "09 csv 2m advertencia",
+      "bytes": 113597,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "469246fd2fd1bb76bedae5a207a213a3ae79db72911345df7987a054db265a2a"
+    },
+    {
+      "archivo": "10-excel-1m-1440x900.png",
+      "escenario": "10 excel 1m",
+      "bytes": 113702,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "fef34db02ae68f46fafd6de4c032dae0d640e9cf4a057a4799e22038ae0efd0e"
+    },
+    {
+      "archivo": "11-excel-invalido-1440x900.png",
+      "escenario": "11 excel invalido",
+      "bytes": 111356,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "ede7254cc5bbd2168d3c09af91942c8f72c906a44b54806367d6f1543d113073"
+    },
+    {
+      "archivo": "12-preferencias-operativas-1440x900.png",
+      "escenario": "12 preferencias operativas",
+      "bytes": 114746,
+      "ancho": 1440,
+      "alto": 900,
+      "tipoColorPng": 6,
+      "opacidad": "opaca",
+      "navegador": "WebKit headless (omp)",
+      "datos": "fixture simulado",
+      "sha256": "e4556b45d4644b68d304649b27086c7378dbbcde25a965f42ceed3146ffa0b11"
+    }
+  ],
+  "duplicados": []
+}

@@ -1,0 +1,65 @@
+{
+  "generadoEn": "2026-12-08T00:02:54.456Z",
+  "directorio": "evidencias/space-04",
+  "navegador": "capturas existentes; metadatos de navegador no declarados",
+  "deviceScaleFactor": 1,
+  "imagenes": [
+    {
+      "archivo": "01-pendiente-servidor-otra-sesion-1440x900.png",
+      "escenario": "01 pendiente servidor otra sesion",
+      "bytes": 145659,
+      "ancho": 1440,
+      "alto": 900,
+      "sha256": "16e371eda913ceb05d9331024fce881650c4d9024222bb5b351cec23ac688d57"
+    },
+    {
+      "archivo": "02-reconciliacion-servidor-confirmada-1440x900.png",
+      "escenario": "02 reconciliacion servidor confirmada",
+      "bytes": 138523,
+      "ancho": 1706,
+      "alto": 960,
+      "sha256": "465984dbdfb227ae1f750dbd0198b809562f25c35ced7e20396693080143bed3"
+    },
+    {
+      "archivo": "03-capacidades-apagadas-creacion-1440x900.png",
+      "escenario": "03 capacidades apagadas creacion",
+      "bytes": 79913,
+      "ancho": 1440,
+      "alto": 900,
+      "sha256": "896d1c4a2c3dbf0b92daca5856c275f7ccc7c444c998ed1fd5c458e5da7f32d8"
+    },
+    {
+      "archivo": "04-capacidades-apagadas-movimiento-1440x900.png",
+      "escenario": "04 capacidades apagadas movimiento",
+      "bytes": 102428,
+      "ancho": 1440,
+      "alto": 900,
+      "sha256": "edf0dc77ba18db87078081b8d6bbe45928b2c8977f50992a55646c20eda9da3b"
+    },
+    {
+      "archivo": "05-error-destino-1440x900.png",
+      "escenario": "05 error destino",
+      "bytes": 139130,
+      "ancho": 1440,
+      "alto": 900,
+      "sha256": "e6fd40e3974b450448e8168a3f1aedfa313f19b015f1e724f7bf86479f0874cc"
+    },
+    {
+      "archivo": "06-creacion-parcial-1440x900.png",
+      "escenario": "06 creacion parcial",
+      "bytes": 80570,
+      "ancho": 1440,
+      "alto": 900,
+      "sha256": "76420772aaa2e58440e8aaeafc5fbe47ddc1d80072a56b3a836dba78b8263088"
+    },
+    {
+      "archivo": "mosaico-general.png",
+      "escenario": "mosaico general",
+      "bytes": 229560,
+      "ancho": 1706,
+      "alto": 960,
+      "sha256": "9968433249389a4bd23e5f5e54215eacf0b79199f3e7f0256d62c2a6b55596cf"
+    }
+  ],
+  "duplicados": []
+}

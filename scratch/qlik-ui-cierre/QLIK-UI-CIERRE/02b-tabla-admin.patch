@@ -1,0 +1,120 @@
+diff --git a/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx b/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx
+--- a/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx
++++ b/apps/web/src/modulos/descargas/pagina-administracion-descargas.tsx
+@@ -34,6 +34,8 @@
+   | "fallidas"
+   | "canceladas"
+   | "sin_registros"
++  | "sin_archivos"
++  | "sin_confirmar"
+   | "eliminadas";
+ type PeriodoFiltro = "todas" | "7" | "30" | "90";
+ type OrdenFiltro = "recientes" | "antiguas";
+@@ -78,6 +80,8 @@
+   { value: "fallidas", label: "Fallidas" },
+   { value: "canceladas", label: "Canceladas" },
+   { value: "sin_registros", label: "Sin registros" },
++  { value: "sin_archivos", label: "Sin archivos" },
++  { value: "sin_confirmar", label: "Disponibilidad sin confirmar" },
+   { value: "eliminadas", label: "Archivos eliminados" },
+ ];
+ 
+@@ -129,27 +133,18 @@
+   ejecucion: ResumenDescargaEjecucion,
+   filtro: EstadoFiltro,
+ ): boolean {
+-  const resultado = ejecucion.resultado?.estado;
++  const estado = presentarEstadoAdministracion(ejecucion);
+   switch (filtro) {
+-    case "disponibles":
+-      return resultado === "disponible";
+-    case "incompletos":
+-      return resultado === "error_parcial";
+-    case "activas":
+-      return (
+-        ["preparando", "iniciada", "cancelando"].includes(ejecucion.estado) ||
+-        resultado === "pendiente"
+-      );
+-    case "fallidas":
+-      return ejecucion.estado === "error" || ejecucion.estado === "fallida";
+-    case "canceladas":
+-      return ejecucion.estado === "detenida";
+-    case "sin_registros":
+-      return resultado === "sin_archivos";
+-    case "eliminadas":
+-      return resultado === "eliminado";
+-    default:
+-      return true;
++    case "disponibles": return estado.etiqueta === "Archivos disponibles";
++    case "incompletos": return estado.etiqueta === "Resultados incompletos";
++    case "activas": return estado.accion === "Ver progreso";
++    case "fallidas": return estado.etiqueta === "Fallida";
++    case "canceladas": return estado.etiqueta === "Cancelada";
++    case "sin_registros": return estado.etiqueta === "Sin registros";
++    case "sin_archivos": return estado.etiqueta === "Sin archivos";
++    case "sin_confirmar": return estado.etiqueta === "Disponibilidad sin confirmar";
++    case "eliminadas": return estado.etiqueta === "Archivos eliminados";
++    default: return true;
+   }
+ }
+ 
+@@ -276,7 +276,7 @@
+     filtros.estado !== "todos" ||
+     filtros.usuario !== "todos" ||
+     filtros.periodo !== "todas";
+-  const limpiar = () => setFiltros(FILTROS_INICIALES);
++  const limpiar = () => setFiltros((actual) => ({ ...FILTROS_INICIALES, orden: actual.orden }));
+   const cambiar = (cambio: Partial<Filtros>) =>
+     setFiltros((actual) => ({ ...actual, ...cambio, pagina: 1 }));
+ 
+@@ -317,7 +317,7 @@
+               type="search"
+               value={filtros.q}
+               disabled={consulta.isLoading}
+-              placeholder="Buscar reporte, usuario o correo"
++              placeholder="Buscar reporte o correo"
+               onChange={(evento) => cambiar({ q: evento.target.value })}
+             />
+           </label>
+@@ -404,11 +404,9 @@
+               <option value="antiguas">Más antiguas</option>
+             </Select>
+           </label>
+-          {hayFiltros && !(datos.length > 0 && filtrados.length === 0) && (
+-            <Button variant="ghost" size="sm" onClick={limpiar}>
+-              Limpiar filtros
+-            </Button>
+-          )}
++          <Button variant="ghost" size="sm" disabled={!hayFiltros} onClick={limpiar}>
++            Limpiar filtros
++          </Button>
+         </div>
+       </section>
+ 
+@@ -433,18 +431,15 @@
+       ) : consulta.isError && datos.length === 0 ? (
+         <ErrorState
+           titulo="No se pudieron cargar las ejecuciones"
+-          descripcion="La consulta no se completó."
+           onReintentar={() => void consulta.refetch()}
+         />
+       ) : datos.length === 0 ? (
+         <EstadoVacio
+           titulo="No hay ejecuciones de otros usuarios"
+-          descripcion="Cuando otros usuarios generen resultados aparecerán aquí."
+         />
+       ) : filtrados.length === 0 ? (
+         <EstadoVacio
+           titulo="No hay ejecuciones para estos filtros"
+-          descripcion="Ajusta la búsqueda o el estado seleccionado."
+           accion={
+             <Button variant="outline" onClick={limpiar}>
+               Limpiar filtros
+@@ -453,6 +448,7 @@
+         />
+       ) : (
+         <div className="space-y-3">
++          <p className="text-[13px] text-ink-500">{filtrados.length} {filtrados.length === 1 ? "ejecución" : "ejecuciones"}</p>
+           <Table aria-label="Ejecuciones de otros usuarios">
+             <TableHeader>
+               <TableRow>

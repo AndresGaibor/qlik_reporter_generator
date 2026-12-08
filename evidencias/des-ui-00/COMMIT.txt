@@ -1,0 +1,2 @@
+Commit de aplicacion: 4f75f9b99543d9cf42bb8b60c87112838b3097cb
+Evidencias generadas sobre el fixture local de auditoria (sin commit).
