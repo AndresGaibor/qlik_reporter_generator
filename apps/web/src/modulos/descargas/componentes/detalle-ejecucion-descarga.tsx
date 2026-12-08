@@ -5,7 +5,13 @@ import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import { mensajeOperativo } from "@/compartido/utiles/mensajes-error";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
-import { AlertTriangle, Download, FileSpreadsheet, Share2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  Share2,
+} from "lucide-react";
 import { useState } from "react";
 import { urlZipEjecucion } from "../api";
 import { usePartesNormalizadas } from "../hooks/use-descargas";
@@ -19,7 +25,6 @@ import {
   formatearTamano,
   presentarEstadoEjecucionDescarga,
   presentarEstadoResultado,
-  resumirArchivos,
 } from "../presentacion-ejecucion";
 import { EstadoCargando, EstadoVacio } from "./estado-descarga";
 import { FormatosDescarga } from "./formatos-descarga";
@@ -48,7 +53,6 @@ export function DetalleEjecucionDescarga({
   const resultado = ejecucion.resultado?.estado ?? null;
   const estado = presentarEstadoEjecucionDescarga(ejecucion.estado, resultado);
   const estadoResultado = presentarEstadoResultado(resultado);
-  const resumen = resumirArchivos(ejecucion);
   const activa = esEstadoActivo(ejecucion.estado);
   const fallida =
     ejecucion.estado === "error" || ejecucion.estado === "fallida";
@@ -69,8 +73,6 @@ export function DetalleEjecucionDescarga({
   const registros =
     formatearCantidadGrande(ejecucion.filasExportadas) ??
     formatearCantidadGrande(ejecucion.resultado?.filasExportadas);
-  const archivosNormalizados =
-    partes.data?.partes.length ?? (partes.data?.estado === "lista" ? 0 : null);
 
   return (
     <div className="space-y-6">
@@ -201,24 +203,10 @@ export function DetalleEjecucionDescarga({
               Resumen de la ejecución
             </h2>
             <p className="mt-3 text-sm text-ink-700 sm:hidden">
-              {registros ?? "—"} registros de la ejecución ·{" "}
-              {archivosNormalizados != null
-                ? archivosNormalizados
-                : (resumen.archivos ?? "—")}{" "}
-              archivos · {duracion ?? "—"}
+              {registros ?? "—"} registros de la ejecución · {duracion ?? "—"}
             </p>
-            <dl className="mt-4 hidden grid-cols-2 gap-x-6 gap-y-4 sm:grid lg:grid-cols-3">
+            <dl className="mt-4 hidden grid-cols-2 gap-x-6 gap-y-4 sm:grid">
               <Dato etiqueta="Registros de la ejecución" valor={registros} />
-              <Dato
-                etiqueta="Archivos"
-                valor={
-                  archivosNormalizados != null
-                    ? String(archivosNormalizados)
-                    : resumen.archivos != null
-                      ? String(resumen.archivos)
-                      : null
-                }
-              />
               <Dato etiqueta="Duración" valor={duracion} />
             </dl>
             {ejecucion.estado === "detenida" && (
@@ -451,8 +439,12 @@ function ArchivosNormalizados({
           {partes.length} {partes.length === 1 ? "archivo" : "archivos"} ·{" "}
           {formatearTamano(tamano)}
         </span>
-        <span className="text-sm font-medium text-brand-700">
+        <span className="flex items-center gap-1 text-sm font-medium text-brand-700">
           {abierto ? "Ocultar" : "Ver archivos"}
+          <ChevronDown
+            className={`h-4 w-4 transition-transform ${abierto ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
         </span>
       </summary>
       <div className="flex justify-end border-b border-line-200 px-4 py-2">

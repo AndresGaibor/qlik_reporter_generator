@@ -128,6 +128,7 @@ export function PanelPreferenciasDescarga({
 
       <SelectorFormato
         name="pref-formato"
+        leyenda="Formato predeterminado"
         valor={preferencias.formato}
         onCambio={(formato) => actualizar({ formato })}
       />
@@ -136,6 +137,9 @@ export function PanelPreferenciasDescarga({
         <SelectorDistribucion
           name="pref-distribucion"
           valor={distribucion}
+          etiquetaUnico={
+            esCsv ? undefined : "Un solo archivo, cuando sea posible"
+          }
           onCambio={(siguiente) =>
             actualizar(
               esCsv
@@ -150,7 +154,7 @@ export function PanelPreferenciasDescarga({
               htmlFor="pref-maximo"
               className="block text-sm font-semibold text-ink-800"
             >
-              Registros por archivo
+              Máximo de registros por archivo
               <Input
                 id="pref-maximo"
                 className="mt-1"
@@ -173,36 +177,38 @@ export function PanelPreferenciasDescarga({
                 }
               />
             </label>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {(esCsv ? OPCIONES_CSV : OPCIONES_EXCEL).map((valor) => {
-                const seleccionado = maximo === valor;
-                return (
-                  <Button
-                    key={valor}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={seleccionado}
-                    className={
-                      seleccionado
-                        ? "border-brand-600 bg-brand-50 text-ink-900"
-                        : undefined
-                    }
-                    onClick={() =>
-                      actualizar(
-                        esCsv ? { maximoCsv: valor } : { maximoExcel: valor },
-                      )
-                    }
-                  >
-                    {valor.toLocaleString("es-EC")}
-                  </Button>
-                );
-              })}
-            </div>
           </div>
         )}
       </div>
 
+      {usaVarios && (
+        <div className="flex flex-wrap gap-2">
+          {(esCsv ? OPCIONES_CSV : OPCIONES_EXCEL).map((valor) => {
+            const seleccionado = maximo === valor;
+            return (
+              <Button
+                key={valor}
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-pressed={seleccionado}
+                className={
+                  seleccionado
+                    ? "border-brand-600 bg-brand-50 text-ink-900"
+                    : undefined
+                }
+                onClick={() =>
+                  actualizar(
+                    esCsv ? { maximoCsv: valor } : { maximoExcel: valor },
+                  )
+                }
+              >
+                {valor.toLocaleString("es-EC")}
+              </Button>
+            );
+          })}
+        </div>
+      )}
       {errorVisible && (
         <p
           id="pref-error-maximo"

@@ -43,7 +43,7 @@ export function ResumenResultadoEjecucion({
 
   const metricas = [
     {
-      etiqueta: "Filas exportadas",
+      etiqueta: "Registros exportados",
       valor: formatearEnteroGrande(filas),
     },
     {
@@ -69,7 +69,7 @@ export function ResumenResultadoEjecucion({
       valor: costo,
     },
     {
-      etiqueta: "Partes de descarga",
+      etiqueta: "Archivos",
       valor: partes == null ? null : String(partes),
     },
     {
@@ -89,19 +89,21 @@ export function ResumenResultadoEjecucion({
                 : "Ejecución detenida"
               : "Resultado de la ejecución"}
           </h2>
-          <p className="mt-1 text-sm text-ink-500">
-            {ejecucion.estado === "detenida"
-              ? ejecucion.motivoDetencion === "usuario"
+          {ejecucion.estado === "detenida" && (
+            <p className="mt-1 text-sm text-ink-500">
+              {ejecucion.motivoDetencion === "usuario"
                 ? "La ejecución se canceló antes de finalizar."
-                : "La ejecución se detuvo antes de finalizar."
-              : "Métricas reportadas por el procesamiento del reporte."}
-          </p>
+                : "La ejecución se detuvo antes de finalizar."}
+            </p>
+          )}
         </div>
-        {estadoResultado && accesoArchivos !== "denegado" && (
-          <span className="rounded-full border border-line-200 bg-app px-2.5 py-1 text-xs font-semibold text-ink-700">
-            {presentarEstadoResultado(estadoResultado)}
-          </span>
-        )}
+        {estadoResultado &&
+          estadoResultado !== "disponible" &&
+          accesoArchivos !== "denegado" && (
+            <span className="rounded-full border border-line-200 bg-app px-2.5 py-1 text-xs font-semibold text-ink-700">
+              {presentarEstadoResultado(estadoResultado)}
+            </span>
+          )}
       </div>
 
       {metricas.length > 0 ? (
@@ -117,11 +119,11 @@ export function ResumenResultadoEjecucion({
             </div>
           ))}
         </dl>
-      ) : (
+      ) : ejecucion.estado !== "detenida" ? (
         <p className="mt-5 text-sm text-ink-500">
           Todavía no hay métricas para esta ejecución.
         </p>
-      )}
+      ) : null}
 
       <div className="mt-5 border-t border-line-200 pt-4">
         <EstadoArchivos
@@ -226,7 +228,7 @@ function EstadoArchivos({
   if (cancelada) {
     return (
       <Mensaje icono={<Clock3 className="h-4 w-4" />}>
-        No hay archivos parciales para descargar.
+        La disponibilidad de archivos parciales todavía no está confirmada.
       </Mensaje>
     );
   }

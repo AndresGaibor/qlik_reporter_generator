@@ -607,7 +607,7 @@ test("preferencias muestran solo el formato seleccionado y conservan ambos", asy
   );
   await clic(abrir);
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("Registros por archivo"),
+    expect(contenedor.textContent).toContain("Máximo de registros por archivo"),
   );
 
   expect(contenedor.querySelector("#pref-configuracion")).toBeNull();

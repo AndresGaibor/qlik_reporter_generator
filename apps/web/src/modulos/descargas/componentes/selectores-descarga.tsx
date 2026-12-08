@@ -17,14 +17,16 @@ export function SelectorFormato({
   name,
   valor,
   onCambio,
+  leyenda = "Formato",
 }: {
   name: string;
   valor: Formato;
   onCambio: (valor: Formato) => void;
+  leyenda?: string;
 }) {
   return (
     <fieldset>
-      <legend className="text-sm font-semibold text-ink-800">Formato</legend>
+      <legend className="text-sm font-semibold text-ink-800">{leyenda}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {FORMATOS.map(({ valor: opcion, etiqueta, Icono }) => (
           <label
@@ -57,11 +59,13 @@ export function SelectorDistribucion({
   valor,
   onCambio,
   deshabilitarUnico = false,
+  etiquetaUnico,
 }: {
   name: string;
   valor: Distribucion;
   onCambio: (valor: Distribucion) => void;
   deshabilitarUnico?: boolean;
+  etiquetaUnico?: string;
 }) {
   return (
     <fieldset>
@@ -88,7 +92,7 @@ export function SelectorDistribucion({
               onChange={() => onCambio(opcion)}
             />
             <Icono className="h-4 w-4" aria-hidden="true" />
-            {etiqueta}
+            {opcion === "unico" && etiquetaUnico ? etiquetaUnico : etiqueta}
           </label>
         ))}
       </div>

@@ -125,7 +125,9 @@ test("informa una ejecución detenida sin inventar métricas", () => {
   });
   expect(html).toContain("La ejecución se detuvo antes de finalizar");
   expect(html).toContain("Ejecución detenida");
-  expect(html).toContain("No hay archivos parciales para descargar");
-  expect(html).toContain("Todavía no hay métricas");
+  expect(html).toContain(
+    "La disponibilidad de archivos parciales todavía no está confirmada",
+  );
+  expect(html).not.toContain("Todavía no hay métricas");
   expect(html).not.toContain("Costo calculado");
 });

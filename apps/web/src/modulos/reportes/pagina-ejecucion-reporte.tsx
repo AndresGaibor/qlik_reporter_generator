@@ -200,11 +200,13 @@ export function PaginaEjecucionReporte({
           ejecucionValida.iniciadoEn ?? ejecucionValida.creadoEn,
         )}.`}
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link to="/reportes/$id" params={{ id }}>
-              Volver al reporte
-            </Link>
-          </Button>
+          ejecucionValida.estado === "error" ? undefined : (
+            <Button asChild variant="outline" size="sm">
+              <Link to="/reportes/$id" params={{ id }}>
+                Volver al reporte
+              </Link>
+            </Button>
+          )
         }
       />
 
