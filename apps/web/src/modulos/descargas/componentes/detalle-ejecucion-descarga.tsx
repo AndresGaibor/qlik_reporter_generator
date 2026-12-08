@@ -172,9 +172,11 @@ export function DetalleEjecucionDescarga({
               : "Sin fecha de finalización disponible."}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
-              Volver al reporte
-            </Button>
+            {puedeVerReporte && (
+              <Button variant="outline" size="sm" onClick={onVolverAlReporte}>
+                Volver al reporte
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={onVolver}>
               Volver a Descargas
             </Button>
@@ -216,7 +218,7 @@ export function DetalleEjecucionDescarga({
                       : null
                 }
               />
-              <Dato etiqueta="Tamaño de los resultados" valor={tamano} />
+              <Dato etiqueta="Tamaño reportado" valor={tamano} />
               <Dato etiqueta="Duración" valor={duracion} />
             </dl>
             {ejecucion.estado === "error" && ejecucion.mensajeError && (
@@ -231,6 +233,19 @@ export function DetalleEjecucionDescarga({
               </p>
             )}
           </section>
+
+          {resultado === "error_parcial" && (
+            <section
+              aria-live="polite"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              <h2 className="font-semibold">Resultados incompletos</h2>
+              <p className="mt-1">
+                Algunos archivos no pudieron generarse. Los archivos disponibles
+                pueden no incluir todos los registros de la ejecución.
+              </p>
+            </section>
+          )}
 
           {resultado !== "sin_archivos" && resultado !== "eliminado" && (
             <FormatosDescarga
@@ -298,12 +313,6 @@ export function DetalleEjecucionDescarga({
                 filas={partes.data?.filas ?? null}
               />
             )}
-            {resultado === "error_parcial" && (
-              <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Algunos archivos no pudieron generarse. Los disponibles se
-                muestran arriba.
-              </p>
-            )}
           </section>
         </>
       )}
@@ -347,7 +356,7 @@ function PreparandoArchivos({
         </p>
         <p className="mt-1 text-[13px] text-ink-600">
           Los archivos individuales estarán disponibles cuando finalice la
-          normalización. La descarga ZIP ya está habilitada.
+          preparación. La descarga ZIP ya está habilitada.
         </p>
         {(archivosEstimados != null || registros) && (
           <p className="mt-1 text-[13px] text-ink-500">
@@ -389,7 +398,7 @@ function ArchivosNormalizados({
     return (
       <EstadoVacio
         titulo="Todavía no hay archivos individuales"
-        descripcion="La ejecución no reportó partes normalizadas. Puedes intentar la descarga ZIP."
+        descripcion="Los archivos individuales no están disponibles. Puedes intentar la descarga ZIP."
         accion={
           <Tooltip contenido="Intenta descargar el ZIP completo de la ejecución.">
             <Button asChild variant="outline" size="sm">
@@ -440,7 +449,7 @@ function ArchivosNormalizados({
                 </p>
               </div>
             </div>
-            <Tooltip contenido="Descarga este archivo normalizado.">
+            <Tooltip contenido="Descarga este archivo de la ejecución.">
               <Button asChild variant="outline" size="sm">
                 <a href={parte.url} download={parte.nombre}>
                   <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />

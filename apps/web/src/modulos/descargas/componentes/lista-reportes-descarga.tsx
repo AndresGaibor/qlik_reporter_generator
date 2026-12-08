@@ -39,7 +39,7 @@ export function ListaReportesDescarga({
               onClick={() => onAbrir(reporte)}
               className="block w-full rounded-lg border border-line-200 bg-surface p-4 text-left transition-colors hover:bg-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
-              <span className="flex items-start justify-between gap-3">
+              <span className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <span className="min-w-0 break-words text-[15px] font-semibold text-ink-800">
                   {reporte.nombre}
                 </span>
@@ -73,7 +73,7 @@ export function ListaReportesDescarga({
               <TableHead>Reporte</TableHead>
               <TableHead>Ejecuciones</TableHead>
               {mostrarPropietario && <TableHead>Propietario</TableHead>}
-              <TableHead>Última actividad</TableHead>
+              <TableHead>Última ejecución</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead className="text-right">Acciones</TableHead>
             </TableRow>
@@ -140,6 +140,7 @@ export function ListaReportesDescarga({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="whitespace-nowrap"
                         onClick={() => onAbrir(reporte)}
                       >
                         Ver ejecuciones

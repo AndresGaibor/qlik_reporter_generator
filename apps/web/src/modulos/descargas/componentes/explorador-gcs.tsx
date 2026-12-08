@@ -433,7 +433,7 @@ function PartesEnCarpeta({
           <p className="mt-0.5 text-xs text-ink-500">
             {partes.data?.estado === "preparando"
               ? "Preparando archivos para descarga"
-              : "Archivos normalizados de esta ejecución"}
+              : "Archivos de esta ejecución"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -476,7 +476,7 @@ function PartesEnCarpeta({
       ) : partes.data?.estado === "preparando" ? (
         <p className="mt-3 text-sm text-ink-600">
           La descarga ZIP ya está disponible. Las partes individuales aparecerán
-          cuando finalice la normalización.
+          cuando finalice la preparación.
         </p>
       ) : partes.data ? (
         <div className="mt-3 space-y-1">

@@ -136,7 +136,12 @@ const sinPropietario = ejecucion({
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 afterEach(() => {
+  localStorage.clear();
   if (root) act(() => root?.unmount());
   container?.remove();
   root = undefined;
@@ -152,8 +157,14 @@ beforeEach(configurarApi);
 function configurarApi() {
   for (const fn of Object.values(api)) fn.mockReset();
   api.urlZipEjecucion.mockImplementation(
-    (id: string, formato: "csv" | "xlsx" = "csv") =>
-      `/api/descargas/${id}/zip${formato === "xlsx" ? "?formato=xlsx" : ""}`,
+    (id: string, formato: "csv" | "xlsx" = "csv", maximoRegistros?: number) => {
+      const parametros = new URLSearchParams();
+      if (formato === "xlsx") parametros.set("formato", "xlsx");
+      if (maximoRegistros != null)
+        parametros.set("maximoRegistros", String(maximoRegistros));
+      const query = parametros.toString();
+      return `/api/descargas/${id}/zip${query ? `?${query}` : ""}`;
+    },
   );
   api.urlCsvUnicoEjecucion.mockImplementation(
     (id: string) => `/api/descargas/${id}/csv`,
@@ -283,7 +294,7 @@ test("Compartidos conmigo solo muestra resultados ajenos y sin propietario", asy
 test("las pestañas navegan mediante el router y respetan la URL", async () => {
   const { contenedor } = await montar();
   const compartidos = [...contenedor.querySelectorAll("button")].find(
-    (boton) => boton.textContent === "Compartidos conmigo",
+    (boton) => boton.textContent === "Compartidas conmigo",
   );
   await act(async () =>
     compartidos?.dispatchEvent(new MouseEvent("click", { bubbles: true })),
@@ -299,9 +310,7 @@ test("el historial abre la ejecución exacta y ofrece seguimiento autorizado", a
     search: { vista: "reportes", reporte: "df-1" },
   });
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain(
-      "Consulta los resultados de sus ejecuciones",
-    ),
+    expect(contenedor.textContent).toContain("Ventas propias"),
   );
   const verArchivos = [...contenedor.querySelectorAll("button")].find((boton) =>
     boton.textContent?.includes("Ver archivos"),
@@ -324,8 +333,7 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
   );
   expect(api.listarPartesNormalizadas).toHaveBeenCalledWith("e-1");
   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
-  expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeNull();
-  expect(contenedor.textContent).toContain("demasiado grande");
+  expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeTruthy();
   expect(contenedor.textContent).toContain("Descargar resultados");
   expect(contenedor.textContent).toContain("Formato");
   expect(contenedor.textContent).toContain("Máximo de registros por archivo");
@@ -470,9 +478,7 @@ test("compartir exige confirmación explícita para toda la organización", asyn
     vista: { esAdmin: false, modoUsuarioFinal: false },
   });
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain(
-      "Consulta los resultados de sus ejecuciones",
-    ),
+    expect(contenedor.textContent).toContain("Ventas propias"),
   );
   const compartir = [...contenedor.querySelectorAll("button")].find((boton) =>
     boton.textContent?.includes("Compartir"),

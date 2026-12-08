@@ -317,7 +317,7 @@ export function PaginaReportes() {
             onGuardado={(aviso) => {
               setReporteCompartiendo(null);
               if (aviso) mostrarError(aviso);
-              else mostrarExito("Permisos actualizados correctamente");
+              else mostrarExito("Acceso actualizado");
             }}
           />
         )}

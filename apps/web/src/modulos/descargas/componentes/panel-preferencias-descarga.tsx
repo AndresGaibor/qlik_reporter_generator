@@ -1,16 +1,32 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
 import { Select } from "@/compartido/componentes/ui/select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   PREFERENCIAS_DESCARGA_INICIALES,
   guardarPreferenciasDescarga,
   leerPreferenciasDescarga,
 } from "../preferencias-descarga";
 
-export function PanelPreferenciasDescarga() {
+export function PanelPreferenciasDescarga({
+  sinTitulo = false,
+}: {
+  sinTitulo?: boolean;
+} = {}) {
   const [preferencias, setPreferencias] = useState(leerPreferenciasDescarga);
   const [guardado, setGuardado] = useState(false);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: resetea el aviso al editar cualquier preferencia
+  useEffect(() => {
+    setGuardado(false);
+  }, [
+    preferencias.formato,
+    preferencias.distribucionCsv,
+    preferencias.distribucionExcel,
+    preferencias.maximoCsv,
+    preferencias.maximoExcel,
+  ]);
+
   const maximoCsv = Number(preferencias.maximoCsv);
   const maximoExcel = Number(preferencias.maximoExcel);
   const valido =
@@ -22,13 +38,17 @@ export function PanelPreferenciasDescarga() {
 
   return (
     <section className="rounded-lg border border-line-200 bg-surface p-5">
-      <h2 className="text-lg font-semibold text-ink-900">
-        Preferencias de descarga
-      </h2>
-      <p className="mt-1 text-sm text-ink-500">
-        Se guardan en este navegador. Puedes cambiarlas para una descarga
-        concreta sin modificar estos valores.
-      </p>
+      {!sinTitulo && (
+        <>
+          <h2 className="text-lg font-semibold text-ink-900">
+            Preferencias de descarga
+          </h2>
+          <p className="mt-1 text-sm text-ink-500">
+            Se guardan en este navegador. Puedes cambiarlas para una descarga
+            concreta sin modificar estos valores.
+          </p>
+        </>
+      )}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label
           htmlFor="pref-formato"
@@ -142,8 +162,16 @@ export function PanelPreferenciasDescarga() {
         <Button
           disabled={!valido}
           onClick={() => {
-            guardarPreferenciasDescarga(preferencias);
-            setGuardado(true);
+            try {
+              guardarPreferenciasDescarga(preferencias);
+              setErrorGuardado(null);
+              setGuardado(true);
+            } catch {
+              setGuardado(false);
+              setErrorGuardado(
+                "No se pudieron guardar las preferencias en este navegador.",
+              );
+            }
           }}
         >
           Guardar cambios
@@ -152,8 +180,8 @@ export function PanelPreferenciasDescarga() {
           variant="outline"
           onClick={() => {
             setPreferencias({ ...PREFERENCIAS_DESCARGA_INICIALES });
-            guardarPreferenciasDescarga(PREFERENCIAS_DESCARGA_INICIALES);
-            setGuardado(true);
+            setGuardado(false);
+            setErrorGuardado(null);
           }}
         >
           Restablecer valores

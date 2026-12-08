@@ -94,7 +94,7 @@ export function PanelEstadoEjecucion({
           className="h-full w-1/3 animate-pulse rounded-full bg-brand-500 motion-reduce:animate-none"
         />
       </div>
-      <p className="mt-1 text-xs text-ink-500">Progreso indeterminado</p>
+      <span className="sr-only">Progreso indeterminado</span>
 
       <p className="mt-3 text-[13px] text-ink-500">
         Puedes salir de esta pantalla. La ejecución continuará en segundo plano.

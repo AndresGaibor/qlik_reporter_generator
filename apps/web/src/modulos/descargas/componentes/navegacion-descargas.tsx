@@ -2,8 +2,8 @@ import { useRef } from "react";
 import type { VistaDescargas } from "../hooks/use-navegacion-descargas";
 
 const PESTANAS: ReadonlyArray<{ id: VistaDescargas; etiqueta: string }> = [
-  { id: "reportes", etiqueta: "Mis reportes" },
-  { id: "compartidos", etiqueta: "Compartidos conmigo" },
+  { id: "reportes", etiqueta: "Mis ejecuciones" },
+  { id: "compartidos", etiqueta: "Compartidas conmigo" },
   { id: "explorador", etiqueta: "Explorador de archivos" },
 ];
 

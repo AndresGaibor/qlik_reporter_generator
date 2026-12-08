@@ -1,7 +1,7 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
 import { Download } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   urlCsvUnicoEjecucion,
   urlXlsxUnicoEjecucion,
@@ -42,6 +42,22 @@ export function FormatosDescarga({
     null,
   );
 
+  useEffect(() => {
+    if (formato !== "xlsx" || distribucionExcel !== "unico") return;
+    const totalInicial =
+      totalRegistros && /^\d+$/.test(totalRegistros)
+        ? BigInt(totalRegistros)
+        : null;
+    if (totalInicial == null || totalInicial > BigInt(MAXIMO_REGISTROS_EXCEL)) {
+      setDistribucionExcel("dividir");
+      setAvisoDistribucion(
+        totalInicial == null
+          ? "No se conoce el total de registros. Se usarán varios archivos para respetar el límite de Excel."
+          : "El reporte supera el límite de una hoja de Excel. Se dividirá en varios archivos.",
+      );
+    }
+  }, [formato, distribucionExcel, totalRegistros]);
+
   const distribucion = formato === "csv" ? distribucionCsv : distribucionExcel;
   const maximoTexto = formato === "csv" ? maximoCsv : maximoExcel;
   const maximo = Number(maximoTexto);
@@ -61,20 +77,16 @@ export function FormatosDescarga({
     distribucion === "dividir" && total != null && maximoValido
       ? Number((total + BigInt(maximo) - 1n) / BigInt(maximo))
       : null;
-  const demasiadosArchivos =
-    distribucion === "dividir" && archivos != null && archivos > 10_000;
   const error =
     distribucion === "dividir" && !maximoValido
       ? "Introduce un número entero mayor que cero."
       : formato === "xlsx" && distribucion === "dividir" && superaLimiteExcel
         ? "Excel admite hasta 1.048.575 registros por hoja con encabezados."
-        : demasiadosArchivos
-          ? "La cantidad de archivos prevista es demasiado grande. Aumenta el máximo por archivo."
-          : excelUnicoNoValido
-            ? total == null
-              ? "No se puede validar un Excel único sin el total de registros."
-              : "El reporte supera el límite de una hoja de Excel."
-            : null;
+        : excelUnicoNoValido
+          ? total == null
+            ? "No se puede validar un Excel único sin el total de registros."
+            : "El reporte supera el límite de una hoja de Excel."
+          : null;
   const advertenciaCsv =
     formato === "csv"
       ? total != null &&
@@ -127,6 +139,18 @@ export function FormatosDescarga({
 
   function cambiarDistribucion(siguiente: Distribucion) {
     limpiarFeedback();
+    if (
+      formato === "xlsx" &&
+      siguiente === "unico" &&
+      (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL))
+    ) {
+      setAvisoDistribucion(
+        total == null
+          ? "No se conoce el total de registros. Selecciona varios archivos para respetar el límite de Excel."
+          : "El reporte supera el límite de una hoja de Excel.",
+      );
+      return;
+    }
     if (formato === "csv") setDistribucionCsv(siguiente);
     else setDistribucionExcel(siguiente);
   }
@@ -205,6 +229,11 @@ export function FormatosDescarga({
                     name="distribucion-descarga"
                     className="accent-brand-600"
                     checked={distribucion === opcion}
+                    disabled={
+                      opcion === "unico" &&
+                      formato === "xlsx" &&
+                      (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL))
+                    }
                     onChange={() => cambiarDistribucion(opcion)}
                   />
                   {opcion === "unico" ? "Un solo archivo" : "Varios archivos"}
@@ -213,6 +242,15 @@ export function FormatosDescarga({
             </div>
           </fieldset>
         </div>
+
+        {formato === "xlsx" &&
+          (total == null || total > BigInt(MAXIMO_REGISTROS_EXCEL)) && (
+            <p className="mt-3 text-xs text-ink-500">
+              {total == null
+                ? "No se conoce el total de registros. Selecciona varios archivos para respetar el límite de Excel."
+                : "El reporte supera el límite de una hoja de Excel."}
+            </p>
+          )}
 
         {distribucion === "dividir" && (
           <div className="mt-3">

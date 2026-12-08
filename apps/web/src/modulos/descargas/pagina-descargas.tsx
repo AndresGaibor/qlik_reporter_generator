@@ -20,8 +20,8 @@ import {
 } from "./componentes/estado-descarga";
 import { ListaEjecucionesDescarga } from "./componentes/lista-ejecuciones-descarga";
 import { ModalCompartirDescarga } from "./componentes/modal-compartir-descarga";
+import { ModalPreferenciasDescarga } from "./componentes/modal-preferencias-descarga";
 import { NavegacionDescargas } from "./componentes/navegacion-descargas";
-import { PanelPreferenciasDescarga } from "./componentes/panel-preferencias-descarga";
 import { VistaExploradorArchivos } from "./componentes/vista-explorador-archivos";
 import { VistaReportesDescarga } from "./componentes/vista-reportes-descarga";
 import { enlaceDetalleReporte, enlaceSeguimientoReporte } from "./enlaces";
@@ -75,6 +75,7 @@ export function PaginaDescargas() {
   });
   const [compartiendo, setCompartiendo] =
     useState<ResumenDescargaEjecucion | null>(null);
+  const [preferenciasAbiertas, setPreferenciasAbiertas] = useState(false);
   useEffect(() => {
     // El diálogo pertenece al contexto de tenant/usuario que lo abrió.
     void tenantId;
@@ -138,10 +139,7 @@ export function PaginaDescargas() {
     if (cargando) {
       return (
         <PageLayout>
-          <PageHeader
-            title="Descargas"
-            description="Consulta y descarga los resultados de tus reportes."
-          />
+          <PageHeader title="Descargas" />
           <EstadoCargando mensaje="Cargando resultado…" />
         </PageLayout>
       );
@@ -149,10 +147,7 @@ export function PaginaDescargas() {
     if (!ejecucion) {
       return (
         <PageLayout>
-          <PageHeader
-            title="Descargas"
-            description="Consulta y descarga los resultados de tus reportes."
-          />
+          <PageHeader title="Descargas" />
           <EstadoAcceso
             mensaje="La ejecución no está entre los resultados a los que tienes acceso, o ya no existe."
             onVolver={volverADescargas}
@@ -190,6 +185,10 @@ export function PaginaDescargas() {
           }
           onCompartir={() => setCompartiendo(ejecucion)}
         />
+        <ModalPreferenciasDescarga
+          abierto={preferenciasAbiertas}
+          onCerrar={() => setPreferenciasAbiertas(false)}
+        />
         {compartiendo && (
           <ModalCompartirDescarga
             key={`${compartiendo.id}:${tenantId}`}
@@ -199,7 +198,7 @@ export function PaginaDescargas() {
             onGuardado={(aviso) => {
               setCompartiendo(null);
               if (aviso) mostrarError(aviso);
-              else mostrarExito("Permisos actualizados correctamente.");
+              else mostrarExito("Acceso actualizado.");
             }}
           />
         )}
@@ -218,10 +217,7 @@ export function PaginaDescargas() {
     if (cargandoBase) {
       return (
         <PageLayout>
-          <PageHeader
-            title="Descargas"
-            description="Consulta y descarga los resultados de tus reportes."
-          />
+          <PageHeader title="Descargas" />
           <SkeletonTabla />
         </PageLayout>
       );
@@ -229,10 +225,7 @@ export function PaginaDescargas() {
     if (errorBase) {
       return (
         <PageLayout>
-          <PageHeader
-            title="Descargas"
-            description="Consulta y descarga los resultados de tus reportes."
-          />
+          <PageHeader title="Descargas" />
           <EstadoError
             mensaje={errorBase}
             onReintentar={() => void descargas.refetch()}
@@ -243,10 +236,7 @@ export function PaginaDescargas() {
     if (!grupo) {
       return (
         <PageLayout>
-          <PageHeader
-            title="Descargas"
-            description="Consulta y descarga los resultados de tus reportes."
-          />
+          <PageHeader title="Descargas" />
           <EstadoAcceso
             mensaje="El reporte no pertenece a esta vista o ya no está disponible."
             onVolver={volverADescargas}
@@ -278,7 +268,6 @@ export function PaginaDescargas() {
         </nav>
         <PageHeader
           title={grupo.nombre}
-          description="Consulta los resultados de sus ejecuciones."
           actions={
             <div className="flex flex-wrap gap-2">
               {puedeVerReporte && (
@@ -327,7 +316,7 @@ export function PaginaDescargas() {
             onGuardado={(aviso) => {
               setCompartiendo(null);
               if (aviso) mostrarError(aviso);
-              else mostrarExito("Permisos actualizados correctamente.");
+              else mostrarExito("Acceso actualizado.");
             }}
           />
         )}
@@ -339,17 +328,25 @@ export function PaginaDescargas() {
     <PageLayout>
       <PageHeader
         title="Descargas"
-        description="Consulta y descarga los resultados de tus reportes."
         actions={
-          puedeAdministrar ? (
-            <Tooltip contenido="Consulta las descargas de todos los usuarios y revisa incidencias de almacenamiento.">
-              <Button asChild variant="outline" size="sm">
-                <Link to="/descargas/administracion">
-                  Administrar descargas
-                </Link>
-              </Button>
-            </Tooltip>
-          ) : undefined
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPreferenciasAbiertas(true)}
+            >
+              Preferencias
+            </Button>
+            {puedeAdministrar && (
+              <Tooltip contenido="Consulta las descargas de todos los usuarios y revisa incidencias de almacenamiento.">
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/descargas/administracion">
+                    Administrar descargas
+                  </Link>
+                </Button>
+              </Tooltip>
+            )}
+          </>
         }
       />
       <NavegacionDescargas
@@ -410,14 +407,10 @@ export function PaginaDescargas() {
           />
         )}
       </div>
-      <details className="rounded-lg border border-line-200 bg-surface px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold text-ink-800">
-          Preferencias de descarga
-        </summary>
-        <div className="mt-3">
-          <PanelPreferenciasDescarga />
-        </div>
-      </details>
+      <ModalPreferenciasDescarga
+        abierto={preferenciasAbiertas}
+        onCerrar={() => setPreferenciasAbiertas(false)}
+      />
       {compartiendo && (
         <ModalCompartirDescarga
           key={`${compartiendo.id}:${tenantId}`}
@@ -427,7 +420,7 @@ export function PaginaDescargas() {
           onGuardado={(aviso) => {
             setCompartiendo(null);
             if (aviso) mostrarError(aviso);
-            else mostrarExito("Permisos actualizados correctamente.");
+            else mostrarExito("Acceso actualizado.");
           }}
         />
       )}
