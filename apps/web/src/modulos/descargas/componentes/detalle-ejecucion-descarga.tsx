@@ -158,8 +158,7 @@ export function DetalleEjecucionDescarga({
 
       {fallida ? (
         <section className="rounded-lg border border-red-200 bg-surface p-5">
-          <p className="text-sm font-semibold text-red-700">Estado: fallida</p>
-          <h2 className="mt-2 text-xl font-semibold text-ink-900">
+          <h2 className="text-xl font-semibold text-ink-900">
             No se pudo completar el reporte
           </h2>
           <p className="mt-1 text-sm text-ink-700">
