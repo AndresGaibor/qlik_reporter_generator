@@ -4,7 +4,7 @@ import { PageHeader } from "@/compartido/componentes/ui/page-header";
 import { StatusBadge } from "@/compartido/componentes/ui/status-badge";
 import { Tooltip } from "@/compartido/componentes/ui/tooltip";
 import type { ResumenDescargaEjecucion } from "@qlik/contratos/descargas";
-import { Download, FileSpreadsheet, Share2 } from "lucide-react";
+import { AlertTriangle, Download, FileSpreadsheet, Share2 } from "lucide-react";
 import { useState } from "react";
 import { urlZipEjecucion } from "../api";
 import { usePartesNormalizadas } from "../hooks/use-descargas";
@@ -139,10 +139,10 @@ export function DetalleEjecucionDescarga({
 
       {(!fallida || ejecucion.propietarioCorreo) && (
         <div className="flex flex-wrap items-center gap-2">
-          {!fallida && (
+          {!fallida && resultado !== "disponible" && (
             <StatusBadge tono={estado.tono} etiqueta={estado.etiqueta} />
           )}
-          {!fallida && estadoResultado && resultado !== "error_parcial" && (
+          {!fallida && resultado !== "error_parcial" && estadoResultado && (
             <StatusBadge
               tono={estadoResultado.tono}
               etiqueta={estadoResultado.etiqueta}
@@ -158,7 +158,11 @@ export function DetalleEjecucionDescarga({
 
       {fallida ? (
         <section className="rounded-lg border border-red-200 bg-surface p-5">
-          <h2 className="text-xl font-semibold text-ink-900">
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-ink-900">
+            <AlertTriangle
+              className="h-5 w-5 shrink-0 text-danger-600"
+              aria-hidden="true"
+            />
             No se pudo completar el reporte
           </h2>
           <p className="mt-1 text-sm text-ink-700">
@@ -170,6 +174,9 @@ export function DetalleEjecucionDescarga({
                 Volver al reporte
               </Button>
             )}
+            <Button variant="ghost" size="sm" onClick={onVolver}>
+              Volver a Descargas
+            </Button>
           </div>
         </section>
       ) : activa ? (
@@ -187,7 +194,7 @@ export function DetalleEjecucionDescarga({
       ) : (
         <>
           <section className="rounded-lg border border-line-200 bg-surface p-5">
-            <h2 className="text-xl font-semibold text-ink-900">
+            <h2 className="text-base font-semibold text-ink-800">
               Resumen de la ejecución
             </h2>
             <p className="mt-3 text-sm text-ink-700 sm:hidden">
@@ -237,10 +244,13 @@ export function DetalleEjecucionDescarga({
           {puedeDescargar && (
             <FormatosDescarga
               ejecucionId={ejecucion.id}
+              parcial={resultado === "error_parcial"}
               totalRegistros={
-                ejecucion.filasExportadas ??
-                ejecucion.resultado?.filasExportadas ??
-                null
+                resultado === "error_parcial"
+                  ? null
+                  : (ejecucion.filasExportadas ??
+                    ejecucion.resultado?.filasExportadas ??
+                    null)
               }
             />
           )}
@@ -248,7 +258,7 @@ export function DetalleEjecucionDescarga({
           <section className="space-y-3" aria-label="Archivos de la ejecución">
             <div>
               <h2 className="text-xl font-semibold text-ink-900">
-                Archivos generados en esta ejecución
+                Archivos originales
               </h2>
               {puedeDescargar && (
                 <p className="mt-1 text-sm text-ink-500">
@@ -298,7 +308,6 @@ export function DetalleEjecucionDescarga({
               <ArchivosNormalizados
                 partes={partes.data?.partes ?? []}
                 ejecucionId={ejecucion.id}
-                filas={partes.data?.filas ?? null}
               />
             )}
           </section>
@@ -369,7 +378,6 @@ function PreparandoArchivos({
 function ArchivosNormalizados({
   partes,
   ejecucionId,
-  filas,
 }: {
   partes: Array<{
     numero: number;
@@ -378,7 +386,6 @@ function ArchivosNormalizados({
     url: string;
   }>;
   ejecucionId: string;
-  filas: string | null;
 }) {
   if (partes.length === 0) {
     return (
@@ -399,13 +406,44 @@ function ArchivosNormalizados({
     );
   }
   const tamano = partes.reduce((total, parte) => total + parte.tamano, 0);
+  const lista = (
+    <div className="divide-y divide-line-200">
+      {partes.map((parte, indice) => (
+        <div
+          key={parte.nombre}
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-ink-500">
+              <Icon name="file-text" size="sm" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink-800">
+                {presentarNombreArchivo(parte.nombre, indice, partes.length)}
+              </p>
+              <p className="mt-0.5 truncate font-mono text-xs text-ink-400">
+                {parte.nombre} · {formatearTamano(parte.tamano)}
+              </p>
+            </div>
+          </div>
+          <Tooltip contenido="Descarga este archivo de la ejecución.">
+            <Button asChild variant="outline" size="sm">
+              <a href={parte.url} download={parte.nombre}>
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                Descargar
+              </a>
+            </Button>
+          </Tooltip>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className="overflow-hidden rounded-lg border border-line-200 bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-200 bg-app/50 px-4 py-3">
         <p className="text-sm font-semibold text-ink-800">
           {partes.length} {partes.length === 1 ? "archivo" : "archivos"} ·{" "}
           {formatearTamano(tamano)}
-          {filas ? ` · ${formatearCantidadGrande(filas)} registros` : ""}
         </p>
         <Tooltip contenido="Descarga todos los archivos existentes en un ZIP.">
           <Button asChild variant="outline" size="sm">
@@ -416,36 +454,16 @@ function ArchivosNormalizados({
           </Button>
         </Tooltip>
       </div>
-      <div className="divide-y divide-line-200">
-        {partes.map((parte, indice) => (
-          <div
-            key={parte.nombre}
-            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-app text-ink-500">
-                <Icon name="file-text" size="sm" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-ink-800">
-                  {presentarNombreArchivo(parte.nombre, indice, partes.length)}
-                </p>
-                <p className="mt-0.5 truncate font-mono text-xs text-ink-400">
-                  {parte.nombre} · {formatearTamano(parte.tamano)}
-                </p>
-              </div>
-            </div>
-            <Tooltip contenido="Descarga este archivo de la ejecución.">
-              <Button asChild variant="outline" size="sm">
-                <a href={parte.url} download={parte.nombre}>
-                  <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                  Descargar
-                </a>
-              </Button>
-            </Tooltip>
-          </div>
-        ))}
-      </div>
+      {partes.length > 8 ? (
+        <details>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            Ver los {partes.length} archivos
+          </summary>
+          {lista}
+        </details>
+      ) : (
+        lista
+      )}
     </div>
   );
 }

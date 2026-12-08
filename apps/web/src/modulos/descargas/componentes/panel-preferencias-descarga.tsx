@@ -1,7 +1,7 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
 import { Select } from "@/compartido/componentes/ui/select";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   PREFERENCIAS_DESCARGA_INICIALES,
   type PreferenciasDescarga,
@@ -19,6 +19,12 @@ function errorMaximo(esCsv: boolean, valor: number): string | null {
   return null;
 }
 
+function maximoSeguro(valor: number, respaldo: number, esCsv: boolean) {
+  if (!Number.isSafeInteger(valor) || valor <= 0) return respaldo;
+  if (!esCsv && valor > LIMITE_REGISTROS_EXCEL) return respaldo;
+  return valor;
+}
+
 export function PanelPreferenciasDescarga({
   sinTitulo = false,
   onCancelar,
@@ -26,22 +32,15 @@ export function PanelPreferenciasDescarga({
   sinTitulo?: boolean;
   onCancelar?: () => void;
 } = {}) {
-  const [preferencias, setPreferencias] = useState(leerPreferenciasDescarga);
+  const [guardadas, setGuardadas] = useState(leerPreferenciasDescarga);
+  const [preferencias, setPreferencias] = useState(guardadas);
+  const [configuracion, setConfiguracion] = useState<"csv" | "xlsx">(
+    guardadas.formato,
+  );
   const [guardado, setGuardado] = useState(false);
   const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: resetea el aviso al editar cualquier preferencia
-  useEffect(() => {
-    setGuardado(false);
-    setErrorGuardado(null);
-  }, [
-    preferencias.formato,
-    preferencias.distribucionCsv,
-    preferencias.distribucionExcel,
-    preferencias.maximoCsv,
-    preferencias.maximoExcel,
-  ]);
 
-  const esCsv = preferencias.formato === "csv";
+  const esCsv = configuracion === "csv";
   const distribucion = esCsv
     ? preferencias.distribucionCsv
     : preferencias.distribucionExcel;
@@ -53,25 +52,29 @@ export function PanelPreferenciasDescarga({
   const valido = errorVisible === null;
 
   function actualizar(cambios: Partial<PreferenciasDescarga>) {
+    setGuardado(false);
+    setErrorGuardado(null);
     setPreferencias((actuales) => ({ ...actuales, ...cambios }));
   }
 
   function guardar() {
     try {
-      const normalizadas = {
+      const aGuardar = {
         ...preferencias,
-        maximoCsv:
-          Number.isSafeInteger(preferencias.maximoCsv) &&
-          preferencias.maximoCsv > 0
-            ? preferencias.maximoCsv
-            : PREFERENCIAS_DESCARGA_INICIALES.maximoCsv,
-        maximoExcel:
-          Number.isSafeInteger(preferencias.maximoExcel) &&
-          preferencias.maximoExcel > 0
-            ? Math.min(preferencias.maximoExcel, LIMITE_REGISTROS_EXCEL)
-            : PREFERENCIAS_DESCARGA_INICIALES.maximoExcel,
+        maximoCsv: maximoSeguro(
+          preferencias.maximoCsv,
+          guardadas.maximoCsv,
+          true,
+        ),
+        maximoExcel: maximoSeguro(
+          preferencias.maximoExcel,
+          guardadas.maximoExcel,
+          false,
+        ),
       };
-      guardarPreferenciasDescarga(normalizadas);
+      guardarPreferenciasDescarga(aGuardar);
+      setPreferencias(aGuardar);
+      setGuardadas(aGuardar);
       setErrorGuardado(null);
       setGuardado(true);
     } catch {
@@ -106,7 +109,7 @@ export function PanelPreferenciasDescarga({
           htmlFor="pref-formato"
           className="text-sm font-semibold text-ink-800"
         >
-          Formato preferido
+          Formato predeterminado
           <Select
             id="pref-formato"
             className="mt-1"
@@ -121,6 +124,27 @@ export function PanelPreferenciasDescarga({
             <option value="xlsx">Excel (.xlsx)</option>
           </Select>
         </label>
+        <label
+          htmlFor="pref-configuracion"
+          className="text-sm font-semibold text-ink-800"
+        >
+          Configuración a editar
+          <Select
+            id="pref-configuracion"
+            className="mt-1"
+            value={configuracion}
+            onChange={(evento) => {
+              setGuardado(false);
+              setErrorGuardado(null);
+              setConfiguracion(evento.target.value === "xlsx" ? "xlsx" : "csv");
+            }}
+          >
+            <option value="csv">CSV</option>
+            <option value="xlsx">Excel (.xlsx)</option>
+          </Select>
+        </label>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
         <label
           htmlFor="pref-distribucion"
           className="text-sm font-semibold text-ink-800"
@@ -190,17 +214,22 @@ export function PanelPreferenciasDescarga({
           className="mr-auto"
           onClick={() => {
             setPreferencias({ ...PREFERENCIAS_DESCARGA_INICIALES });
+            setConfiguracion(PREFERENCIAS_DESCARGA_INICIALES.formato);
             setGuardado(false);
             setErrorGuardado(null);
           }}
         >
           Restablecer valores
         </Button>
-        {onCancelar && (
-          <Button variant="ghost" onClick={onCancelar}>
-            Cancelar
-          </Button>
-        )}
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setPreferencias(guardadas);
+            onCancelar?.();
+          }}
+        >
+          Cancelar
+        </Button>
         <Button disabled={!valido} onClick={guardar}>
           Guardar cambios
         </Button>

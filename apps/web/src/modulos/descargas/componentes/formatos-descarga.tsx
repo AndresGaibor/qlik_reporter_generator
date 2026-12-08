@@ -1,7 +1,7 @@
 import { Button } from "@/compartido/componentes/ui/button";
 import { Input } from "@/compartido/componentes/ui/input";
 import { Download } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   urlCsvUnicoEjecucion,
   urlXlsxUnicoEjecucion,
@@ -51,15 +51,24 @@ function normalizar(config: PreferenciasDescarga): PreferenciasDescarga {
 export function FormatosDescarga({
   ejecucionId,
   totalRegistros,
+  parcial = false,
 }: {
   ejecucionId: string;
   totalRegistros: string | null;
+  parcial?: boolean;
 }) {
   const iniciales = leerPreferenciasDescarga();
   const [config, setConfig] = useState<PreferenciasDescarga>(iniciales);
   const [aplicada, setAplicada] = useState<PreferenciasDescarga>(iniciales);
   const [editando, setEditando] = useState(false);
+  const [recordar, setRecordar] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (feedback !== "Descarga solicitada.") return;
+    const temporizador = window.setTimeout(() => setFeedback(null), 4_000);
+    return () => window.clearTimeout(temporizador);
+  }, [feedback]);
 
   const total =
     totalRegistros && /^\d+$/.test(totalRegistros)
@@ -126,8 +135,9 @@ export function FormatosDescarga({
         ? "1 archivo Excel en un ZIP"
         : `${archivosBorrador ?? "Varios"} archivos Excel en un ZIP`;
 
-  const etiquetaAccion =
-    distribucionAplicada === "unico"
+  const etiquetaAccion = parcial
+    ? "Descargar resultados disponibles"
+    : distribucionAplicada === "unico"
       ? formatoAplicado === "csv"
         ? "Descargar CSV"
         : "Descargar Excel"
@@ -146,34 +156,36 @@ export function FormatosDescarga({
 
   function abrirConfiguracion() {
     setConfig(aplicada);
+    setRecordar(false);
     setEditando(true);
     setFeedback(null);
   }
 
   function cancelar() {
     setConfig(aplicada);
+    setRecordar(false);
     setEditando(false);
     setFeedback(null);
   }
 
   function aplicar() {
     if (error) return;
-    setAplicada(config);
-    setEditando(false);
-    setFeedback(null);
-  }
-
-  function guardarPreferencias() {
-    if (error) return;
-    try {
-      guardarPreferenciasDescarga(normalizar(config));
-    } catch {
-      setFeedback("No se pudieron guardar las preferencias en este navegador.");
-      return;
+    const paraGuardar =
+      formatoBorrador === "xlsx" && !excelUnicoPermitido
+        ? { ...config, distribucionExcel: "dividir" as const }
+        : config;
+    let aviso: string | null = null;
+    if (recordar) {
+      try {
+        guardarPreferenciasDescarga(normalizar(paraGuardar));
+      } catch {
+        aviso = "No se pudieron guardar las preferencias en este navegador.";
+      }
     }
-    setAplicada(config);
+    setAplicada(recordar ? paraGuardar : config);
+    setRecordar(false);
     setEditando(false);
-    setFeedback("Preferencias guardadas.");
+    setFeedback(aviso);
   }
 
   return (
@@ -222,7 +234,7 @@ export function FormatosDescarga({
                 </a>
               </Button>
               <Button variant="outline" onClick={abrirConfiguracion}>
-                Cambiar formato
+                Configurar descarga
               </Button>
             </div>
           </div>
@@ -389,19 +401,21 @@ export function FormatosDescarga({
               </p>
             )}
 
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <label className="mr-auto flex items-center gap-2 text-sm text-ink-700">
+                <input
+                  type="checkbox"
+                  className="accent-brand-600"
+                  checked={recordar}
+                  onChange={(evento) => setRecordar(evento.target.checked)}
+                />
+                Guardar como mi preferencia
+              </label>
               <Button variant="ghost" onClick={cancelar}>
                 Cancelar
               </Button>
-              <Button
-                variant="outline"
-                disabled={Boolean(error)}
-                onClick={guardarPreferencias}
-              >
-                Guardar preferencias
-              </Button>
               <Button disabled={Boolean(error)} onClick={aplicar}>
-                Aplicar para esta descarga
+                Aplicar
               </Button>
             </div>
           </div>

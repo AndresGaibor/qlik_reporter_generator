@@ -166,6 +166,7 @@ export function PaginaEjecucionReporte({
   const estado = presentarEstadoEjecucionReporte(ejecucionValida.estado, {
     estadoDespacho: ejecucionValida.estadoDespacho,
     estadoReconciliacion: ejecucionValida.estadoReconciliacion,
+    motivoDetencion: ejecucionValida.motivoDetencion,
   });
   const enCurso = esEstadoEjecucionEnCurso(ejecucionValida.estado);
 

@@ -335,7 +335,7 @@ test("el detalle canónico carga partes normalizadas y conserva enteros grandes"
   expect(contenedor.textContent).toContain("99.999.999.999.999.999.999");
   expect(contenedor.querySelector('a[href*="maximoRegistros"]')).toBeTruthy();
   expect(contenedor.textContent).toContain("Descargar resultados");
-  expect(contenedor.textContent).toContain("Cambiar formato");
+  expect(contenedor.textContent).toContain("Configurar descarga");
   expect(contenedor.textContent).toContain("archivos");
   expect(contenedor.textContent).not.toContain("Descargar todo (.zip)");
   expect(contenedor.textContent).toContain("Volver al reporte");
@@ -560,12 +560,10 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
 
   await clic(
     [...contenedor.querySelectorAll("button")].find(
-      (boton) => boton.textContent === "Cambiar formato",
+      (boton) => boton.textContent === "Configurar descarga",
     ),
   );
-  await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("Aplicar para esta descarga"),
-  );
+  await vi.waitFor(() => expect(contenedor.textContent).toContain("Aplicar"));
   await clic(
     contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
   );
@@ -601,7 +599,7 @@ test("CSV no habla de Excel y Excel conserva su límite", async () => {
   );
 });
 
-test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async () => {
+test("preferencias separan formato predeterminado y configuración", async () => {
   const { contenedor } = await montar();
   await vi.waitFor(() =>
     expect(contenedor.textContent).toContain("Ventas propias"),
@@ -614,12 +612,43 @@ test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async
     expect(contenedor.textContent).toContain("Registros por archivo CSV"),
   );
 
+  expect(
+    contenedor.querySelector<HTMLSelectElement>("#pref-formato")?.value,
+  ).toBe("csv");
+
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
+    "xlsx",
+  );
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Registros por archivo Excel"),
+  );
+  expect(
+    contenedor.querySelector<HTMLSelectElement>("#pref-formato")?.value,
+  ).toBe("csv");
   await cambiarEntrada(
     contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
     "unico",
   );
   await vi.waitFor(() =>
-    expect(contenedor.textContent).not.toContain("Registros por archivo CSV"),
+    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
+  );
+
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
+    "csv",
+  );
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-maximo") as HTMLInputElement,
+    "0",
+  );
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+    "xlsx",
+  );
+  await cambiarEntrada(
+    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
+    "xlsx",
   );
   const guardar = [...contenedor.querySelectorAll("button")].find(
     (boton) => boton.textContent === "Guardar cambios",
@@ -629,30 +658,26 @@ test("preferencias ocultan campos irrelevantes y no bloquean el guardado", async
   await vi.waitFor(() =>
     expect(contenedor.textContent).toContain("Preferencias guardadas."),
   );
-  expect(
-    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
-  ).toMatchObject({ distribucionCsv: "unico" });
+  const guardadas = JSON.parse(
+    localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}",
+  );
+  expect(guardadas).toMatchObject({
+    formato: "xlsx",
+    distribucionExcel: "unico",
+    maximoCsv: 1_000_000,
+  });
 
   await cambiarEntrada(
-    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
-    "xlsx",
-  );
-  expect(contenedor.textContent).toContain("Registros por archivo Excel");
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-distribucion") as HTMLSelectElement,
-    "unico",
-  );
-  await vi.waitFor(() =>
-    expect(contenedor.textContent).not.toContain("Registros por archivo Excel"),
-  );
-  await cambiarEntrada(
-    contenedor.querySelector("#pref-formato") as HTMLSelectElement,
+    contenedor.querySelector("#pref-configuracion") as HTMLSelectElement,
     "csv",
   );
   await vi.waitFor(() => {
-    const select =
-      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion");
-    expect(select?.value).toBe("unico");
+    expect(
+      contenedor.querySelector<HTMLSelectElement>("#pref-distribucion")?.value,
+    ).toBe("dividir");
+    expect(
+      contenedor.querySelector<HTMLInputElement>("#pref-maximo")?.value,
+    ).toBe("1000000");
   });
 });
 
@@ -682,6 +707,11 @@ test("los resultados incompletos se advierten antes de descargar", async () => {
   expect(texto.indexOf("Resultados incompletos")).toBeLessThan(
     texto.indexOf("Descargar resultados"),
   );
+  expect(texto).toContain("Descargar resultados disponibles");
+  expect(texto).toContain("Total de registros no confirmado");
+  expect(texto).toContain("Varios archivos");
+  expect(texto).not.toContain("CSV · 2 archivos");
+  expect(texto).not.toContain("Excel · 2 archivos");
 });
 
 test("una ejecución fallida no ofrece resultados ni acciones inútiles", async () => {
@@ -733,12 +763,12 @@ test("las pestañas responden al teclado", async () => {
 test("aplicar y guardar configuración actualizan la descarga sin iniciarla", async () => {
   const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("Cambiar formato"),
+    expect(contenedor.textContent).toContain("Configurar descarga"),
   );
 
   await clic(
     [...contenedor.querySelectorAll("button")].find(
-      (boton) => boton.textContent === "Cambiar formato",
+      (boton) => boton.textContent === "Configurar descarga",
     ),
   );
   await clic(
@@ -748,7 +778,7 @@ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", as
   );
   await clic(
     [...contenedor.querySelectorAll("button")].find(
-      (boton) => boton.textContent === "Aplicar para esta descarga",
+      (boton) => boton.textContent === "Aplicar",
     ),
   );
   await vi.waitFor(() =>
@@ -760,7 +790,7 @@ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", as
 
   await clic(
     [...contenedor.querySelectorAll("button")].find(
-      (boton) => boton.textContent === "Cambiar formato",
+      (boton) => boton.textContent === "Configurar descarga",
     ),
   );
   await clic(
@@ -783,26 +813,52 @@ test("aplicar y guardar configuración actualizan la descarga sin iniciarla", as
 
   await clic(
     [...contenedor.querySelectorAll("button")].find(
-      (boton) => boton.textContent === "Cambiar formato",
+      (boton) => boton.textContent === "Configurar descarga",
     ),
   );
   await clic(
     contenedor.querySelector('input[name="formato-descarga"][value="xlsx"]'),
   );
+  const casilla = contenedor.querySelector<HTMLInputElement>(
+    'input[type="checkbox"]',
+  );
+  expect(casilla?.checked).toBe(false);
+  await clic(casilla);
   await clic(
     [...contenedor.querySelectorAll("button")].find(
-      (boton) => boton.textContent === "Guardar preferencias",
+      (boton) => boton.textContent === "Aplicar",
     ),
   );
   await vi.waitFor(() =>
-    expect(contenedor.textContent).toContain("Preferencias guardadas."),
+    expect(
+      JSON.parse(
+        localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}",
+      ),
+    ).toMatchObject({ formato: "xlsx" }),
   );
-  expect(
-    JSON.parse(localStorage.getItem("qlik.descargas.preferencias.v1") ?? "{}"),
-  ).toMatchObject({ formato: "xlsx" });
   expect(
     contenedor.querySelector(
       'a[href*="/api/descargas/e-1/zip"][href*="formato=xlsx"]',
     ),
   ).toBeTruthy();
+});
+
+test("el feedback de solicitud de descarga es temporal", async () => {
+  const { contenedor } = await montar({ params: { ejecucionId: "e-1" } });
+  await vi.waitFor(() =>
+    expect(contenedor.textContent).toContain("Descargar resultados"),
+  );
+  vi.useFakeTimers();
+  const enlace = contenedor.querySelector<HTMLAnchorElement>(
+    'a[href*="/api/descargas/e-1/"]',
+  );
+  await act(async () => {
+    enlace?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  expect(contenedor.textContent).toContain("Descarga solicitada.");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(4_100);
+  });
+  expect(contenedor.textContent).not.toContain("Descarga solicitada.");
+  vi.useRealTimers();
 });

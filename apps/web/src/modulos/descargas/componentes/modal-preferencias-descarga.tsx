@@ -21,9 +21,7 @@ export function ModalPreferenciasDescarga({
       <h2 id={tituloId} className="text-xl font-semibold text-ink-900">
         Preferencias de descarga
       </h2>
-      <p className="mt-1 text-sm text-ink-500">
-        Se guardan en este navegador y no se sincronizan entre equipos.
-      </p>
+      <p className="mt-1 text-sm text-ink-500">Se guardan en este navegador.</p>
       <div className="mt-4">
         <PanelPreferenciasDescarga sinTitulo onCancelar={onCerrar} />
       </div>
