@@ -51,22 +51,26 @@ export async function obtenerEntornoPredeterminado(
   const activas = await db.query.organizaciones.findMany({
     where: eq(organizaciones.estado, "activa"),
   });
-  // Con varias organizaciones no hay un entorno global inequívoco.
-  if (activas.length !== 1) return null;
-  const organizacion = activas[0];
-  if (!organizacion) return null;
-  const tenant = await db.query.tenantsQlik.findFirst({
-    where: and(
-      eq(tenantsQlik.organizacionId, organizacion.id),
-      eq(tenantsQlik.estado, "activo"),
-      eq(tenantsQlik.esPrincipal, true),
-    ),
+  if (activas.length === 0) return null;
+  const organizacionesActivas = new Set(activas.map((org) => org.id));
+  const tenants = await db.query.tenantsQlik.findMany({
+    where: eq(tenantsQlik.estado, "activo"),
   });
-  return tenant
+  const disponibles = tenants.filter((tenant) =>
+    organizacionesActivas.has(tenant.organizacionId),
+  );
+  // Un solo entorno seleccionable es inequívoco aunque existan organizaciones vacías.
+  const unico =
+    disponibles.length === 1
+      ? disponibles[0]
+      : activas.length === 1
+        ? disponibles.find((tenant) => tenant.esPrincipal)
+        : undefined;
+  return unico
     ? {
-        id: tenant.id,
-        host: tenant.host,
-        estado: tenant.estado as "activo" | "desconectado" | "suspendido",
+        id: unico.id,
+        host: unico.host,
+        estado: unico.estado as "activo" | "desconectado" | "suspendido",
       }
     : null;
 }

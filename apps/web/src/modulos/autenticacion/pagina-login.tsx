@@ -54,7 +54,12 @@ function obtenerMensajeSeguro(errorParam: string): string {
 function nombreEntorno(entorno: EntornoLogin): string {
   const organizacion = entorno.organizacionNombre.trim();
   const nombre = entorno.nombre?.trim();
-  if (!nombre) return organizacion;
+  if (
+    !nombre ||
+    /^https?:\/\//i.test(nombre) ||
+    /\.qlikcloud\.com\/?$/i.test(nombre)
+  )
+    return organizacion;
   return nombre.toLowerCase().startsWith(organizacion.toLowerCase())
     ? nombre
     : `${organizacion} — ${nombre}`;
